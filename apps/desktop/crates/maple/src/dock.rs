@@ -1,5 +1,5 @@
 /// Sets the Dock icon from the embedded family when Maple runs outside an app bundle. A bundle
-/// keeps its own icon, because an image set here would replace the adaptive one in `Assets.car`.
+/// keeps the icon from its `maple.icns`.
 #[cfg(target_os = "macos")]
 pub fn install_icon() {
     use objc2::{AnyThread as _, MainThreadMarker};

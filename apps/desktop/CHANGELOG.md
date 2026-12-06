@@ -22,6 +22,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - With no music folders yet, the Account page explains what On this computer does, with an Add folder button.
 
 ### Changed
+- Maple has a new icon: a line-drawn cat in coral on cream.
 
 - Refresh in the title bar shows only while Shift is held, and lines up with the sidebar's items.
 - Each music folder in Settings shows its own scan progress, a percent and a ring, and a check once it is done.

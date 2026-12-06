@@ -96,7 +96,7 @@ jobs:
           app=staging/Maple.app
           mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources/icons" dist
           cp target/${{ matrix.target }}/release/maple "$app/Contents/MacOS/maple"
-          cp assets/macos/maple.icns assets/macos/Assets.car THIRD-PARTY.md "$app/Contents/Resources/"
+          cp assets/macos/maple.icns THIRD-PARTY.md "$app/Contents/Resources/"
           cp COPYING "$app/Contents/Resources/LICENSE"
           cp assets/fonts/LICENSE.txt "$app/Contents/Resources/LICENSE.Inter"
           cp assets/icons/LICENSE "$app/Contents/Resources/icons/LICENSE"

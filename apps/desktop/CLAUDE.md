@@ -81,7 +81,9 @@ maple → views → state → logic → music
 - **Generated files are regenerated, never edited.** `THIRD-PARTY.md` comes from
   `scripts/generate-notices.py`, the README translation table from `scripts/i18n-coverage.py`.
   App icons are drawn by hand: the mark in `assets/brand/` and `assets/<platform>/maple.svg`;
-  the `.ico`, `.icns`, hicolor PNGs, tray templates and `Assets.car` are exported from them.
+  the `.ico`, `.icns`, hicolor PNGs and tray templates are exported from them, and the web's
+  favicons from the same files. `assets/macos/maple.icon` is the Icon Composer source; no
+  `Assets.car` is shipped, so macOS shows `maple.icns`.
 - **Do not add tests unless asked.** Offering is fine. Existing tests are `#[cfg(test)] mod tests`
   at the bottom of the file they cover. Accessibility regression tests in
   `crates/ui/tests/a11y_tree.rs` are the exception: extend them with every new primitive.

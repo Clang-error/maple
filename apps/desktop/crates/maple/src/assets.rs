@@ -7,7 +7,7 @@ include!(concat!(env!("OUT_DIR"), "/fonts.rs"));
 
 /// Where About asks for the app icon, and the icon this platform shows for the app.
 const APP_ICON: &str = "brand/maple.svg";
-/// The bare mark, headphones and leaf on a transparent ground, which the onboarding badge shows.
+/// The bare mark, the line-drawn cat on a transparent ground, which the onboarding badge shows.
 /// Swapping in character art later means replacing this one file.
 const MARK: &str = "brand/maple-mark.svg";
 const MARK_SVG: &[u8] = include_bytes!("../../../assets/brand/maple-mark.svg");
