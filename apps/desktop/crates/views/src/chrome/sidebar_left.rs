@@ -269,6 +269,20 @@ impl SidebarLeft {
         self.lifted() || self.risen > 0.
     }
 
+    /// How opaque the rows' labels are: they fade in as a raised sidebar grows and out as it
+    /// shrinks back to the rail.
+    fn label_opacity(&self) -> f32 {
+        match self.raised() {
+            true => self.risen,
+            false => 1.,
+        }
+    }
+
+    /// Whether a menu of the sidebar's own is open, which keeps a lifted sidebar lifted.
+    fn menu_shown(&self, cx: &App) -> bool {
+        self.context_menu.is_some() || ui::menu_open(cx)
+    }
+
     /// Whether the rows are drawn as the rail's icons rather than with their labels.
     fn iconic(&self) -> bool {
         self.folded() && !self.raised()
@@ -292,10 +306,16 @@ impl SidebarLeft {
         self.peeking = Some(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(wait).await;
             this.update(cx, |this, cx| {
-                if this.hovered == hovered && !this.quiet {
-                    this.peek = hovered;
-                    cx.notify();
+                if this.hovered != hovered || this.quiet {
+                    return;
                 }
+                // a menu opened from the sidebar floats outside it, so the pointer leaving for
+                // it keeps the sidebar up until the menu closes
+                if !hovered && this.menu_shown(cx) {
+                    return this.hover(false, cx);
+                }
+                this.peek = hovered;
+                cx.notify();
             })
             .ok();
         }));
@@ -409,9 +429,17 @@ impl SidebarLeft {
     /// Otherwise it folds to the rail below halfway between the rail and `MIN_WIDTH` and
     /// unfolds above it, except while the window holds the sidebar on the rail.
     fn resize(&mut self, width: Pixels, cx: &mut Context<Self>) {
-        // over the player the rail holds its width, and a lifted sidebar is not the rail's to size
-        if self.player || self.lifted() {
+        // over the player the rail holds its width
+        if self.player {
             return;
+        }
+        // Dragging a lifted sidebar's edge sets it down as the full column at that width.
+        if self.lifted() {
+            self.peek = false;
+            self.held = false;
+            self.peeking = None;
+            self.lift = ui::HoverFade::new(ui::Motion::Base.span());
+            self.risen = 0.;
         }
         self.grabbed.get_or_insert((self.width, self.rail));
         self.closing = width < self.rail_width / 2.;
@@ -565,6 +593,8 @@ impl SidebarLeft {
             .when(!folded, |header| header.pl_2().pr_1())
             .mt(theme.metrics.pad)
             .mb(px(2.))
+            // the full header takes the pin's place, so it fades in with the labels
+            .when(!folded, |header| header.opacity(self.label_opacity()))
             .child(toggle)
             .when(open && !folded, |header| header.child(self.sort_picker(cx)))
             // Dragging over the header aims at the top of the list, which is otherwise
@@ -702,6 +732,7 @@ impl SidebarLeft {
             .when(pin.kind.round(), Card::circle)
             .when(pin.kind == PinKind::Liked, Card::accent)
             .when(self.iconic(), Card::glance)
+            .label_opacity(self.label_opacity())
             .play(
                 playing,
                 cx.listener(move |this, _, _, cx| {
@@ -787,7 +818,12 @@ impl SidebarLeft {
         };
         let row = match self.iconic() {
             true => nav_icon(index, key, icon, tint, accent),
-            false => on_rail_line(nav_row(index, key, tint, accent).icon(icon), cx),
+            false => on_rail_line(
+                nav_row(index, key, tint, accent)
+                    .icon(icon)
+                    .label_opacity(self.label_opacity()),
+                cx,
+            ),
         };
 
         row.lit(active, accent)
@@ -933,7 +969,7 @@ impl Render for SidebarLeft {
             // lifted over it, the full sidebar is glass so the player shows through.
             .map(|this| match (self.player, lifted) {
                 (true, false) => this.border_color(gpui::transparent_black()),
-                (true, true) => match ui::blurring(cx) {
+                (_, true) => match ui::blurring(cx) {
                     true => this
                         .bg(sidebar_bg.opacity(LIFT_FILL))
                         .backdrop_blur(ui::BAR_BLUR),
@@ -951,7 +987,12 @@ impl Render for SidebarLeft {
                 this.on_hover(cx.listener(|this, hovered: &bool, _, cx| this.hover(*hovered, cx)))
                     .on_mouse_down(
                         MouseButton::Left,
-                        cx.listener(|this, _: &MouseDownEvent, _, cx| this.hold(cx)),
+                        // a press in one of its menus is not one on the sidebar's empty space
+                        cx.listener(|this, _: &MouseDownEvent, _, cx| {
+                            if !this.menu_shown(cx) {
+                                this.hold(cx)
+                            }
+                        }),
                     )
             })
             // A sidebar dragged shut keeps only its edge until the drag lets go.

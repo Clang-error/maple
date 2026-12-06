@@ -77,6 +77,9 @@ pub struct Card {
     chosen: bool,
     tucked: bool,
     glance: bool,
+    /// How opaque the title, caption and trailing parts are, for a card whose text fades in
+    /// as its panel grows.
+    label_opacity: f32,
     action: Option<AnyElement>,
     /// Whether the hover action takes no room until the card is hovered.
     collapsed: bool,
@@ -122,6 +125,7 @@ impl Card {
             chosen: false,
             tucked: false,
             glance: false,
+            label_opacity: 1.,
             action: None,
             collapsed: false,
             drag_start: None,
@@ -315,6 +319,12 @@ impl Card {
     }
 
     /// Draws only the cover, with the title in a tooltip beside it.
+    /// Fades the card's text and trailing parts, leaving its cover as it is.
+    pub fn label_opacity(mut self, opacity: f32) -> Self {
+        self.label_opacity = opacity;
+        self
+    }
+
     pub fn glance(mut self) -> Self {
         self.glance = true;
         self
@@ -389,6 +399,7 @@ impl RenderOnce for Card {
             chosen,
             tucked,
             glance,
+            label_opacity,
             action,
             collapsed,
             drag_start,
@@ -701,6 +712,7 @@ impl RenderOnce for Card {
                     .line_height(relative(LEADING))
                     .when(tile.is_some(), |this| this.w_full().flex_none())
                     .when(glance, |this| this.hidden())
+                    .opacity(label_opacity)
                     .when_else(
                         loading,
                         |this| {
@@ -734,7 +746,7 @@ impl RenderOnce for Card {
             .children(
                 trailing
                     .filter(|_| !glance)
-                    .map(|trailing| div().flex_none().child(trailing)),
+                    .map(|trailing| div().flex_none().opacity(label_opacity).child(trailing)),
             )
             .children(action.filter(|_| !glance).map(|action| {
                 div()
