@@ -343,7 +343,9 @@ impl TitleBar {
             .bg(theme.border)
     }
 
-    fn toggle(&self, cx: &mut Context<Self>) -> impl IntoElement {
+    /// The sidebar toggle. Over the rail it takes a rail row's width and centres in it, so it
+    /// stands on the line through the rail's icons.
+    fn toggle(&self, on_rail: bool, cx: &mut Context<Self>) -> impl IntoElement {
         let icon = match self.options.sidebar_open {
             true => "icons/panel-left-close.svg",
             false => "icons/panel-left-open.svg",
@@ -353,6 +355,9 @@ impl TitleBar {
             .flex()
             .flex_none()
             .items_center()
+            .when(on_rail, |this| {
+                this.w(cx.theme().metrics.list_row).justify_center()
+            })
             .occlude()
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .child(
@@ -479,6 +484,9 @@ impl Render for TitleBar {
         #[cfg(not(any(target_os = "linux", target_os = "freebsd")))]
         let radius: Option<Pixels> = None;
         let floating = super::Chrome::top(cx) > Pixels::ZERO;
+        // The rail shows below and the bar starts at the rail's own padding, so the toggle can
+        // line up with the rail's icons.
+        let on_rail = !column && sidebar_width > Pixels::ZERO && !leading && inset.is_none();
 
         div()
             .id("title-bar")
@@ -584,7 +592,9 @@ impl Render for TitleBar {
                     })
                     // The toggle only brings back a sidebar that is closed, folded or pushed
                     // out by a narrow window; the full one is closed by dragging its edge.
-                    .when(navigation && !column, |this| this.child(self.toggle(cx)))
+                    .when(navigation && !column, |this| {
+                        this.child(self.toggle(on_rail, cx))
+                    })
                     // The history buttons sit at the sidebar's right edge on macOS and at the
                     // left elsewhere, right after the toggle when the sidebar is closed or
                     // folded. Settings have no history of their own, so they leave until closed.
