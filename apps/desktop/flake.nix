@@ -305,7 +305,10 @@
       devShells = forEachSystem (
         pkgs:
         let
-          rustToolchain = pkgs.rust-bin.fromRustupToolchainFile ./rust-toolchain.toml;
+          rustToolchain = (pkgs.rust-bin.fromRustupToolchainFile ./rust-toolchain.toml).override {
+            # CI builds without the editor tools, so the file leaves them out
+            extensions = [ "rust-analyzer" "rust-src" ];
+          };
           runtimeLibraries =
             with pkgs;
             if pkgs.stdenv.hostPlatform.isLinux then

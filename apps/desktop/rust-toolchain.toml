@@ -5,7 +5,5 @@ components = [
   "rustc",
   "rustfmt",
   "clippy",
-  "rust-analyzer",
-  "rust-src",
 ]
 profile = "minimal"
