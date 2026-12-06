@@ -474,7 +474,9 @@ impl Render for TitleBar {
             // The height is a border box, so a bar that drops its border centres its controls
             // one pixel lower than one that keeps it. The edge is always an edge; only its
             // colour goes, and fullscreen's controls land where the workspace's do.
-            .border_b_1()
+            // A frosted bar over the page drops the edge: its shade and the sidebar's top would stop
+            // above it and leave a light seam across the bar and a notch in the sidebar's edge.
+            .when(!floating || self.options.border, |this| this.border_b_1())
             .border_color(match self.options.border {
                 true => theme.title_bar_border,
                 false => gpui::transparent_black(),
@@ -501,8 +503,8 @@ impl Render for TitleBar {
                     window.start_window_move();
                 }
             }))
-            // the same dark layer as the player bar's, under the frost or over the player's wash
-            .when(floating || mode == Mode::Player, |this| {
+            // the same dark layer as the player bar's, under the frost; the player's wash stays clear
+            .when(floating && mode != Mode::Player, |this| {
                 this.relative().child(
                     div()
                         .absolute()
@@ -642,9 +644,7 @@ impl Render for TitleBar {
                         .items_center()
                         .gap_1()
                         .pr_3()
-                        .when(navigation && mode == Mode::Browse, |this| {
-                            this.child(self.account(cx))
-                        })
+                        .when(navigation, |this| this.child(self.account(cx)))
                         .when_some(sidebar_right, |this, open| {
                             this.child(self.lyrics_toggle(open, cx))
                         }),

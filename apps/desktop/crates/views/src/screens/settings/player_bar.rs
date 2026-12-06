@@ -23,7 +23,7 @@ impl SettingsView {
     }
 
     /// The choice between the YouTube Music player and Quiet, which keeps the classic bar and
-    /// the full-window view. The bar layouts below apply to Quiet alone.
+    /// the full-window view. The layout cards below follow it.
     pub(super) fn player_style_row(&self, cx: &mut Context<Self>) -> AnyElement {
         let current = self.settings.read(cx).player_style();
         let choices = segmented(
@@ -82,12 +82,25 @@ impl SettingsView {
         .into_any_element()
     }
 
-    /// Miniature layouts share the saved choice with the actual workspace player bar.
+    /// The layouts of the chosen player style, as miniatures. Quiet's share the saved choice with
+    /// the workspace's player bar; YouTube Music has the one layout for now, always chosen.
     pub(super) fn player_bar_cards(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let chosen = self.settings.read(cx).player_bar_layout();
-        let quiet = self.settings.read(cx).player_style() != PlayerStyle::Quiet;
         let transparent = self.settings.read(cx).player_bar_translucent();
         let height = cx.theme().metrics.list_row * 1.6;
+        if self.settings.read(cx).player_style() == PlayerStyle::YouTubeMusic {
+            let key = "settings-player-bar-youtube-music-2026";
+            return grid(PlayerBarLayout::ALL.len() as u16, window, cx)
+                .child(
+                    OptionCard::new("youtube-music-2026")
+                        .choice(i18n::lookup(key, None), true, 0, 1)
+                        .thumb_height(height)
+                        .thumb(sketch(None, transparent, height, cx))
+                        .label(i18n::lookup(key, None))
+                        .selected(true),
+                )
+                .into_any_element();
+        }
         grid(PlayerBarLayout::ALL.len() as u16, window, cx)
             .children(
                 PlayerBarLayout::ALL
@@ -102,10 +115,9 @@ impl SettingsView {
                                 PlayerBarLayout::ALL.len(),
                             )
                             .thumb_height(height)
-                            .thumb(sketch(layout, transparent, height, cx))
+                            .thumb(sketch(Some(layout), transparent, height, cx))
                             .label(i18n::lookup(layout.key(), None))
                             .selected(layout == chosen)
-                            .disabled(quiet)
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.settings.update(cx, |settings, cx| {
                                     settings.set_player_bar_layout(layout, cx);
@@ -142,18 +154,19 @@ impl SettingsView {
     }
 }
 
-/// A still miniature of a page and its player bar, `height` tall. The page is placed in
-/// proportions of the thumbnail and the bar in flex rows sized from `height`, so the bar's
-/// pieces stay centred on one line whatever width the settings column gives the card.
-fn sketch(layout: PlayerBarLayout, transparent: bool, height: Pixels, cx: &App) -> Div {
+/// A still miniature of a page and its player bar, `height` tall: one of Quiet's layouts, or the
+/// YouTube Music bar for `None`. The page is placed in proportions of the thumbnail and the bar
+/// in flex rows sized from `height`, so the bar's pieces stay centred on one line whatever width
+/// the settings column gives the card.
+fn sketch(layout: Option<PlayerBarLayout>, transparent: bool, height: Pixels, cx: &App) -> Div {
     let theme = *cx.theme();
     let radius = theme.radius * 0.25;
     let ink = theme.foreground.opacity(0.6);
     let muted = theme.muted_foreground.opacity(0.4);
     let bar = height
         * match layout {
-            PlayerBarLayout::Compact => 0.26,
-            PlayerBarLayout::Classic | PlayerBarLayout::Centered => 0.44,
+            Some(PlayerBarLayout::Compact) => 0.26,
+            _ => 0.44,
         };
     let gap = height * 0.06;
     let title = height * 0.035;
@@ -212,7 +225,27 @@ fn sketch(layout: PlayerBarLayout, transparent: bool, height: Pixels, cx: &App) 
             false => panel.bg(theme.secondary),
         });
     let panel = match layout {
-        PlayerBarLayout::Classic => panel
+        // The seek line runs along the top edge, the transport sits at the start and the song,
+        // with its like buttons, in the middle.
+        None => panel
+            .relative()
+            .border_color(gpui::transparent_black())
+            .child(div().absolute().top_0().left_0().w_full().child(seek))
+            .child(transport(height, cx))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .gap(gap)
+                    .child(cover)
+                    .child(details(false).w(relative(0.3)))
+                    .child(transport(height, cx)),
+            )
+            .child(sound(0.5).w(relative(0.2))),
+        Some(PlayerBarLayout::Classic) => panel
             .child(
                 div()
                     .flex_1()
@@ -234,7 +267,7 @@ fn sketch(layout: PlayerBarLayout, transparent: bool, height: Pixels, cx: &App) 
                     .child(seek),
             )
             .child(sound(0.5).flex_1()),
-        PlayerBarLayout::Centered => panel
+        Some(PlayerBarLayout::Centered) => panel
             .child(
                 div()
                     .flex_1()
@@ -256,7 +289,7 @@ fn sketch(layout: PlayerBarLayout, transparent: bool, height: Pixels, cx: &App) 
                     .child(seek),
             )
             .child(sound(0.5).flex_1()),
-        PlayerBarLayout::Compact => panel
+        Some(PlayerBarLayout::Compact) => panel
             .child(cover)
             .child(details(false).w(relative(0.14)))
             .child(transport(height, cx))

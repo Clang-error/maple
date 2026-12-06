@@ -14,6 +14,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Your account picture stays in the title bar in settings and over the expanded player, and Settings shows the layouts of the chosen player style, with YouTube Music 2026 for the YouTube Music player.
 - The expanded player sinks away when it closes, and the title bar is shaded like the player bar.
 - With the see-through player bar on, pages also scroll up under a frosted title bar.
 - A see-through player bar is darker, so it reads over bright pages too.
@@ -23,6 +24,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- The frosted title bar lines up with the sidebar, without a light seam along its bottom, and leaves the expanded player's colours clear.
 - Escape closes the expanded player right after Maple starts, and its tabs no longer shift when you switch them.
 - Opening search no longer blurs the player bar, and the empty search shows what you can search for.
 - The sidebar over the expanded player keeps the music pages, even with settings open behind it.
