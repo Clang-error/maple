@@ -60,7 +60,10 @@ Your library, your playlists and the music on your disk, in one fast app.
 
 <br>
 
-<img src=".github/screenshots/player.png" alt="The expanded player, with the cover, the song and video switch and Up next" width="100%">
+<div align="center">
+  <img src=".github/screenshots/player.png" alt="The expanded player, with the cover, the song and video switch and Up next" width="49%">
+  <img src=".github/screenshots/lyrics.png" alt="The expanded player's Lyrics tab, with the sung line lit and the rest blurred" width="49%">
+</div>
 
 <div align="center">
   <img src=".github/screenshots/library.png" alt="The library's Subscriptions tab, with the artists you follow" width="49%">
