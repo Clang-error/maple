@@ -60,6 +60,8 @@ Your library, your playlists and the music on your disk, in one fast app.
 
 <br>
 
+<img src=".github/screenshots/player.png" alt="The expanded player, with the cover, the song and video switch and Up next" width="100%">
+
 <div align="center">
   <img src=".github/screenshots/library.png" alt="The library's Subscriptions tab, with the artists you follow" width="49%">
   <img src=".github/screenshots/history.png" alt="History, listing the songs played most recently" width="49%">
