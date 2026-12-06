@@ -48,7 +48,7 @@ mod themes;
 
 pub use header::SettingsHeader;
 use layout::section_title;
-pub(crate) use layout::{Layout, frame};
+pub(crate) use layout::{Framed, Layout, frame};
 pub(crate) use rows::Row;
 
 /// The space between two groups of a page.
@@ -61,8 +61,6 @@ const TITLE_WEIGHT: u32 = 2;
 /// The picker keys the page's render watches, shared with the rows that open them.
 const LANGUAGES: &str = "languages";
 const TYPEFACES: &str = "typefaces";
-/// The shortcut that puts the caret in the search field, whose key the field shows.
-const OPEN_FILTER: &str = "open-filter";
 /// How often the storage section measures the cache and the downloads again while its tab shows.
 const STORAGE_POLL: Duration = Duration::from_secs(2);
 
@@ -350,11 +348,8 @@ impl SettingsView {
             .detach();
         cx.observe(&scrobbling, |this, _, cx| this.remeasure(cx))
             .detach();
-        cx.observe(&settings, |this, _, cx| {
-            this.show_filter_shortcut(cx);
-            this.remeasure(cx);
-        })
-        .detach();
+        cx.observe(&settings, |this, _, cx| this.remeasure(cx))
+            .detach();
         cx.observe(&playback, |_, _, cx| cx.notify()).detach();
         playback.update(cx, |playback, cx| playback.measure_storage(cx));
         let storage = cx.spawn(async move |this, cx| {
@@ -407,9 +402,6 @@ impl SettingsView {
                 .icon("icons/search.svg")
                 .clearable()
         });
-        let filter =
-            input::shown(OPEN_FILTER, settings.read(cx).keybinds()).map(SharedString::from);
-        search.update(cx, |input, cx| input.set_shortcut(filter, cx));
         cx.observe(&search, |this, input, cx| {
             let query = input.read(cx).text().trim().to_owned();
             // A search swaps the page for hits from every page, so wherever the page was
@@ -607,14 +599,6 @@ impl SettingsView {
             SettingsPage::Keybinds => self.keybinds_groups(),
             SettingsPage::LyricsSources => self.lyrics_sources_groups(),
         }
-    }
-
-    /// Draws the key that opens the search in its field, which the user may have rebound.
-    fn show_filter_shortcut(&self, cx: &mut Context<Self>) {
-        let filter =
-            input::shown(OPEN_FILTER, self.settings.read(cx).keybinds()).map(SharedString::from);
-        self.search
-            .update(cx, |input, cx| input.set_shortcut(filter, cx));
     }
 
     /// Invalidates cached block heights after data or settings change their layout.

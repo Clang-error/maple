@@ -192,7 +192,8 @@ impl Powerbar {
         cx.global::<Installed>().0.clone()
     }
 
-    /// Hands the field the settings page's search to show while settings are open.
+    /// Hands over the settings dialog's search, which the Search shortcut focuses while settings
+    /// are open.
     pub fn set_settings_search(&mut self, input: Entity<Input>, cx: &mut Context<Self>) {
         self.settings_search = Some(input);
         cx.notify();
@@ -755,19 +756,6 @@ impl Render for Powerbar {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = *cx.theme();
         self.narrow = !Chrome::window_room(window).fits(Room::Wide);
-        if let Some(field) = self.settings_field(cx) {
-            // Settings search has no dropdown: its results replace the page itself.
-            return div()
-                .id("title-search")
-                .role(Role::Search)
-                .aria_label(t!("settings-search"))
-                .relative()
-                .map(|this| shrinking(this, window))
-                .occlude()
-                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                .child(field)
-                .into_any_element();
-        }
         if self.narrow {
             return Button::new("title-search-icon")
                 .ghost()

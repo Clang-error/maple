@@ -11,6 +11,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Search has All, Songs and Videos chips, so results can list songs only, music videos only or both, and song rows say whether they are a song or a video.
 - The YouTube Music player bar has four layouts in Settings: YouTube Music 2026, YouTube Music 2025 (controls first), Floating (a rounded bar clear of the window's edges) and Material 3.
+- Settings open in a dialog over the page you were on, with their own groups and search: a centred dialog with Page width set to Centered, nearly the whole window with Wide. Esc, the close button or a click outside takes you back.
 - The account menu is a control centre: switch accounts in one click and flip the player style, equalizer and lyrics from tiles, with your theme, output and Sessions one click away.
 - A ⋯ button at the end of the YouTube Music player bar opens Up next, Lyrics, Related, Sessions, the equalizer and the sound settings.
 - Install on the website's theme gallery opens Maple and downloads the newest version of that theme, ready to install.

@@ -321,6 +321,9 @@ impl Root {
                 cx,
             )
         });
+        workspace.update(cx, |workspace, cx| {
+            workspace.set_settings_search(settings.read(cx).search(), cx)
+        });
         let fullscreen = cx.new(|cx| FullscreenView::new(playback.clone(), queue.clone(), cx));
         let ambient = cx.new(Ambient::new);
 
@@ -900,7 +903,12 @@ impl Root {
             return;
         }
 
+        // Settings open and close over the page, which stays as it was, so it plays no entrance.
+        let dialog = destination.in_settings() || self.shells.workspace.read(cx).dialog_open();
         self.show(destination, cx);
+        if dialog {
+            return;
+        }
         let enter = self
             .shells
             .workspace
@@ -1147,9 +1155,18 @@ impl Root {
             }
         };
 
+        // Settings open in a dialog over the page they were opened from, which stays as it was.
+        if settings {
+            self.shells.workspace.update(cx, |workspace, cx| {
+                workspace.set_dialog(Some((content, header)), cx)
+            });
+            cx.notify();
+            return;
+        }
         self.toolbar = toolbar;
 
         self.shells.workspace.update(cx, |workspace, cx| {
+            workspace.set_dialog(None, cx);
             workspace.set_content(content, header, cached, cx)
         });
         cx.notify();

@@ -30,7 +30,7 @@ pub(crate) use notice::AppNotice;
 pub(crate) use output_picker::OutputPicker;
 pub(crate) use player_bar::PlayerBar;
 pub(crate) use session::{SessionCode, SessionJoin};
-pub(crate) use sidebar_left::SidebarLeft;
+pub(crate) use sidebar_left::{SettingsRail, SidebarLeft};
 pub(crate) use sidebar_right::SidebarRight;
 pub(crate) use swipe_cue::SwipeCue;
 pub(crate) use theme_invite::ThemeInvite;

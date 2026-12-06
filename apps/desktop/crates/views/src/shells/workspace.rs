@@ -3,20 +3,32 @@ use std::time::Duration;
 use gpui::accesskit::Role;
 use gpui::prelude::*;
 use gpui::{AnyView, App, Context, Entity, FocusHandle, Pixels, Render, StyleRefinement};
-use gpui::{Window, deferred, div};
+use gpui::{Window, deferred, div, px};
 use input::WORKSPACE_CONTEXT;
-use state::{AppSettings, Maple, Playback, Queue, SideTab};
+use state::{AppSettings, Maple, PageWidth, Playback, Queue, SideTab};
 use ui::{
-    Activate, ActiveTheme as _, Deselect, Entrance, Remove, SelectNext, SelectPrevious, entering,
-    shown_listing, veiled,
+    Activate, ActiveTheme as _, Deselect, Entrance, Fading as _, Remove, Rising as _, SelectNext,
+    SelectPrevious, entering, shown_listing, veiled,
 };
 
 use crate::chrome::{
-    AppNotice, Chrome, Expanded, ExpandedPlayer, PlayerBar, SidebarLeft, SidebarRight, SwipeCue,
-    TitleBarOptions,
+    AppNotice, Chrome, Expanded, ExpandedPlayer, PlayerBar, SettingsRail, SidebarLeft,
+    SidebarRight, SwipeCue, TitleBarOptions,
 };
 use crate::shared::menus::CardMenu;
 use crate::shells::Shell;
+
+/// The settings dialog: at most this big over a page that keeps its own width, and this far from
+/// the edges when it grows to the window for wide pages; its corner; and its groups' column.
+const DIALOG_WIDTH: Pixels = px(960.);
+const DIALOG_HEIGHT: Pixels = px(680.);
+const DIALOG_MARGIN: Pixels = px(24.);
+const DIALOG_WIDE_MARGIN: Pixels = px(14.);
+const DIALOG_CORNER: Pixels = px(16.);
+const DIALOG_RAIL: Pixels = px(220.);
+/// How far the dim layer under the settings dialog blurs the window, as `ui::Modal`'s does; frosted
+/// like it because the renderer draws frosted layers over plain fills.
+const DIALOG_SCRIM_BLUR: Pixels = px(6.);
 
 pub(crate) struct Workspace {
     sidebar: Entity<SidebarLeft>,
@@ -38,6 +50,10 @@ pub(crate) struct Workspace {
     cached: bool,
     transition: Option<Entrance>,
     focus: FocusHandle,
+    /// Settings, with their header, while they are open as a dialog over the page.
+    dialog: Option<(AnyView, Option<AnyView>)>,
+    /// The settings groups down the dialog's side.
+    rail: Entity<SettingsRail>,
 }
 
 impl Workspace {
@@ -69,6 +85,8 @@ impl Workspace {
             cached: true,
             transition: None,
             focus: cx.focus_handle(),
+            dialog: None,
+            rail: cx.new(SettingsRail::new),
         }
     }
 
@@ -110,6 +128,156 @@ impl Workspace {
         self.header = header;
         self.cached = cached;
         cx.notify();
+    }
+
+    /// Hands the settings search to the dialog's group column.
+    pub fn set_settings_search(&self, search: Entity<ui::Input>, cx: &mut Context<Self>) {
+        self.rail.update(cx, |rail, cx| rail.set_search(search, cx));
+    }
+
+    /// Whether Settings are open in the dialog over the page.
+    pub fn dialog_open(&self) -> bool {
+        self.dialog.is_some()
+    }
+
+    /// Opens Settings, with their header, in the dialog over the page, or closes it for `None`.
+    pub fn set_dialog(
+        &mut self,
+        dialog: Option<(AnyView, Option<AnyView>)>,
+        cx: &mut Context<Self>,
+    ) {
+        if dialog.is_some() {
+            Expanded::close(cx);
+        }
+        self.dialog = dialog;
+        cx.notify();
+    }
+
+    /// The settings dialog over the page: a dim layer that closes Settings when clicked, and the
+    /// dialog itself with the groups on its left and the page with its header on the right. It
+    /// keeps to `DIALOG_WIDTH` by `DIALOG_HEIGHT` while pages keep their own width, and fills the
+    /// window but for a margin while they stretch wide.
+    fn dialog(&self, window: &mut Window, cx: &mut Context<Self>) -> Option<gpui::AnyElement> {
+        let Some((page, header)) = self.dialog.clone() else {
+            if cx
+                .try_global::<crate::screens::settings::Framed>()
+                .and_then(|framed| framed.0)
+                .is_some()
+            {
+                cx.set_global(crate::screens::settings::Framed(None));
+            }
+            return None;
+        };
+        let theme = *cx.theme();
+        let viewport = window.viewport_size();
+        let room = gpui::size(viewport.width, viewport.height - theme.metrics.title_bar);
+        let size = match self.settings.read(cx).page_width() {
+            PageWidth::Centered => gpui::size(
+                DIALOG_WIDTH.min(room.width - DIALOG_MARGIN * 2.),
+                DIALOG_HEIGHT.min(room.height - DIALOG_MARGIN * 2.),
+            ),
+            PageWidth::Wide => gpui::size(
+                room.width - DIALOG_WIDE_MARGIN * 2.,
+                room.height - DIALOG_WIDE_MARGIN * 2.,
+            ),
+        };
+        let main = (size.width - DIALOG_RAIL).max(Pixels::ZERO);
+        let framed = cx
+            .try_global::<crate::screens::settings::Framed>()
+            .and_then(|framed| framed.0);
+        if framed != Some(main) {
+            cx.set_global(crate::screens::settings::Framed(Some(main)));
+        }
+
+        // Anchored to the window under the title bar and deferred, like `ui::Modal`, so the
+        // sidebar and the floating player bar cannot paint over it.
+        let frame = div()
+            .w(room.width)
+            .h(room.height)
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(
+                div()
+                    .id("settings-scrim")
+                    .absolute()
+                    .inset_0()
+                    .bg(theme.overlay)
+                    .when(ui::blurring(cx), |scrim| {
+                        scrim.backdrop_blur(DIALOG_SCRIM_BLUR)
+                    })
+                    .occlude()
+                    .on_click(|_, _, cx| router::leave_settings(cx))
+                    .map(|scrim| {
+                        // fades in and, once Settings close, out where it stands
+                        ui::Linger::new("settings-scrim-leave", scrim.fading("settings-scrim-in"))
+                            .fading()
+                    }),
+            )
+            .child(
+                div()
+                    .id("settings-dialog")
+                    .role(Role::Dialog)
+                    .aria_label(i18n::lookup("nav-settings", None))
+                    .relative()
+                    .flex()
+                    .w(size.width)
+                    .h(size.height)
+                    .rounded(DIALOG_CORNER)
+                    .overflow_hidden()
+                    .border_1()
+                    .border_color(theme.border)
+                    .shadow_lg()
+                    .occlude()
+                    .map(|dialog| ui::popover_surface(dialog, cx))
+                    .child(
+                        div()
+                            .flex_none()
+                            .w(DIALOG_RAIL)
+                            .h_full()
+                            .border_r_1()
+                            .border_color(theme.border)
+                            .child(self.rail.clone()),
+                    )
+                    .child(
+                        div()
+                            .relative()
+                            .flex()
+                            .flex_col()
+                            .flex_1()
+                            .min_w_0()
+                            .h_full()
+                            .child(page)
+                            .children(header.map(|header| {
+                                div().absolute().top_0().left_0().right_0().child(header)
+                            }))
+                            .child(
+                                div().absolute().top_3().right_3().child(
+                                    ui::Button::new("settings-close")
+                                        .ghost()
+                                        .small()
+                                        .icon("icons/x.svg")
+                                        .tooltip("settings-done")
+                                        .on_click(|_, _, cx| router::leave_settings(cx)),
+                                ),
+                            ),
+                    )
+                    // rises in and leaves the way it came, like `ui::Modal`'s panel
+                    .map(|dialog| {
+                        ui::Linger::new(
+                            "settings-dialog-leave",
+                            dialog.rising("settings-dialog-rise"),
+                        )
+                    }),
+            );
+        Some(
+            deferred(
+                gpui::anchored()
+                    .position(gpui::point(Pixels::ZERO, theme.metrics.title_bar))
+                    .child(frame),
+            )
+            .into_any_element(),
+        )
     }
 
     pub fn reveal_content(&mut self, cx: &mut Context<Self>) -> Duration {
@@ -169,6 +337,7 @@ impl Shell for Workspace {
 
 impl Render for Workspace {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let dialog = self.dialog(window, cx);
         // The right sidebar is paused while the expanded player or settings are open: nothing is
         // drawn or reserved for it, and its open state comes back when they close.
         let paused =
@@ -294,6 +463,12 @@ impl Render for Workspace {
                     cx.stop_propagation();
                     return;
                 }
+                // the settings dialog closes before the page under it hears Escape
+                if router::trail(cx).read(cx).current().in_settings() {
+                    router::leave_settings(cx);
+                    cx.stop_propagation();
+                    return;
+                }
                 if let Some(table) = shown_listing(cx) {
                     table.deselect(cx);
                     cx.stop_propagation();
@@ -416,6 +591,7 @@ impl Render for Workspace {
             )
             // Deferred so the cards sit above the sidebars' resize grips. The root draws the
             // dialogs after the shell, so those still cover them.
+            .children(dialog)
             .child(deferred(self.notice.clone()))
             .child(self.card_menu.clone())
     }

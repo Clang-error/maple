@@ -269,12 +269,6 @@ impl SidebarLeft {
             cx.notify();
             return;
         }
-        if self.folds(cx) {
-            self.rail = !self.rail;
-            self.persist(cx);
-            cx.notify();
-            return;
-        }
         match self.cramped {
             true => self.forced = Some(!self.is_open()),
             false => {
@@ -285,15 +279,9 @@ impl SidebarLeft {
         cx.notify();
     }
 
-    /// Whether the title bar's toggle folds the sidebar onto the rail and back rather than hiding
-    /// it: in settings, while it shows and the window has room for its full width.
-    fn folds(&self, cx: &App) -> bool {
-        self.trail.read(cx).current().in_settings() && self.is_open() && !self.narrow
-    }
-
-    /// Whether the title bar's toggle shows the sidebar as open, which in settings means unfolded.
-    pub fn toggled_open(&self, cx: &App) -> bool {
-        self.is_open() && !(self.folds(cx) && self.rail)
+    /// Whether the title bar's toggle shows the sidebar as open.
+    pub fn toggled_open(&self, _: &App) -> bool {
+        self.is_open()
     }
 
     fn ceiling(&self, window: &Window, cx: &Context<Self>) -> Pixels {
@@ -385,104 +373,6 @@ impl SidebarLeft {
             rows.push(self.gap(cx));
         }
         rows
-    }
-
-    /// The settings rail: the way back to the music, one row per group with the current one lit,
-    /// and About Maple pinned to the foot. The current group unfolds its pages beneath it, unless
-    /// it has only the one or the sidebar is folded to its icons.
-    fn settings_rail(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let theme = *cx.theme();
-        let folded = self.folded();
-        let current = self
-            .trail
-            .read(cx)
-            .current()
-            .settings_page()
-            .map(SettingsPage::tab);
-        let row = |id: &'static str, key: &'static str, icon: &'static str, active: bool| {
-            let id = SharedString::from(format!("settings-rail-{id}"));
-            let tint = tint(active, &theme);
-            let row = match folded {
-                true => nav_icon(id, key, icon, tint, theme.sidebar_accent),
-                false => on_rail_line(nav_row(id, key, tint, theme.sidebar_accent).icon(icon), cx),
-            };
-            lit(row, active, &theme)
-        };
-
-        // The way back to the music is the title bar's Done.
-        let mut rows = Vec::new();
-        for tab in SettingsTab::ALL {
-            if tab == SettingsTab::About {
-                continue;
-            }
-            let active = current == Some(tab);
-            let unfolds = !folded && settings::sections(tab).len() > 1;
-            let group = row(tab.id(), tab.key(), tab.icon(), active)
-                .when(unfolds, |row| {
-                    row.trailing(chevron(active)).expanded(active)
-                })
-                .on_click(move |_, _, cx| show_section(tab.lead(), cx));
-            rows.push(marked(group, active, &theme));
-            if unfolds && active {
-                rows.push(self.section_rows(tab, cx));
-            }
-        }
-        let about = SettingsTab::About;
-        let active = current == Some(about);
-        let foot = row(about.id(), about.key(), about.icon(), active)
-            .on_click(move |_, _, cx| show_section(about.lead(), cx));
-        rows.push(div().flex_1().into_any_element());
-        rows.push(marked(foot, active, &theme));
-        rows
-    }
-
-    /// The pages of the current settings group on a guide line under the group's icon, with the
-    /// one scrolled to lit and marked on the line.
-    fn section_rows(&self, tab: SettingsTab, cx: &App) -> AnyElement {
-        let theme = *cx.theme();
-        let routed = self.trail.read(cx).current().settings_page();
-        // the section scrolled to, while the tab on show is this group's
-        let in_view = cx
-            .try_global::<SectionSpy>()
-            .and_then(|spy| spy.in_view)
-            .filter(|page| page.tab() == tab)
-            .or(routed);
-        let pages = settings::sections(tab);
-        // the marker straddles the guide line rather than standing inside the row
-        let on_line = -(GUIDE_PAD + (MARKER + BORDER) / 2.);
-        let rows = pages.iter().enumerate().map(|(index, page)| {
-            let page = *page;
-            let active = in_view == Some(page);
-            let id = SharedString::from(format!("settings-rail-page-{}", page.id()));
-            let row = nav_row(id, page.key(), tint(active, &theme), theme.sidebar_accent);
-            let row = lit(row, active, &theme)
-                .aria_position_in_set(index + 1)
-                .aria_size_of_set(pages.len())
-                .on_click(move |_, _, cx| show_section(page, cx));
-            div()
-                .relative()
-                .flex()
-                .flex_col()
-                .child(row)
-                .when(active, |this| this.child(marker(&theme).left(on_line)))
-        });
-
-        div()
-            .id(SharedString::from(format!(
-                "settings-rail-pages-{}",
-                tab.id()
-            )))
-            .role(Role::Group)
-            .aria_label(i18n::lookup(tab.key(), None))
-            .flex()
-            .flex_col()
-            .gap_0p5()
-            .ml(GUIDE)
-            .pl(GUIDE_PAD)
-            .border_l(BORDER)
-            .border_color(theme.border)
-            .children(rows)
-            .into_any_element()
     }
 
     /// The space between the navigation rows and the pinned section under them.
@@ -900,18 +790,9 @@ impl Render for SidebarLeft {
         }
         let closing = self.closing;
 
-        // Settings take over the sidebar: the music navigation and the pins give way to the
-        // settings rail until the listener goes back to the music.
-        // over the expanded player the rail stays the music's, even with settings behind it
-        let in_settings = self.trail.read(cx).current().in_settings() && !self.player;
-        let rows = match in_settings {
-            true => self.settings_rail(cx),
-            false => {
-                let mut rows = self.navigation(cx);
-                rows.extend(self.pins(window, cx));
-                rows
-            }
-        };
+        // Settings open in a dialog with their own groups, so the sidebar keeps the music.
+        let mut rows = self.navigation(cx);
+        rows.extend(self.pins(window, cx));
 
         let overlaid = self.overlays();
         // The edge drags past the rail to zero, so a drag can close the sidebar.
@@ -979,9 +860,6 @@ impl Render for SidebarLeft {
                                     .gap_1()
                                     .w_full()
                                     .py_3()
-                                    // the rail pins About to the foot, so it stands as tall as
-                                    // the sidebar
-                                    .when(in_settings, |column| column.min_h_full())
                                     // the rail keeps the full sidebar's inset, so folding it
                                     // only takes the labels away and no icon moves
                                     .px_3()
@@ -1038,6 +916,147 @@ pub(crate) fn sidebar_width(settings: &AppSettings) -> Pixels {
 fn rail_width(window: &Window, cx: &App) -> Pixels {
     let row = cx.theme().metrics.list_row;
     ui::snapped(row + window.rem_size() * (RAIL_INSET * 2.) + BORDER, window)
+}
+
+/// The settings groups down the side of the settings dialog, each opening its pages.
+pub(crate) struct SettingsRail {
+    trail: Entity<Navigation>,
+    /// The settings search, drawn above the groups once the root hands it over.
+    search: Option<Entity<ui::Input>>,
+}
+
+impl SettingsRail {
+    pub(crate) fn new(cx: &mut Context<Self>) -> Self {
+        let trail = router::trail(cx);
+        cx.observe(&trail, |_, _, cx| cx.notify()).detach();
+        cx.observe_global::<SectionSpy>(|_, cx| cx.notify())
+            .detach();
+        Self {
+            trail,
+            search: None,
+        }
+    }
+
+    pub(crate) fn set_search(&mut self, search: Entity<ui::Input>, cx: &mut Context<Self>) {
+        self.search = Some(search);
+        cx.notify();
+    }
+
+    /// One row per group with the current one lit, and About Maple pinned to the foot. The
+    /// current group unfolds its pages beneath it, unless it has only the one.
+    fn rows(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let theme = *cx.theme();
+        let current = self
+            .trail
+            .read(cx)
+            .current()
+            .settings_page()
+            .map(SettingsPage::tab);
+        let row = |id: &'static str, key: &'static str, icon: &'static str, active: bool| {
+            let id = SharedString::from(format!("settings-rail-{id}"));
+            let tint = tint(active, &theme);
+            let row = on_rail_line(nav_row(id, key, tint, theme.sidebar_accent).icon(icon), cx);
+            lit(row, active, &theme)
+        };
+
+        // The way back to the music is the title bar's Done.
+        let mut rows = Vec::new();
+        for tab in SettingsTab::ALL {
+            if tab == SettingsTab::About {
+                continue;
+            }
+            let active = current == Some(tab);
+            let unfolds = settings::sections(tab).len() > 1;
+            let group = row(tab.id(), tab.key(), tab.icon(), active)
+                .when(unfolds, |row| {
+                    row.trailing(chevron(active)).expanded(active)
+                })
+                .on_click(move |_, _, cx| show_section(tab.lead(), cx));
+            rows.push(marked(group, active, &theme));
+            if unfolds && active {
+                rows.push(self.section_rows(tab, cx));
+            }
+        }
+        let about = SettingsTab::About;
+        let active = current == Some(about);
+        let foot = row(about.id(), about.key(), about.icon(), active)
+            .on_click(move |_, _, cx| show_section(about.lead(), cx));
+        rows.push(div().flex_1().into_any_element());
+        rows.push(marked(foot, active, &theme));
+        rows
+    }
+
+    /// The pages of the current settings group on a guide line under the group's icon, with the
+    /// one scrolled to lit and marked on the line.
+    fn section_rows(&self, tab: SettingsTab, cx: &App) -> AnyElement {
+        let theme = *cx.theme();
+        let routed = self.trail.read(cx).current().settings_page();
+        // the section scrolled to, while the tab on show is this group's
+        let in_view = cx
+            .try_global::<SectionSpy>()
+            .and_then(|spy| spy.in_view)
+            .filter(|page| page.tab() == tab)
+            .or(routed);
+        let pages = settings::sections(tab);
+        // the marker straddles the guide line rather than standing inside the row
+        let on_line = -(GUIDE_PAD + (MARKER + BORDER) / 2.);
+        let rows = pages.iter().enumerate().map(|(index, page)| {
+            let page = *page;
+            let active = in_view == Some(page);
+            let id = SharedString::from(format!("settings-rail-page-{}", page.id()));
+            let row = nav_row(id, page.key(), tint(active, &theme), theme.sidebar_accent);
+            let row = lit(row, active, &theme)
+                .aria_position_in_set(index + 1)
+                .aria_size_of_set(pages.len())
+                .on_click(move |_, _, cx| show_section(page, cx));
+            div()
+                .relative()
+                .flex()
+                .flex_col()
+                .child(row)
+                .when(active, |this| this.child(marker(&theme).left(on_line)))
+        });
+
+        div()
+            .id(SharedString::from(format!(
+                "settings-rail-pages-{}",
+                tab.id()
+            )))
+            .role(Role::Group)
+            .aria_label(i18n::lookup(tab.key(), None))
+            .flex()
+            .flex_col()
+            .gap_0p5()
+            .ml(GUIDE)
+            .pl(GUIDE_PAD)
+            .border_l(BORDER)
+            .border_color(theme.border)
+            .children(rows)
+            .into_any_element()
+    }
+}
+
+impl Render for SettingsRail {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .id("settings-rail")
+            .role(Role::Navigation)
+            .aria_label(i18n::lookup("nav-settings", None))
+            .flex()
+            .flex_col()
+            .gap_1()
+            .size_full()
+            .p_3()
+            .children(self.search.clone().map(|field| {
+                div()
+                    .id("settings-search")
+                    .role(Role::Search)
+                    .aria_label(i18n::lookup("settings-search", None))
+                    .mb_2()
+                    .child(field)
+            }))
+            .children(self.rows(cx))
+    }
 }
 
 /// Puts a full row's icon on the line through the covers' centres, where the rail centres its

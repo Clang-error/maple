@@ -84,13 +84,12 @@ impl Default for TitleBarOptions {
 }
 
 /// What the bar is for. Each mode holds only the controls that work there: browsing has the
-/// history, search and account; the expanded player its close button, tabs and fold; settings
-/// a Done and their own search.
+/// history, search and account; the expanded player its close button, tabs and fold. Settings
+/// open in a dialog under the bar, which keeps browsing's controls.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Mode {
     Browse,
     Player,
-    Settings,
 }
 
 pub(crate) enum TitleBarEvent {
@@ -344,22 +343,6 @@ impl TitleBar {
         let lead = div().flex().flex_none().items_center().gap_1();
         let lead = match mode {
             Mode::Browse => lead.ml_auto().child(self.history(cx)),
-            Mode::Settings => lead
-                .gap_2()
-                .child(stopping(
-                    Button::new("settings-done")
-                        .secondary()
-                        .small()
-                        .icon("icons/chevron-left.svg")
-                        .label(t!("settings-done"))
-                        .on_click(|_, _, cx| router::leave_settings(cx)),
-                ))
-                .child(
-                    div()
-                        .text_size(theme.text(Text::Small))
-                        .font_weight(gpui::FontWeight::SEMIBOLD)
-                        .child(t!("nav-settings")),
-                ),
             Mode::Player => {
                 let from = Maple::global(cx)
                     .playback
@@ -417,14 +400,9 @@ impl Render for TitleBar {
         };
         let sidebar_width = self.options.sidebar_width;
         let narrow = !super::Chrome::window_room(window).fits(ui::Room::Roomy);
-        let mode = match (
-            crate::chrome::expanded_shown(cx),
-            self.navigation.read(cx).current().in_settings(),
-        ) {
-            _ if !navigation => Mode::Browse,
-            (true, _) => Mode::Player,
-            (false, true) => Mode::Settings,
-            (false, false) => Mode::Browse,
+        let mode = match navigation && crate::chrome::expanded_shown(cx) {
+            true => Mode::Player,
+            false => Mode::Browse,
         };
         // The search field belongs to browsing and settings; the player's tabs take its place.
         let search = search.filter(|_| mode != Mode::Player);
@@ -642,7 +620,6 @@ impl Render for TitleBar {
                     }),
             )
             .when(navigation || sidebar_right.is_some(), |this| {
-                let sidebar_right = sidebar_right.filter(|_| mode != Mode::Settings);
                 this.child(
                     div()
                         .flex()
