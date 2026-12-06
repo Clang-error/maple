@@ -36,6 +36,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Moving to another page in Settings no longer flashes the top of its tab or shows its rows squeezed for a moment.
 - Signing in from Add account opens the YouTube Music sign-in at once instead of asking again how to sign in.
 - The YouTube Music layout previews in Player settings show the bar at the bottom, where it really sits.
 - The frosted title bar lines up with the sidebar, without a light seam along its bottom, and leaves the expanded player's colours clear.

@@ -268,6 +268,9 @@ pub struct SettingsView {
     /// What the tab scrolls into view once it is laid out: the setting a search result opened,
     /// or the section a route named.
     reveal: Option<Reveal>,
+    /// Whether the reveal has yet to scroll its target into place. The tab stays hidden until
+    /// it has, so a route to a later section never shows the top of the tab for a frame first.
+    placing: bool,
     /// Where a lyrics source dragged over the priority list would land, as a gap between the
     /// enabled sources. `None` while the drop would leave the order as it is.
     lyrics_drop_gap: Option<usize>,
@@ -448,6 +451,7 @@ impl SettingsView {
             search,
             query: String::new(),
             reveal: None,
+            placing: false,
             lyrics_drop_gap: None,
             scrollbar: cx.new(|_| Scrollbar::new(ScrollHandle::new()).watching(me)),
             layout_revision: 0,
@@ -507,6 +511,7 @@ impl SettingsView {
             };
         }
         if self.page != page {
+            self.placing = self.reveal.is_some();
             self.stop_recording(cx);
         }
         self.page = page;
@@ -524,6 +529,7 @@ impl SettingsView {
     fn rewind(&mut self, page: SettingsPage, cx: &mut Context<Self>) {
         self.scrollbar.update(cx, |bar, _| bar.place(Pixels::ZERO));
         self.reveal = (page != page.tab().lead()).then_some(Reveal::Section(page));
+        self.placing = self.reveal.is_some();
         self.clear_search(cx);
         cx.notify();
     }
@@ -1197,6 +1203,7 @@ impl SettingsView {
         }
         let bar = self.scrollbar.clone();
         let view = cx.entity().downgrade();
+        let placing = self.placing;
 
         div()
             .relative()
@@ -1209,12 +1216,21 @@ impl SettingsView {
                         let at = scroll.offset().y;
                         let top = bounds.top() - scroll.bounds().top() - at;
                         let to = (-(top - lead).max(Pixels::ZERO)).max(-scroll.max_offset().y);
-                        if (to - at).abs() < px(0.5) {
+                        let placed = (to - at).abs() < px(0.5);
+                        if placed && !placing {
                             return;
                         }
+                        // the frame that scrolls the target into place also shows the tab, so
+                        // at most one frame is hidden
                         window.on_next_frame(move |_, cx| {
-                            bar.update(cx, |bar, _| bar.place(to));
-                            view.update(cx, |_, cx| cx.notify()).ok();
+                            if !placed {
+                                bar.update(cx, |bar, _| bar.place(to));
+                            }
+                            view.update(cx, |this, cx| {
+                                this.placing = false;
+                                cx.notify();
+                            })
+                            .ok();
                         });
                     },
                     |_, _, _, _| {},
@@ -1537,6 +1553,7 @@ impl Render for SettingsView {
             true => self.results(window, cx),
             false => self.tab(window, cx),
         };
+        let placing = self.placing && self.reveal.is_some() && !self.searching();
         let destination = Destination::Settings(self.page);
         let named = self.searching().then(|| t!("settings-search-results"));
 
@@ -1549,6 +1566,8 @@ impl Render for SettingsView {
             window,
             cx,
         )
+        // hidden whole, title too, until a route's section has scrolled into place
+        .when(placing, |page| page.invisible())
         .track_focus(&self.focus)
         // the user taking the page in hand lets go of whatever it was holding in view
         .on_scroll_wheel(cx.listener(|this, _, _, _| this.reveal = None))
