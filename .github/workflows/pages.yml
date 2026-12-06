@@ -11,6 +11,9 @@ on:
       - apps/desktop/CHANGELOG.md
       - bun.lock
       - .github/workflows/pages.yml
+  # the changelog lists only published releases, so publishing one rebuilds the site
+  release:
+    types: [published]
   workflow_dispatch:
 
 # One deploy at a time; a newer push waits rather than cutting a running deploy off.
@@ -38,6 +41,8 @@ jobs:
         working-directory: apps/web
         env:
           VITE_STATIC: "1"
+          # lists the published releases for the changelog without the anonymous rate limit
+          GITHUB_TOKEN: ${{ github.token }}
           # Rybbit page views; without them the site is built with no analytics script
           MAPLE_RYBBIT_HOST: ${{ secrets.MAPLE_RYBBIT_HOST }}
           MAPLE_RYBBIT_SITE_ID: ${{ secrets.MAPLE_RYBBIT_SITE_ID }}

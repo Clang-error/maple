@@ -65,7 +65,29 @@ function listed(path: string): boolean {
 	return !path.includes('#') && !path.startsWith('/api/') && !(path.endsWith('/') && path !== '/') && path !== '/404' && path !== '/themes/shot';
 }
 
-export default defineConfig({
+/** The tags of every published release and prerelease, so the changelog leaves out drafts and
+ *  Unreleased. Null when GitHub cannot be asked; the page then shows every dated version. */
+async function publishedTags(): Promise<string[] | null> {
+	try {
+		const token = process.env.GITHUB_TOKEN;
+		const res = await fetch('https://api.github.com/repos/Venipa/maple/releases?per_page=100', {
+			headers: {
+				accept: 'application/vnd.github+json',
+				'user-agent': 'maple-site-build',
+				...(token ? { authorization: `Bearer ${token}` } : {})
+			}
+		});
+		if (!res.ok) throw new Error(`GitHub answered ${res.status}`);
+		const releases: { tag_name: string; draft: boolean }[] = await res.json();
+		return releases.filter((release) => !release.draft).map((release) => release.tag_name);
+	} catch (error) {
+		console.warn(`changelog: cannot list the published releases, showing every version (${error})`);
+		return null;
+	}
+}
+
+export default defineConfig(async () => ({
+	define: { __PUBLISHED_TAGS__: JSON.stringify(await publishedTags()) },
 	plugins: [
 		githubCache(),
 		fumadocsMdx(),
@@ -101,4 +123,4 @@ export default defineConfig({
 	// the app's MAPLE_RYBBIT_KEY can never land in the bundle
 	envPrefix: ['VITE_', 'MAPLE_RYBBIT_HOST', 'MAPLE_RYBBIT_SITE_ID'],
 	resolve: { tsconfigPaths: true }
-});
+}));

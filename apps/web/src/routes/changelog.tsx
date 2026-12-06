@@ -16,7 +16,12 @@ export const Route = createFileRoute("/changelog")({
   component: Changelog,
 });
 
-const releases = parse(source);
+// Only what people can download: no Unreleased block and no version whose release is still a draft.
+const releases = parse(source).filter(
+  (release) =>
+    release.id !== "unreleased" &&
+    (__PUBLISHED_TAGS__ === null || __PUBLISHED_TAGS__.includes(release.id)),
+);
 const long = new Intl.DateTimeFormat("en-US", {
   dateStyle: "long",
   timeZone: "UTC",
