@@ -595,6 +595,9 @@ impl SidebarLeft {
             .mb(px(2.))
             // the full header takes the pin's place, so it fades in with the labels
             .when(!folded, |header| header.opacity(self.label_opacity()))
+            // its toggle and sort are controls, so a press on the header never pins or folds a
+            // lifted sidebar
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .child(toggle)
             .when(open && !folded, |header| header.child(self.sort_picker(cx)))
             // Dragging over the header aims at the top of the list, which is otherwise
