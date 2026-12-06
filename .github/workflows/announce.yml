@@ -1,6 +1,9 @@
 name: Announce release on Discord
 
 on:
+  # stable releases only: a prerelease has no CHANGELOG.md section to post
+  release:
+    types: [published]
   workflow_call:
     inputs:
       tag:
@@ -18,21 +21,29 @@ permissions:
 
 jobs:
   announce:
+    if: github.event_name != 'release' || !github.event.release.prerelease
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/desktop
+    env:
+      TAG: ${{ inputs.tag || github.event.release.tag_name }}
+      # without the webhook there is nowhere to post, so the run does nothing
+      DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_RELEASE_WEBHOOK }}
 
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ inputs.tag }}
+          ref: ${{ env.TAG }}
 
       - uses: taiki-e/install-action@ab49d3c64680143e184118bed66a46419fc15519 # v2.90.5
         with:
           tool: parse-changelog
 
       - name: Send release announcement
+        if: env.DISCORD_WEBHOOK_URL != ''
         env:
-          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_RELEASE_WEBHOOK }}
-          RELEASE_TAG: ${{ inputs.tag }}
+          RELEASE_TAG: ${{ env.TAG }}
           REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
@@ -50,7 +61,7 @@ jobs:
                 url: ("https://github.com/" + $repo + "/releases/tag/" + $tag),
                 description: (
                   if ($notes | length) > 4000 then
-                    $notes[0:3900] + "\n\n[Full notes on GitHub](https://github.com/" + $repo + "/blob/" + $tag + "/CHANGELOG.md)"
+                    $notes[0:3900] + "\n\n[Full notes on GitHub](https://github.com/" + $repo + "/blob/" + $tag + "/apps/desktop/CHANGELOG.md)"
                   else
                     $notes
                   end

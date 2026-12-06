@@ -3,7 +3,7 @@
 version: 2
 updates:
   - package-ecosystem: github-actions
-    directories: ["/", "/.github/actions/sign"]
+    directories: ["/"]
     schedule:
       interval: weekly
     commit-message:
