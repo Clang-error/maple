@@ -803,6 +803,9 @@ struct StateValues {
     fullscreen_tab: Option<SideTab>,
     /// Whether the expanded player's tabs column is folded away, leaving the cover alone.
     expanded_folded: bool,
+    /// Whether the left sidebar is hidden while the expanded player is open, rather than shown
+    /// as its icon rail.
+    player_sidebar_hidden: bool,
     shuffle: bool,
     repeat: Repeat,
     radio: bool,
@@ -839,6 +842,7 @@ impl Default for StateValues {
             sidebar_right_tab: SideTab::Queue,
             fullscreen_tab: Some(SideTab::Lyrics),
             expanded_folded: false,
+            player_sidebar_hidden: false,
             shuffle: false,
             repeat: Repeat::Off,
             radio: true,
@@ -2166,6 +2170,16 @@ impl AppSettings {
         self.state.sidebar_width = width;
         self.state.sidebar_open = open;
         self.state.sidebar_rail = rail;
+        self.schedule_state_save(cx);
+    }
+
+    /// Whether the left sidebar is hidden over the expanded player, across closing it and restarts.
+    pub fn player_sidebar_hidden(&self) -> bool {
+        self.state.player_sidebar_hidden
+    }
+
+    pub fn set_player_sidebar_hidden(&mut self, hidden: bool, cx: &mut Context<Self>) {
+        self.state.player_sidebar_hidden = hidden;
         self.schedule_state_save(cx);
     }
 

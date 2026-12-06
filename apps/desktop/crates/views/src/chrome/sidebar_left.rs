@@ -86,6 +86,11 @@ pub(crate) struct SidebarLeft {
     open: bool,
     /// Whether the listener folded the sidebar down to the rail.
     rail: bool,
+    /// Whether the expanded player is open. Over it the sidebar is the rail or nothing, whatever
+    /// it is elsewhere, and the toggle switches between the two.
+    player: bool,
+    /// Whether the listener hid the sidebar over the expanded player.
+    player_hidden: bool,
     rail_width: Pixels,
     /// Whether the window leaves too little room for the full width, so only the rail fits.
     narrow: bool,
@@ -135,8 +140,12 @@ impl SidebarLeft {
         let trail = router::trail(cx);
 
         cx.observe(&settings, |_, _, cx| cx.notify()).detach();
-        cx.observe_global::<crate::chrome::Expanded>(|_, cx| cx.notify())
-            .detach();
+        cx.observe_global::<crate::chrome::Expanded>(|this: &mut Self, cx| {
+            this.player = crate::chrome::expanded_shown(cx);
+            cx.notify();
+        })
+        .detach();
+        let player_hidden = settings.read(cx).player_sidebar_hidden();
         cx.observe(&trail, |_, _, cx| cx.notify()).detach();
         cx.observe_global::<SectionSpy>(|_, cx| cx.notify())
             .detach();
@@ -152,6 +161,8 @@ impl SidebarLeft {
             width,
             open,
             rail,
+            player: crate::chrome::expanded_shown(cx),
+            player_hidden,
             rail_width: Pixels::ZERO,
             narrow: false,
             forced: None,
@@ -189,6 +200,9 @@ impl SidebarLeft {
     }
 
     pub fn is_open(&self) -> bool {
+        if self.player {
+            return !self.player_hidden && !self.cramped;
+        }
         self.forced.unwrap_or(self.open && !self.cramped)
     }
 
@@ -210,7 +224,7 @@ impl SidebarLeft {
 
     /// Whether the sidebar is drawn as the rail, by choice or because the window is narrow.
     fn folded(&self) -> bool {
-        self.rail || self.squeezed()
+        self.player || self.rail || self.squeezed()
     }
 
     fn breadth(&self) -> Pixels {
@@ -244,6 +258,15 @@ impl SidebarLeft {
     }
 
     pub fn toggle(&mut self, cx: &mut Context<Self>) {
+        if self.player {
+            self.player_hidden = !self.player_hidden;
+            let hidden = self.player_hidden;
+            self.settings.update(cx, |settings, cx| {
+                settings.set_player_sidebar_hidden(hidden, cx)
+            });
+            cx.notify();
+            return;
+        }
         if self.folds(cx) {
             self.rail = !self.rail;
             self.persist(cx);
@@ -310,6 +333,10 @@ impl SidebarLeft {
     /// Otherwise it folds to the rail below halfway between the rail and `MIN_WIDTH` and
     /// unfolds above it, except while the window holds the sidebar on the rail.
     fn resize(&mut self, width: Pixels, cx: &mut Context<Self>) {
+        // over the player the rail holds its width, and the toggle hides it
+        if self.player {
+            return;
+        }
         self.grabbed.get_or_insert((self.width, self.rail));
         self.closing = width < self.rail_width / 2.;
         if !self.closing && !self.squeezed() {
@@ -920,11 +947,13 @@ impl Render for SidebarLeft {
                 cx.notify();
             }))
             .when(!self.is_open(), |this| this.hidden())
-            .map(|this| match crate::chrome::expanded_shown(cx) {
-                true => ui::backdrop_glass(this, cx),
-                false => this.when(!theme.transparent, |this| this.bg(sidebar_bg)),
+            // Over the expanded player the rail sits bare on the cover's wash, with no edge.
+            .map(|this| match self.player {
+                true => this.border_color(gpui::transparent_black()),
+                false => this
+                    .when(!theme.transparent, |this| this.bg(sidebar_bg))
+                    .border_color(sidebar_border),
             })
-            .border_color(sidebar_border)
             // A sidebar dragged shut keeps only its edge until the drag lets go.
             .when(closing, |this| this.border_r_0())
             .when(overlaid, |this| {

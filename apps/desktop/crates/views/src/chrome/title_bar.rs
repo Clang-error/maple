@@ -2,14 +2,14 @@
 use gpui::Decorations;
 use gpui::accesskit::Role;
 use gpui::prelude::*;
-use gpui::{Animation, AnimationExt as _, AnyElement, App, ElementId, Window, div, px};
+use gpui::{AnyElement, App, Window, div, px};
 use gpui::{
     AnyView, Context, Entity, EventEmitter, MouseButton, MouseDownEvent, MouseMoveEvent,
     MouseUpEvent, Pixels, Render,
 };
 use ui::TrafficLightControls;
 use ui::WindowControls;
-use ui::{ActiveTheme as _, Button, Motion, Popovers, Spinner, Text, ease_out_cubic};
+use ui::{ActiveTheme as _, Button, Popovers, Spinner, Text};
 
 use crate::chrome::account_menu::AccountMenu;
 use crate::chrome::downloads::DownloadsButton;
@@ -31,8 +31,6 @@ const MIN_SIDE: Pixels = px(120.);
 const FROM_MAX: Pixels = px(220.);
 /// The same label's width in a window narrower than `Room::Roomy`.
 const FROM_MAX_NARROW: Pixels = px(96.);
-/// How far below their place a mode's controls start as they fade in.
-const LIFT: Pixels = px(4.);
 
 /// Tells whether the page a refresh reloaded is still waiting for its data.
 pub(crate) type Busy = Box<dyn Fn(&App) -> bool>;
@@ -584,19 +582,6 @@ impl Render for TitleBar {
                     .when_some(search, |this, search| {
                         this.child(div().flex().min_w_0().child(search))
                     })
-                    .when(mode == Mode::Player, |this| {
-                        this.child(lifted(
-                            div()
-                                .flex()
-                                .flex_none()
-                                .occlude()
-                                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                                .child(crate::chrome::player_tabs(narrow, cx)),
-                            "title-bar-tabs",
-                            mode,
-                            cx,
-                        ))
-                    })
                     .child(div().flex_1().min_w_0())
                     .child(
                         div()
@@ -736,25 +721,4 @@ fn stopping(control: impl IntoElement) -> impl IntoElement {
         .occlude()
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .child(control)
-}
-
-/// Fades the player's tabs in from just below their place when the player opens. Only the tabs
-/// fade: the other groups stay put, so a key action that swaps the bar's mode never replays it.
-/// The id carries the mode; reduced motion shows the group at once.
-fn lifted(group: gpui::Div, id: &'static str, mode: Mode, cx: &App) -> AnyElement {
-    if cx.reduce_motion() {
-        return group.into_any_element();
-    }
-    group
-        .with_animation(
-            ElementId::NamedInteger(id.into(), mode as u64),
-            Animation::new(Motion::Base.span()).with_easing(ease_out_cubic),
-            |group, progress| {
-                group
-                    .relative()
-                    .top(LIFT * (1. - progress))
-                    .opacity(progress)
-            },
-        )
-        .into_any_element()
 }

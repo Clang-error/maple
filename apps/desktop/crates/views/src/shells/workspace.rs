@@ -277,6 +277,12 @@ impl Render for Workspace {
                 if ui::menu_open(cx) {
                     return;
                 }
+                // a listing behind the expanded player would take Escape from it
+                if crate::chrome::expanded_shown(cx) {
+                    Expanded::close(cx);
+                    cx.stop_propagation();
+                    return;
+                }
                 if let Some(table) = shown_listing(cx) {
                     table.deselect(cx);
                     cx.stop_propagation();

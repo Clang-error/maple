@@ -32,6 +32,9 @@ use crate::shared::volume::{RisingVolume, VolumeHost, rising_volume, turn_volume
 use ytm::{guard, guarded, is_youtube};
 
 /// How dark the YouTube Music cover goes under the pointer, and how long that takes.
+/// How much of the theme's overlay the bar lays under its glass over the expanded player: a
+/// little over half of the dark theme's 55% black, so about 30%.
+const EXPANDED_SHADE: f32 = 0.55;
 const COVER_SCRIM: f32 = 0.45;
 const COVER_FADE: std::time::Duration = std::time::Duration::from_millis(140);
 /// The size of the fullscreen icon on the cover.
@@ -731,7 +734,13 @@ impl Render for PlayerBar {
             .when_some(radius, |this, radius| this.rounded_b(radius))
             .map(
                 |this| match (crate::chrome::expanded_shown(cx), transparent) {
-                    (true, _) => ui::backdrop_glass(this, cx),
+                    // a dark layer under the glass keeps the bar readable over a bright cover
+                    (true, _) => ui::backdrop_glass(this, cx).relative().child(
+                        div()
+                            .absolute()
+                            .inset_0()
+                            .bg(theme.overlay.opacity(EXPANDED_SHADE)),
+                    ),
                     (false, true) => ui::bar_surface(this, cx).text_color(theme.popover_foreground),
                     (false, false) => {
                         this.when(!theme.transparent, |this| this.bg(theme.secondary))

@@ -34,6 +34,8 @@ const BUTTON_INSET: f32 = 8.;
 const BUTTON_FADE: std::time::Duration = std::time::Duration::from_millis(140);
 /// The steps a cover larger than `COVER_MAX` is fetched in, in device pixels.
 const EDGE_STEP: u32 = 256;
+/// The line under the shown tab.
+const TAB_LINE: gpui::Pixels = px(2.);
 
 /// The views of the expanded player, in the order of its tabs.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -399,6 +401,8 @@ impl Render for ExpandedPlayer {
                             true => this.flex_1().max_w(px(QUEUE_MAX)),
                             false => this.flex_1(),
                         })
+                        .gap(theme.metrics.pad)
+                        .child(tabs(cx))
                         .child(div().flex_1().min_h_0().child(self.pane(tab))),
                 )
             });
@@ -487,31 +491,16 @@ pub(crate) fn cover_edge(side: gpui::Pixels, scale: f32) -> u32 {
     }
 }
 
-/// The player's tab chips, each a pill with its icon and label, or the icon alone when
-/// `compact`. The title bar holds them while the player is open.
-pub(crate) fn tabs(compact: bool, cx: &App) -> impl IntoElement {
+/// The player's tabs at the head of its side column: plain labels, the shown one bold over a
+/// short line, so nothing boxed sits over the cover's wash.
+fn tabs(cx: &App) -> impl IntoElement {
     let current = shown_tab(cx);
     let theme = cx.theme();
     let lyrics = Maple::global(cx).settings.read(cx).lyrics_enabled();
     let tabs = [
-        (
-            ExpandedTab::UpNext,
-            "player-tab-up-next",
-            "icons/list-music.svg",
-            true,
-        ),
-        (
-            ExpandedTab::Lyrics,
-            "player-tab-lyrics",
-            "icons/mic-vocal.svg",
-            lyrics,
-        ),
-        (
-            ExpandedTab::Related,
-            "player-tab-related",
-            "icons/radio.svg",
-            true,
-        ),
+        (ExpandedTab::UpNext, "player-tab-up-next", true),
+        (ExpandedTab::Lyrics, "player-tab-lyrics", lyrics),
+        (ExpandedTab::Related, "player-tab-related", true),
     ];
     div()
         .id("player-tabs")
@@ -519,21 +508,36 @@ pub(crate) fn tabs(compact: bool, cx: &App) -> impl IntoElement {
         .aria_label(t!("player-expanded-tabs"))
         .flex()
         .flex_none()
-        .items_center()
-        .gap_2()
+        .gap_1()
         .children(
             tabs.into_iter()
                 .filter(|(.., shown)| *shown)
-                .map(|(tab, label, icon, _)| {
-                    Button::new(label)
-                        .small()
-                        .icon(icon)
-                        .map(|button| match compact {
-                            true => button.tooltip(label),
-                            false => button.label(i18n::lookup(label, None)),
-                        })
-                        .chip(tab == current, theme)
-                        .on_click(move |_, _, cx| Expanded::reveal(tab, cx))
+                .map(|(tab, label, _)| {
+                    let on = tab == current;
+                    div()
+                        .flex()
+                        .flex_col()
+                        .child(
+                            Button::new(label)
+                                .ghost()
+                                .backgroundless()
+                                .tab()
+                                .selected(on)
+                                .label(i18n::lookup(label, None))
+                                .text_color(match on {
+                                    true => theme.foreground,
+                                    false => theme.muted_foreground,
+                                })
+                                .when(on, |button| button.font_weight(gpui::FontWeight::SEMIBOLD))
+                                .on_click(move |_, _, cx| Expanded::reveal(tab, cx)),
+                        )
+                        .child(
+                            div()
+                                .h(TAB_LINE)
+                                .mx(theme.metrics.pad)
+                                .rounded(TAB_LINE / 2.)
+                                .when(on, |line| line.bg(theme.foreground)),
+                        )
                 }),
         )
 }
