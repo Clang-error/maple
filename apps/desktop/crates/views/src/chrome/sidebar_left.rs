@@ -9,8 +9,8 @@ use ui::{
 use gpui::accesskit::Role;
 use gpui::prelude::*;
 use gpui::{
-    AnyElement, App, Context, Div, DragMoveEvent, Entity, FontWeight, Hsla, MouseButton,
-    MouseDownEvent, Pixels, Point, Render, ScrollHandle, SharedString, relative, svg,
+    AnyElement, App, Context, DragMoveEvent, Entity, FontWeight, Hsla, MouseButton, MouseDownEvent,
+    Pixels, Point, Render, ScrollHandle, SharedString, svg,
 };
 use gpui::{Window, div, px};
 use music::Shape;
@@ -71,15 +71,6 @@ const RAIL_INSET: f32 = 0.75;
 const BORDER: Pixels = px(1.);
 /// The size of a row's icon glyph, as `ui::Button` draws it.
 const ICON: Pixels = px(16.);
-/// The width of the bar that marks the current settings row, and how far inside the row's left
-/// edge it stands.
-const MARKER: Pixels = px(3.);
-const MARKER_INSET: Pixels = px(4.);
-/// Where the guide line of an unfolded settings group stands from the row's left edge: under the
-/// middle of the group's icon, past the button's 12 px inset and half its 16 px icon.
-const GUIDE: Pixels = px(20.);
-/// The room between the guide line and the rows of the group's pages.
-const GUIDE_PAD: Pixels = px(8.);
 
 pub(crate) struct SidebarLeft {
     settings: Entity<AppSettings>,
@@ -942,97 +933,71 @@ impl SettingsRail {
         cx.notify();
     }
 
-    /// One row per group with the current one lit, and About Maple pinned to the foot. The
-    /// current group unfolds its pages beneath it, unless it has only the one.
+    /// Every settings page, under its group's name when the group has more than one, with the
+    /// page on show lit as a pill and About Maple at the foot.
     fn rows(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let theme = *cx.theme();
-        let current = self
-            .trail
-            .read(cx)
-            .current()
-            .settings_page()
-            .map(SettingsPage::tab);
-        let row = |id: &'static str, key: &'static str, icon: &'static str, active: bool| {
-            let id = SharedString::from(format!("settings-rail-{id}"));
-            let tint = tint(active, &theme);
-            let row = on_rail_line(nav_row(id, key, tint, theme.sidebar_accent).icon(icon), cx);
-            lit(row, active, &theme)
+        let routed = self.trail.read(cx).current().settings_page();
+        // the section scrolled to within the group on show, else the page routed to
+        let current = cx
+            .try_global::<SectionSpy>()
+            .and_then(|spy| spy.in_view)
+            .filter(|page| Some(page.tab()) == routed.map(SettingsPage::tab))
+            .or(routed);
+        let row = |page: SettingsPage| {
+            let active = current == Some(page);
+            let id = SharedString::from(format!("settings-rail-page-{}", page.id()));
+            lit(
+                nav_row(id, page.key(), tint(active, &theme), theme.sidebar_accent)
+                    .icon(page.icon())
+                    .rounded_full(),
+                active,
+                &theme,
+            )
+            .on_click(move |_, _, cx| show_section(page, cx))
         };
 
-        // The way back to the music is the title bar's Done.
         let mut rows = Vec::new();
         for tab in SettingsTab::ALL {
             if tab == SettingsTab::About {
                 continue;
             }
-            let active = current == Some(tab);
-            let unfolds = settings::sections(tab).len() > 1;
-            let group = row(tab.id(), tab.key(), tab.icon(), active)
-                .when(unfolds, |row| {
-                    row.trailing(chevron(active)).expanded(active)
-                })
-                .on_click(move |_, _, cx| show_section(tab.lead(), cx));
-            rows.push(marked(group, active, &theme));
-            if unfolds && active {
-                rows.push(self.section_rows(tab, cx));
+            let pages = settings::sections(tab);
+            if let [page] = pages.as_slice() {
+                // set off from the group above as far as a caption would be
+                rows.push(div().pt_3().child(row(*page)).into_any_element());
+                continue;
             }
+            let count = pages.len();
+            rows.push(
+                div()
+                    .id(SharedString::from(format!("settings-rail-{}", tab.id())))
+                    .role(Role::Group)
+                    .aria_label(i18n::lookup(tab.key(), None))
+                    .flex()
+                    .flex_col()
+                    .gap_0p5()
+                    .child(
+                        div()
+                            .px_3()
+                            .pt_3()
+                            .pb_1()
+                            .text_size(theme.text(ui::Text::Small))
+                            .font_weight(gpui::FontWeight::SEMIBOLD)
+                            .text_color(theme.muted_foreground)
+                            .child(i18n::lookup(tab.key(), None)),
+                    )
+                    .children(pages.into_iter().enumerate().map(|(index, page)| {
+                        row(page)
+                            .aria_position_in_set(index + 1)
+                            .aria_size_of_set(count)
+                    }))
+                    .into_any_element(),
+            );
         }
-        let about = SettingsTab::About;
-        let active = current == Some(about);
-        let foot = row(about.id(), about.key(), about.icon(), active)
-            .on_click(move |_, _, cx| show_section(about.lead(), cx));
         rows.push(div().flex_1().into_any_element());
-        rows.push(marked(foot, active, &theme));
+        rows.push(row(SettingsPage::About).into_any_element());
         rows
-    }
-
-    /// The pages of the current settings group on a guide line under the group's icon, with the
-    /// one scrolled to lit and marked on the line.
-    fn section_rows(&self, tab: SettingsTab, cx: &App) -> AnyElement {
-        let theme = *cx.theme();
-        let routed = self.trail.read(cx).current().settings_page();
-        // the section scrolled to, while the tab on show is this group's
-        let in_view = cx
-            .try_global::<SectionSpy>()
-            .and_then(|spy| spy.in_view)
-            .filter(|page| page.tab() == tab)
-            .or(routed);
-        let pages = settings::sections(tab);
-        // the marker straddles the guide line rather than standing inside the row
-        let on_line = -(GUIDE_PAD + (MARKER + BORDER) / 2.);
-        let rows = pages.iter().enumerate().map(|(index, page)| {
-            let page = *page;
-            let active = in_view == Some(page);
-            let id = SharedString::from(format!("settings-rail-page-{}", page.id()));
-            let row = nav_row(id, page.key(), tint(active, &theme), theme.sidebar_accent);
-            let row = lit(row, active, &theme)
-                .aria_position_in_set(index + 1)
-                .aria_size_of_set(pages.len())
-                .on_click(move |_, _, cx| show_section(page, cx));
-            div()
-                .relative()
-                .flex()
-                .flex_col()
-                .child(row)
-                .when(active, |this| this.child(marker(&theme).left(on_line)))
-        });
-
-        div()
-            .id(SharedString::from(format!(
-                "settings-rail-pages-{}",
-                tab.id()
-            )))
-            .role(Role::Group)
-            .aria_label(i18n::lookup(tab.key(), None))
-            .flex()
-            .flex_col()
-            .gap_0p5()
-            .ml(GUIDE)
-            .pl(GUIDE_PAD)
-            .border_l(BORDER)
-            .border_color(theme.border)
-            .children(rows)
-            .into_any_element()
     }
 }
 
@@ -1044,9 +1009,10 @@ impl Render for SettingsRail {
             .aria_label(i18n::lookup("nav-settings", None))
             .flex()
             .flex_col()
-            .gap_1()
+            .gap_0p5()
             .size_full()
             .p_3()
+            .overflow_y_scroll()
             .children(self.search.clone().map(|field| {
                 div()
                     .id("settings-search")
@@ -1135,29 +1101,6 @@ fn lit(row: Button, active: bool, theme: &Theme) -> Button {
     row.lit(active, theme.sidebar_accent).when(active, |row| {
         row.aria_selected(true).font_weight(FontWeight::SEMIBOLD)
     })
-}
-
-/// A settings row with the marker bar inside its left edge while it is the current one.
-fn marked(row: Button, active: bool, theme: &Theme) -> AnyElement {
-    div()
-        .relative()
-        .flex()
-        .flex_col()
-        .child(row)
-        .when(active, |this| this.child(marker(theme).left(MARKER_INSET)))
-        .into_any_element()
-}
-
-/// The bar that marks the current settings row, over the middle half of its height, its corners
-/// concentric with the row's.
-fn marker(theme: &Theme) -> Div {
-    div()
-        .absolute()
-        .top(relative(0.25))
-        .bottom(relative(0.25))
-        .w(MARKER)
-        .rounded((theme.radius - MARKER_INSET).clamp(Pixels::ZERO, MARKER / 2.))
-        .bg(theme.primary)
 }
 
 fn chevron(open: bool) -> &'static str {

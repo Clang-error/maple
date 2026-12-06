@@ -6,6 +6,7 @@ use gpui::{
 };
 
 use crate::metrics::Text;
+use crate::motion::{PRESS_SCALE, pressing};
 use crate::switch::Switch;
 use crate::theme::ActiveTheme as _;
 
@@ -77,7 +78,7 @@ impl InteractiveElement for SwitchRow {
 }
 
 impl RenderOnce for SwitchRow {
-    fn render(self, _window: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let Self {
             id,
             mut base,
@@ -89,6 +90,7 @@ impl RenderOnce for SwitchRow {
         } = self;
         let theme = *cx.theme();
         let overrides = std::mem::take(base.style());
+        let press_id = id.clone();
         let hover = theme.secondary_hover;
         let press = theme.secondary_active;
 
@@ -135,6 +137,10 @@ impl RenderOnce for SwitchRow {
         if !disabled && let Some(handler) = on_click {
             row = row.on_click(handler);
         }
-        row
+        // shrinks a little while held, as a button does
+        match disabled {
+            true => row,
+            false => pressing(row, &press_id, PRESS_SCALE, window, cx),
+        }
     }
 }

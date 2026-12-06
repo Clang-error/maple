@@ -19,6 +19,10 @@ use crate::tooltip::{Perch, Tipped as _};
 const CHIP_FILL: f32 = 0.08;
 const CHIP_HOVER: f32 = 0.14;
 const FADED: f32 = 0.55;
+/// How strongly a tonal button's fill carries the accent at rest, hovered and pressed.
+const TONAL: f32 = 0.22;
+const TONAL_HOVER: f32 = 0.3;
+const TONAL_ACTIVE: f32 = 0.38;
 /// How much of a white tint a frosted ghost or outline button shows when hovered
 /// and when pressed, so the fill lightens the content under the glass blur rather than
 /// laying a themed slab over it.
@@ -64,6 +68,8 @@ enum Variant {
     Outline,
     Primary,
     Destructive,
+    /// Material 3's tonal button: a full-round pill filled with the accent, faintly.
+    Tonal,
 }
 
 /// What a button remembers between frames: the width it springs on as its label changes, and
@@ -255,6 +261,13 @@ impl Button {
     /// without a surface of its own.
     pub fn secondary(mut self) -> Self {
         self.variant = Variant::Secondary;
+        self
+    }
+
+    /// A full-round pill filled with a faint wash of the accent, for an action that matters
+    /// more than a ghost one but less than the page's primary one.
+    pub fn tonal(mut self) -> Self {
+        self.variant = Variant::Tonal;
         self
     }
 
@@ -589,6 +602,13 @@ impl RenderOnce for Button {
                 foreground: theme.foreground,
                 border: Some(theme.border),
             },
+            Variant::Tonal => Palette {
+                background: Some(theme.primary.opacity(TONAL)),
+                hover: Some(theme.primary.opacity(TONAL_HOVER)),
+                active: Some(theme.primary.opacity(TONAL_ACTIVE)),
+                foreground: theme.foreground,
+                border: None,
+            },
             Variant::Ghost => subtle(None),
             Variant::Outline => subtle(Some(theme.border)),
             Variant::Primary => solid(theme.primary, theme.primary_hover, theme.primary_foreground),
@@ -827,7 +847,10 @@ impl RenderOnce for Button {
             .gap(gap)
             .h(height)
             .px(padding)
-            .rounded(radius)
+            .map(|this| match variant {
+                Variant::Tonal => this.rounded_full(),
+                _ => this.rounded(radius),
+            })
             // Mid-resize the box is narrower or wider than what it holds, so the content keeps
             // its own width from the leading edge and the box clips it as it grows. It leaves the
             // pixel grid while it springs, so its edge glides instead of stepping a pixel at a

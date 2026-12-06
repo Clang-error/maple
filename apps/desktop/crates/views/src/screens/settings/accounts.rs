@@ -37,7 +37,7 @@ fn offered(method: &SignIn, stored: bool) -> bool {
 impl SettingsView {
     /// The Account page: the YouTube Music card above, then the music folders on this computer.
     pub(super) fn accounts_groups(&self) -> Vec<Group> {
-        vec![Group::new("nav-local", "icons/monitor.svg").rows([Slot::Folders])]
+        vec![Group::new("nav-local").rows([Slot::Folders])]
     }
 
     /// The YouTube Music account card: the picture and name of whoever is signed in with their
@@ -95,7 +95,7 @@ impl SettingsView {
                             .label(t!("settings-switch-account"))
                             .icon("icons/arrow-right-left.svg")
                             .small()
-                            .outline()
+                            .tonal()
                             .disabled(pending)
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.session
@@ -140,7 +140,7 @@ impl SettingsView {
                             .label(t!("settings-add-account"))
                             .icon("icons/plus.svg")
                             .small()
-                            .outline()
+                            .tonal()
                             .disabled(pending),
                     )
                     .menu(
@@ -312,7 +312,7 @@ impl SettingsView {
                         .label(t!("settings-switch-to"))
                         .icon("icons/arrow-right-left.svg")
                         .small()
-                        .outline()
+                        .tonal()
                         .disabled(pending)
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.session.update(cx, |session, cx| {
@@ -545,7 +545,7 @@ impl SettingsView {
                         false => button.icon("icons/rotate-cw.svg"),
                     })
                     .small()
-                    .outline()
+                    .tonal()
                     .disabled(busy)
                     .on_click({
                         let root = folder.path.clone();
@@ -591,7 +591,7 @@ impl SettingsView {
         Button::new(SharedString::from(format!("cancel-{id}")))
             .label(t!("common-cancel"))
             .small()
-            .outline()
+            .tonal()
             .on_click(cx.listener(|this, _, _, cx| this.abandon(cx)))
             .into_any_element()
     }

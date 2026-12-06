@@ -17,22 +17,18 @@ const ENTRIES: &str = "entries";
 impl SettingsView {
     pub(super) fn general_groups(&self, cx: &App) -> Vec<Group> {
         vec![
-            Group::new("settings-group-startup", "icons/house.svg").rows([
+            Group::new("settings-group-startup").rows([
                 Slot::Startup,
                 Slot::Provider,
                 Slot::Entries,
                 Slot::Language,
             ]),
-            Group::new("settings-group-window", "icons/panel-left-open.svg")
+            Group::new("settings-group-window")
                 .rows([Slot::Tray, Slot::TrayIcon, Slot::NowPlayingOnFileOpen])
                 .rows(self.decoration_slots(cx))
                 .rows(taskbar_slots()),
-            Group::new("settings-group-motion", "icons/loader-circle.svg").rows([
-                Slot::Motion,
-                Slot::Pace,
-                Slot::Saver,
-            ]),
-            Group::new("settings-group-context-menus", "icons/list.svg").rows([Slot::AdaptiveMenu]),
+            Group::new("settings-group-motion").rows([Slot::Motion, Slot::Pace, Slot::Saver]),
+            Group::new("settings-group-context-menus").rows([Slot::AdaptiveMenu]),
         ]
     }
 
@@ -62,6 +58,7 @@ impl SettingsView {
         let current = i18n::lookup(chosen.key(), None);
 
         let picker = Picker::new(STARTUP, &self.popovers, current)
+            .filled()
             .width(Picker::NARROW)
             .items(Screen::ALL.map(|screen| {
                 MenuItem::new(screen.id(), i18n::lookup(screen.key(), None))
@@ -97,6 +94,7 @@ impl SettingsView {
         };
 
         let mut picker = Picker::new(PROVIDER, &self.popovers, current)
+            .filled()
             .width(Picker::REGULAR)
             .items([
                 MenuItem::new("provider-last-used", t!("settings-provider-last-used"))
@@ -133,6 +131,7 @@ impl SettingsView {
 
     pub(super) fn entries_row(&self, cx: &mut Context<Self>) -> AnyElement {
         let picker = Picker::new(ENTRIES, &self.popovers, t!("settings-entries-pick"))
+            .filled()
             .width(Picker::REGULAR)
             .sticky()
             .items(NavEntry::ALL.map(|entry| {
@@ -176,6 +175,7 @@ impl SettingsView {
         let submitted = entries.clone();
 
         let picker = Picker::new(LANGUAGES, &self.popovers, current)
+            .filled()
             .name(t!("settings-language"))
             .width(Picker::WIDE)
             .menu(self.languages.menu("languages-menu", Picker::WIDE))

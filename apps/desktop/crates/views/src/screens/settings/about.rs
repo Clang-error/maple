@@ -68,9 +68,9 @@ impl SettingsView {
             .into_iter()
             .flatten();
         vec![
-            Group::new("settings-about-updates", "icons/refresh-cw.svg")
+            Group::new("settings-about-updates")
                 .rows([Slot::Updates].into_iter().chain(itself).chain([Slot::Log])),
-            Group::new("settings-about-links", "icons/external-link.svg").rows([
+            Group::new("settings-about-links").rows([
                 Slot::Source,
                 Slot::Website,
                 Slot::Issues,
@@ -267,72 +267,59 @@ impl SettingsView {
                 .flex()
                 .flex_col()
                 .child(
-                    group_heading(
-                        t!("settings-about-contributors"),
-                        Some("icons/user-round.svg"),
-                        cx,
-                    )
-                    .id("settings-about-contributors")
-                    .role(gpui::accesskit::Role::Heading)
-                    .aria_level(2)
-                    .aria_label(t!("settings-about-contributors")),
+                    group_heading(t!("settings-about-contributors"), cx)
+                        .id("settings-about-contributors")
+                        .role(gpui::accesskit::Role::Heading)
+                        .aria_level(2)
+                        .aria_label(t!("settings-about-contributors")),
                 )
-                .child(
-                    div()
-                        .flex()
-                        .flex_col()
-                        .px_3()
-                        .py_1()
-                        .rounded(ui::corners(theme.radius))
-                        .border_1()
-                        .border_color(theme.border)
-                        .bg(theme.secondary)
-                        .children(people.into_iter().enumerate().map(|(index, person)| {
-                            let commits =
-                                t!("settings-contributor-commits", count = person.commits);
-                            div()
-                                .id(("contributor", index))
-                                .role(gpui::accesskit::Role::ListItem)
-                                .aria_label(person.name.clone())
-                                .aria_description(commits.clone())
-                                .aria_position_in_set(index + 1)
-                                .aria_size_of_set(count)
-                                .flex()
-                                .items_center()
-                                .gap_3()
-                                .h(theme.metrics.list_row)
-                                .when(index > 0, |row| row.border_t_1().border_color(theme.border))
-                                .child(
-                                    div()
-                                        .size(theme.metrics.thumb)
-                                        .flex_none()
-                                        .flex()
-                                        .items_center()
-                                        .justify_center()
-                                        .rounded_full()
-                                        .bg(theme.primary)
-                                        .text_color(theme.primary_foreground)
-                                        .text_size(theme.text(Text::Label))
-                                        .font_weight(FontWeight::SEMIBOLD)
-                                        .child(person.initials()),
-                                )
-                                .child(
-                                    div()
-                                        .flex_1()
-                                        .min_w_0()
-                                        .truncate()
-                                        .font_weight(FontWeight::MEDIUM)
-                                        .child(person.name),
-                                )
-                                .child(
-                                    div()
-                                        .flex_none()
-                                        .text_size(theme.text(Text::Label))
-                                        .text_color(theme.muted_foreground)
-                                        .child(commits),
-                                )
-                        })),
-                ),
+                .child(super::rows::tiles(people.into_iter().enumerate().map(
+                    |(index, person)| {
+                        let corners = super::rows::tile_corners(index, count, cx);
+                        let commits = t!("settings-contributor-commits", count = person.commits);
+                        let row = div()
+                            .id(("contributor", index))
+                            .role(gpui::accesskit::Role::ListItem)
+                            .aria_label(person.name.clone())
+                            .aria_description(commits.clone())
+                            .aria_position_in_set(index + 1)
+                            .aria_size_of_set(count)
+                            .flex()
+                            .items_center()
+                            .gap_3()
+                            .h(theme.metrics.list_row)
+                            .child(
+                                div()
+                                    .size(theme.metrics.thumb)
+                                    .flex_none()
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .rounded_full()
+                                    .bg(theme.primary)
+                                    .text_color(theme.primary_foreground)
+                                    .text_size(theme.text(Text::Label))
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .child(person.initials()),
+                            )
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .truncate()
+                                    .font_weight(FontWeight::MEDIUM)
+                                    .child(person.name),
+                            )
+                            .child(
+                                div()
+                                    .flex_none()
+                                    .text_size(theme.text(Text::Label))
+                                    .text_color(theme.muted_foreground)
+                                    .child(commits),
+                            );
+                        super::rows::tile(row, corners, cx)
+                    },
+                ))),
         )
     }
 }

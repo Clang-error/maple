@@ -12,7 +12,7 @@ use music::equalizer::{
 use state::{Outcome, Toast, Toasts};
 use ui::{ActiveTheme as _, Button, Glowing as _, Input, MenuItem, Picker, Switch, Text, vacant};
 
-use super::{EqualizerView, FILTERS_ICON, heading};
+use super::{EqualizerView, heading};
 
 /// One kind picker per filter row, since a popover is known by a static name.
 const KINDS: [&str; MAX_FILTERS] = [
@@ -404,7 +404,7 @@ impl EqualizerView {
         div()
             .flex()
             .flex_col()
-            .child(heading("equalizer-filters", FILTERS_ICON, Some(add), cx))
+            .child(heading("equalizer-filters", Some(add), cx))
             .map(|group| match rows.is_empty() {
                 true => group.child(
                     vacant(empty.clone(), cx)

@@ -113,7 +113,7 @@ impl SettingsView {
                     Button::new(SharedString::from(format!("scrobble-unlink-{service}")))
                         .label(t!("settings-scrobble-disconnect"))
                         .small()
-                        .outline()
+                        .tonal()
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.scrobbling
                                 .update(cx, |scrobbling, cx| scrobbling.disconnect(service, cx));
@@ -124,7 +124,7 @@ impl SettingsView {
                 true => Button::new(SharedString::from(format!("scrobble-cancel-{service}")))
                     .label(t!("common-cancel"))
                     .small()
-                    .outline()
+                    .tonal()
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.scrobbling
                             .update(cx, |scrobbling, cx| scrobbling.cancel(cx));
@@ -133,7 +133,7 @@ impl SettingsView {
                 false => Button::new(SharedString::from(format!("scrobble-link-{service}")))
                     .label(t!("settings-scrobble-connect"))
                     .small()
-                    .outline()
+                    .tonal()
                     .on_click(
                         cx.listener(move |this, _, _, cx| this.open_scrobble(service, link, cx)),
                     )

@@ -12,13 +12,10 @@ impl SettingsView {
     pub(super) fn player_bar_groups(&self) -> Vec<Group> {
         vec![
             Group::untitled().rows([Slot::PlayerStyle]),
-            Group::new("settings-player-bar-layout", "icons/layout-grid.svg")
-                .cards(Slot::PlayerBarLayout),
-            Group::new("settings-player-bar-surface", "icons/blend.svg")
-                .rows([Slot::PlayerBarTransparent]),
-            Group::new("settings-seek", "icons/sliders-horizontal.svg").rows([Slot::SeekStyle]),
-            Group::new("settings-player-bar-time", "icons/rotate-ccw-clock.svg")
-                .rows([Slot::PlayerBarTimeLeft]),
+            Group::new("settings-player-bar-layout").cards(Slot::PlayerBarLayout),
+            Group::new("settings-player-bar-surface").rows([Slot::PlayerBarTransparent]),
+            Group::new("settings-seek").rows([Slot::SeekStyle]),
+            Group::new("settings-player-bar-time").rows([Slot::PlayerBarTimeLeft]),
         ]
     }
 

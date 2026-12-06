@@ -206,21 +206,19 @@ enum Reveal {
     Section(SettingsPage),
 }
 
-/// One group of a page: an uppercase eyebrow with its icon, an optional block of option cards
-/// under it, and the rows below.
+/// One group of a page: an accent label, an optional block of option cards under it, and the
+/// rows below.
 struct Group {
     title: Option<&'static str>,
-    icon: Option<&'static str>,
     cards: Option<Slot>,
     rows: Vec<Slot>,
 }
 
 impl Group {
-    /// A group under the heading the Fluent key `title` names, with `icon` before it.
-    fn new(title: &'static str, icon: &'static str) -> Self {
+    /// A group under the heading the Fluent key `title` names.
+    fn new(title: &'static str) -> Self {
         Self {
             title: Some(title),
-            icon: Some(icon),
             cards: None,
             rows: Vec::new(),
         }
@@ -230,7 +228,6 @@ impl Group {
     fn untitled() -> Self {
         Self {
             title: None,
-            icon: None,
             cards: None,
             rows: Vec::new(),
         }
@@ -1141,18 +1138,13 @@ impl SettingsView {
         }
     }
 
-    /// One group: the eyebrow with its icon, its option cards, then its rows in a rounded card
-    /// with a hairline between them.
+    /// One group: its accent label, its option cards, then its rows as a connected list of
+    /// tiles.
     fn group(&self, group: Group, window: &Window, cx: &mut Context<Self>) -> AnyElement {
-        let Group {
-            title,
-            icon,
-            cards,
-            rows,
-        } = group;
+        let Group { title, cards, rows } = group;
         let heading = title.map(|key| {
             let label = i18n::lookup(key, None);
-            group_heading(label.clone(), icon, cx)
+            group_heading(label.clone(), cx)
                 .id(SharedString::from(format!("settings-group-{key}")))
                 .role(Role::Heading)
                 .aria_level(2)
@@ -1163,34 +1155,19 @@ impl SettingsView {
             let cards = self.cards(slot, window, cx);
             self.revealing(Reveal::Slot(slot), cards, cx)
         });
-        let theme = *cx.theme();
+        let count = rows.len();
         let rows = rows
             .into_iter()
             .enumerate()
             .map(|(index, slot)| {
+                let corners = rows::tile_start(index, count, cx);
                 let row = self.slot_element(slot, window, cx);
                 let row = self.revealing(Reveal::Slot(slot), row, cx);
-                // a hairline between rows, none above the first
-                div()
-                    .when(index > 0, |this| {
-                        this.border_t_1().border_color(theme.border)
-                    })
-                    .child(row)
+                rows::tile(row, corners, cx)
             })
             .collect::<Vec<_>>();
-        let rows = (!rows.is_empty()).then(|| {
-            div()
-                .flex()
-                .flex_col()
-                .when(carded, |rows| rows.mt_3())
-                .px_3()
-                .py_1()
-                .rounded(ui::corners(theme.radius))
-                .border_1()
-                .border_color(theme.border)
-                .bg(theme.secondary)
-                .children(rows)
-        });
+        rows::tiles_done(cx);
+        let rows = (!rows.is_empty()).then(|| rows::tiles(rows).when(carded, |rows| rows.mt_3()));
 
         div()
             .flex()
@@ -1594,8 +1571,17 @@ impl Render for SettingsView {
 }
 
 /// A group's heading: its icon, when it has one, before its name as an uppercase eyebrow.
-pub(super) fn group_heading(label: SharedString, icon: Option<&'static str>, cx: &App) -> Div {
-    ui::eyebrow_with(icon, label, cx).mb(cx.theme().metrics.pad)
+/// A group's heading: a short label in the accent, set in to line up with the labels of the
+/// rows below, the way Material 3 heads a list.
+pub(super) fn group_heading(label: SharedString, cx: &App) -> Div {
+    let theme = cx.theme();
+    div()
+        .px_3()
+        .mb(theme.metrics.pad)
+        .text_size(theme.text(ui::Text::Small))
+        .font_weight(gpui::FontWeight::SEMIBOLD)
+        .text_color(theme.primary)
+        .child(label)
 }
 
 /// The pages `tab` shows, top to bottom, leaving out Sessions where this build does not offer it.

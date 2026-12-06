@@ -12,8 +12,6 @@ use crate::shared::equalizer::{SOUND_MENU_HEIGHT, sketch, sound_curve, sound_ite
 
 const DEVICE: &str = "equalizer-rule-device";
 const SOUND: &str = "equalizer-rule-sound";
-/// The icon before the group's heading.
-const ICON: &str = "icons/headphones.svg";
 /// How wide a rule's sound column is, in cover sizes, so the sounds line up under each other.
 const SOUND_COLUMN: f32 = 1.4;
 
@@ -53,7 +51,7 @@ impl EqualizerView {
         div()
             .flex()
             .flex_col()
-            .child(heading("equalizer-rules", ICON, None, cx))
+            .child(heading("equalizer-rules", None, cx))
             .when(!rows.is_empty(), |group| {
                 group.child(
                     div()

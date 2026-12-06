@@ -41,9 +41,6 @@ const DIALOG: f32 = 2.8;
 /// How wide the sound picker and its menu are in a wide room, in cover sizes. A narrower room
 /// lets the picker fill its row instead.
 const SOUND_WIDTH: f32 = 2.2;
-/// The icons before the sound group's heading and the filter group's.
-const SOUND_ICON: &str = "icons/sliders-horizontal.svg";
-const FILTERS_ICON: &str = "icons/funnel.svg";
 /// How wide the bass and treble sliders are, and the gain beside each, in cover sizes.
 const TONE_SLIDER: f32 = 1.6;
 const TONE_VALUE: f32 = 0.6;
@@ -571,7 +568,7 @@ impl EqualizerView {
         div()
             .flex()
             .flex_col()
-            .child(heading("equalizer-sound", SOUND_ICON, Some(mode), cx))
+            .child(heading("equalizer-sound", Some(mode), cx))
             .child(
                 div()
                     .flex()
@@ -870,14 +867,9 @@ fn shown(part: &Entity<Part>, cx: &App) -> impl IntoElement + use<> {
         .cached(StyleRefinement::default().w_full().h(height))
 }
 
-/// A group's heading as every settings page draws it, its icon before an uppercase eyebrow, with
-/// `action` at the end of its line when the group has one.
-fn heading(
-    key: &'static str,
-    icon: &'static str,
-    action: Option<AnyElement>,
-    cx: &App,
-) -> gpui::Stateful<Div> {
+/// A group's heading as every settings page draws it, an accent label, with `action` at the end
+/// of its line when the group has one.
+fn heading(key: &'static str, action: Option<AnyElement>, cx: &App) -> gpui::Stateful<Div> {
     let theme = cx.theme();
     let label = i18n::lookup(key, None);
     div()
@@ -890,7 +882,7 @@ fn heading(
         .justify_between()
         .gap_4()
         .mb(theme.metrics.pad)
-        .child(settings::group_heading(label, Some(icon), cx).mb_0())
+        .child(settings::group_heading(label, cx).mb_0())
         .children(action)
 }
 

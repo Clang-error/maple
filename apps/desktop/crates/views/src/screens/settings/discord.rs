@@ -23,22 +23,16 @@ impl SettingsView {
                 .discord_show_paused()
                 .then_some(Slot::DiscordPauseTimeout);
             groups.push(
-                Group::new("settings-group-status", "icons/radio.svg").rows(
+                Group::new("settings-group-status").rows(
                     [Slot::DiscordName, Slot::DiscordShowPaused]
                         .into_iter()
                         .chain(timeout)
                         .chain([Slot::DiscordUploadCovers, Slot::DiscordAnonymous]),
                 ),
             );
-            groups.push(
-                Group::new("settings-discord-buttons", "icons/link.svg")
-                    .rows([Slot::DiscordButtons]),
-            );
+            groups.push(Group::new("settings-discord-buttons").rows([Slot::DiscordButtons]));
         }
-        groups.push(
-            Group::new("settings-group-local-files", "icons/file-music.svg")
-                .rows([Slot::ArtworkForLocal]),
-        );
+        groups.push(Group::new("settings-group-local-files").rows([Slot::ArtworkForLocal]));
         groups
     }
 
@@ -61,6 +55,7 @@ impl SettingsView {
             &self.popovers,
             i18n::lookup(chosen.key(), None),
         )
+        .filled()
         .width(Picker::NARROW)
         .items(DiscordName::ALL.map(|name| {
             MenuItem::new(name.id(), i18n::lookup(name.key(), None))
@@ -102,6 +97,7 @@ impl SettingsView {
             .map_or(0, |timeout| timeout.as_secs() as u32);
 
         let picker = Picker::new(DISCORD_PAUSE_TIMEOUT, &self.popovers, timeout_label(chosen))
+            .filled()
             .width(Picker::NARROW)
             .items(PAUSE_TIMEOUTS.map(|seconds| {
                 MenuItem::new(
