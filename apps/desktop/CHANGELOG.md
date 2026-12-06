@@ -7,6 +7,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-12-06
+
+### Added
+
+- Linux gets an AppImage for x64 on the releases page, and it updates itself like the Windows and macOS apps.
+
 ### Fixed
 
 - Installing a theme from the website, and the website links in Settings and on Discord, work again: the site is now at maple.youtube-music.app.
