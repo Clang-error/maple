@@ -413,6 +413,9 @@ settings-add-folder = Add folder
 settings-remove-folder = Remove folder
 settings-open-folder = Open folder
 settings-rescan = Rescan
+settings-folder-more = More for this folder
+settings-local-empty-title = Play music from this computer
+settings-local-empty = Add the folders you keep music in. Maple finds the songs and lists them in your library under On this computer.
 settings-scan-walking = Scanning…
 settings-scan-done = Done in { $seconds }s
 

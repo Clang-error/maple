@@ -18,6 +18,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A ⋯ button at the end of the YouTube Music player bar opens Up next, Lyrics, Related, Sessions, the equalizer and the sound settings.
 - Install on the website's theme gallery opens Maple and downloads the newest version of that theme, ready to install.
 - Each quick tile in the account menu shows an arrow on hover that opens its own page of Settings.
+- With no music folders yet, the Account page explains what On this computer does, with an Add folder button.
 
 ### Changed
 
@@ -29,6 +30,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The title bar changes with what you are doing: the sidebar runs to the top of the window, the open player puts its tabs and a close button in the bar, and Settings show a Done button and their own search.
 - The YouTube Music player bar's play button takes the colour of the cover; in the Material 3 layout it rounds into a circle while a song plays.
 - The like and dislike buttons in the YouTube Music player bar now sit beside the playback controls as a connected pair, and pop when you rate a song.
+- The Account page shows your profile, your other accounts and Add account as one group, and each music folder as its own tile with Open, Rescan and Remove in its menu.
 - The haze under the see-through title bar fades evenly into the page instead of reading as a band.
 
 ### Fixed

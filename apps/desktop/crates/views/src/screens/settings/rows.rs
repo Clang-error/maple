@@ -230,6 +230,25 @@ fn whole(
         .map(|row| fill_tile(row, cx))
 }
 
+/// A row that adds one more of what the group above lists, the last tile of the group: its icon
+/// and label in the accent, starting where the rows' labels do.
+pub(super) fn adding(
+    id: impl Into<ElementId>,
+    label: SharedString,
+    icon: &'static str,
+    cx: &App,
+) -> Button {
+    Button::new(id)
+        .ghost()
+        .icon(icon)
+        .label(label)
+        .tint(cx.theme().primary)
+        .gap_3()
+        .justify_start()
+        .bare()
+        .map(|row| fill_tile(row, cx))
+}
+
 /// A row whose only control is a switch, the whole row the switch. It fills its tile as a
 /// `whole` row does.
 pub(super) fn switch_row(
