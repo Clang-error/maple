@@ -65,6 +65,8 @@ Your library, your playlists and the music on your disk, in one fast app.
   <img src=".github/screenshots/history.png" alt="History, listing the songs played most recently" width="49%">
 </div>
 
+<img src=".github/screenshots/settings.png" alt="Settings open on Player, with the four player bar layouts" width="100%">
+
 ## Install
 
 | Platform | Get it |
