@@ -33,6 +33,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- The YouTube Music layout previews in Player settings show the bar at the bottom, where it really sits.
 - The frosted title bar lines up with the sidebar, without a light seam along its bottom, and leaves the expanded player's colours clear.
 - Escape closes the expanded player right after Maple starts, and its tabs no longer shift when you switch them.
 - Opening search no longer blurs the player bar, and the empty search shows what you can search for.

@@ -246,7 +246,6 @@ fn sketch(
         // The seek line runs along the top edge, the transport sits at the start and the song,
         // with its like buttons, in the middle.
         Err(YouTubeBarLayout::Ytm2025) => panel
-            .relative()
             .border_color(gpui::transparent_black())
             .child(div().absolute().top_0().left_0().w_full().child(seek))
             .child(transport(height, cx))
@@ -266,7 +265,6 @@ fn sketch(
         // The song at the start, the transport in the middle and the tools at the end; the
         // floating bar keeps clear of the edges and the Material sheet rounds its top.
         Err(ytm) => panel
-            .relative()
             .border_color(gpui::transparent_black())
             .map(|panel| match ytm {
                 YouTubeBarLayout::Floating => panel
