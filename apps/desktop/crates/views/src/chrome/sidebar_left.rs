@@ -69,6 +69,8 @@ const ROW_GAP: Pixels = px(4.);
 /// The rail's side padding in rem, matching the `px_3` both the rail and the full sidebar use.
 const RAIL_INSET: f32 = 0.75;
 const BORDER: Pixels = px(1.);
+/// The size of a row's icon glyph, as `ui::Button` draws it.
+const ICON: Pixels = px(16.);
 /// The width of the bar that marks the current settings row, and how far inside the row's left
 /// edge it stands.
 const MARKER: Pixels = px(3.);
@@ -402,7 +404,7 @@ impl SidebarLeft {
             let tint = tint(active, &theme);
             let row = match folded {
                 true => nav_icon(id, key, icon, tint, theme.sidebar_accent),
-                false => nav_row(id, key, tint, theme.sidebar_accent).icon(icon),
+                false => on_rail_line(nav_row(id, key, tint, theme.sidebar_accent).icon(icon), cx),
             };
             lit(row, active, &theme)
         };
@@ -582,10 +584,9 @@ impl SidebarLeft {
             .w_full()
             .min_w_0()
             .h(theme.metrics.control_small)
-            .pl_2()
             // Narrower on the right than on the left, so the sort glyph sits where a
-            // trailing glyph of the rows above would.
-            .pr_1()
+            // trailing glyph of the rows above would. Folded, the pin stays centred.
+            .when(!folded, |header| header.pl_2().pr_1())
             .mt(theme.metrics.pad)
             .mb(px(2.))
             .child(toggle)
@@ -808,7 +809,7 @@ impl SidebarLeft {
         };
         let row = match self.folded() {
             true => nav_icon(index, key, icon, tint, accent),
-            false => nav_row(index, key, tint, accent).icon(icon),
+            false => on_rail_line(nav_row(index, key, tint, accent).icon(icon), cx),
         };
 
         row.lit(active, accent)
@@ -1037,6 +1038,12 @@ pub(crate) fn sidebar_width(settings: &AppSettings) -> Pixels {
 fn rail_width(window: &Window, cx: &App) -> Pixels {
     let row = cx.theme().metrics.list_row;
     ui::snapped(row + window.rem_size() * (RAIL_INSET * 2.) + BORDER, window)
+}
+
+/// Puts a full row's icon on the line through the covers' centres, where the rail centres its
+/// icons, so folding to the rail and back takes the labels away and moves no icon.
+fn on_rail_line(row: Button, cx: &App) -> Button {
+    row.pl((cx.theme().metrics.list_row - ICON) / 2.)
 }
 
 /// The kind of an entry, behind a dimmed pin when it is one of the pinned ones.
