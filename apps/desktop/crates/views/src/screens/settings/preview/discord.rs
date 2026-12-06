@@ -9,7 +9,8 @@ use std::time::{Duration, Instant};
 use gpui::accesskit::Role;
 use gpui::prelude::*;
 use gpui::{
-    AnyElement, Context, Div, FontWeight, Pixels, SharedString, Window, div, px, relative, rgb, svg,
+    AnyElement, Context, Div, FontWeight, Pixels, SharedString, Window, div, img, px, relative,
+    rgb, svg,
 };
 use i18n::t;
 use state::DiscordName;
@@ -39,10 +40,8 @@ const BAR_FILL: u32 = 0xdbdee1;
 const BUTTON: u32 = 0x4e5058;
 const BUTTON_HOVER: u32 = 0x6d6f78;
 const BUTTON_TEXT: u32 = 0xffffff;
-/// Maple's application icon, which Discord shows in place of art the status leaves out: the
-/// mark in black on white.
-const APP_ICON: u32 = 0xffffff;
-const APP_MARK: u32 = 0x000000;
+/// Maple's application icon, which Discord shows in place of art the status leaves out.
+const APP_ICON: &str = "brand/maple.svg";
 /// The play or pause image: a white disc with the mark filled in dark, as uploaded to Discord.
 const STATE_DISC: u32 = 0xffffff;
 const STATE_MARK: u32 = 0x000000;
@@ -60,8 +59,6 @@ const ART_GAP: Pixels = px(12.);
 const BADGE_SIZE: Pixels = px(32.);
 const BADGE_RING: Pixels = px(4.);
 const BADGE_OVERHANG: Pixels = px(4.);
-/// Maple's mark on the application icon, as a share of the icon.
-const APP_MARK_SHARE: f32 = 0.56;
 /// The play or pause mark, as a share of its image.
 const BADGE_MARK_SHARE: f32 = 0.5;
 /// Discord's type sizes: the header, the title, the artist and album lines, the times and the
@@ -280,20 +277,7 @@ fn image(art: Option<String>, paused: bool) -> Div {
             .size(ART)
             .corner_radius(ART_RADIUS)
             .into_any_element(),
-        None => div()
-            .size(ART)
-            .flex()
-            .items_center()
-            .justify_center()
-            .rounded(ART_RADIUS)
-            .bg(rgb(APP_ICON))
-            .child(
-                svg()
-                    .path(icons::path("icons/maple.svg"))
-                    .size(ART * APP_MARK_SHARE)
-                    .text_color(rgb(APP_MARK)),
-            )
-            .into_any_element(),
+        None => img(APP_ICON).size(ART).into_any_element(),
     };
 
     div()

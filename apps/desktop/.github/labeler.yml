@@ -133,7 +133,6 @@ packaging:
       - any-glob-to-any-file:
           - flatpak/**
           - scripts/windows/**
-          - scripts/generate-icons.py
           - scripts/generate-notices.py
           - assets/linux/**
           - assets/macos/**
