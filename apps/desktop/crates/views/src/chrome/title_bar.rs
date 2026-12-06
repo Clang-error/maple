@@ -462,10 +462,9 @@ impl Render for TitleBar {
             .flex_none()
             .when_some(radius, |this, radius| this.rounded_t(radius))
             // Over the expanded player the bar is see-through, so the player's wash runs to the top.
-            // Over a page that runs up under it the bar is frosted like the player bar.
+            // Over a page that runs up under it the bar is hazed like the settings header.
             .map(|this| match (mode == Mode::Player, floating) {
-                (true, _) => this,
-                (false, true) => ui::bar_surface(this, cx),
+                (true, _) | (false, true) => this,
                 (false, false) => this
                     .when(!self.options.transparent && !theme.transparent, |this| {
                         this.bg(theme.background)
@@ -503,16 +502,22 @@ impl Render for TitleBar {
                     window.start_window_move();
                 }
             }))
-            // the same dark layer as the player bar's, under the frost; the player's wash stays clear
-            .when(floating && mode != Mode::Player, |this| {
-                this.relative().child(
-                    div()
-                        .absolute()
-                        .inset_0()
-                        .when_some(radius, |this, radius| this.rounded_t(radius))
-                        .bg(theme.overlay.opacity(super::SHADE)),
-                )
-            })
+            // the settings header's haze, blurring fully at the top and fading clear towards the
+            // page, as strong as the bar's frost so the controls read over it; the player's wash
+            // stays clear
+            .when(
+                floating && mode != Mode::Player && (ui::effects() || !theme.transparent),
+                |this| {
+                    this.relative().child(ui::veil(
+                        ui::VeilEdge::Top,
+                        height,
+                        ui::BAR_BLUR,
+                        theme.background,
+                        radius,
+                        window,
+                    ))
+                },
+            )
             .child(
                 div()
                     .flex()

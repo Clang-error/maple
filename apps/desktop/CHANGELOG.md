@@ -18,7 +18,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Your account picture stays in the title bar in settings and over the expanded player, and Settings shows the layouts of the chosen player style, with YouTube Music 2026 for the YouTube Music player.
 - The expanded player sinks away when it closes, and the title bar is shaded like the player bar.
-- With the see-through player bar on, pages and the sidebar scroll up under one frosted title bar across the window.
+- With the see-through player bar on, pages and the sidebar scroll up under the title bar, which blurs them away like the top of Settings.
 - A see-through player bar is darker, so it reads over bright pages too.
 - The expanded player's Up next, Lyrics and Related tabs sit at the top of its side column, the sidebar shows as icons over it (Ctrl+B hides it), and the player bar is darker there so it reads over bright covers.
 - The title bar changes with what you are doing: the sidebar runs to the top of the window, the open player puts its tabs and a close button in the bar, and Settings show a Done button and their own search.
