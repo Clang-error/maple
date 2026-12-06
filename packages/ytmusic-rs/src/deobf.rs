@@ -8,8 +8,8 @@ use regex_lite::Regex;
 use serde_json::Value;
 
 const PRELUDE: &str = include_str!("../assets/js/prelude.js");
-const MERIYAH: &str = include_str!("../assets/js/meriyah.js");
-const ASTRING: &str = include_str!("../assets/js/astring.js");
+/// meriyah and astring, bundled by yt-dlp/ejs for its solver.
+const LIB: &str = include_str!("../assets/js/lib.js");
 const SOLVER: &str = include_str!("../assets/js/solver.js");
 
 const IFRAME_URL: &str = "https://www.youtube.com/iframe_api";
@@ -42,7 +42,7 @@ fn bundle() -> &'static str {
     static BUNDLE: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
         use sha1::{Digest as _, Sha1};
         let mut hasher = Sha1::new();
-        for source in [PRELUDE, MERIYAH, ASTRING, SOLVER] {
+        for source in [PRELUDE, LIB, SOLVER] {
             hasher.update(source);
         }
         hasher.finalize()[..4]
@@ -194,11 +194,10 @@ fn prepare(
     let context = rquickjs::Context::full(&runtime).context("cannot build the js context")?;
     context.with(|ctx| {
         let sources = match script.prepared {
-            true => [Some(("prelude", PRELUDE)), None, None, None],
+            true => [Some(("prelude", PRELUDE)), None, None],
             false => [
                 Some(("prelude", PRELUDE)),
-                Some(("meriyah", MERIYAH)),
-                Some(("astring", ASTRING)),
+                Some(("lib", LIB)),
                 Some(("solver", SOLVER)),
             ],
         };
@@ -297,7 +296,7 @@ unsafe extern "C" {
 }
 
 const PREPROCESS: &str = r#"
-var __prepared = jsc({
+var __prepared = jsc.default({
   type: "player",
   player: __player,
   requests: [],
