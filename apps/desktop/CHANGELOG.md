@@ -22,7 +22,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - With no music folders yet, the Account page explains what On this computer does, with an Add folder button.
 
 ### Changed
-- - The sidebar toggle is gone: rest the pointer on the icon sidebar to open the full one, and click its empty space to keep it open or fold it again.
+- - The sidebar toggle is gone: rest the pointer on the icon sidebar to open the full one, and click its empty space to keep it open or fold it again A closed sidebar comes back as icons when the pointer reaches the window's left edge.
 Maple has a new icon: a line-drawn cat in coral on cream.
 
 - Refresh in the title bar shows only while Shift is held, and lines up with the sidebar's items.

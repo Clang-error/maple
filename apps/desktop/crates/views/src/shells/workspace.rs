@@ -383,7 +383,8 @@ impl Render for Workspace {
         // closed one hides itself and takes no space at all.
         let sidebar_width = self.sidebar.read(cx).occupied_width();
         // A sidebar lifted over the page is drawn after it, so the player bar still covers it.
-        let raised = self.sidebar.read(cx).raised();
+        // A closed one sits there too, as the strip along the edge that brings it back.
+        let raised = self.sidebar.read(cx).raised() || self.sidebar.read(cx).closed();
         let sidebar = match overlay || raised || sidebar_width == gpui::Pixels::ZERO {
             true => self.sidebar.clone().into_any_element(),
             false => self
