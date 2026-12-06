@@ -463,12 +463,6 @@ impl Render for Workspace {
                     cx.stop_propagation();
                     return;
                 }
-                // the settings dialog closes before the page under it hears Escape
-                if router::trail(cx).read(cx).current().in_settings() {
-                    router::leave_settings(cx);
-                    cx.stop_propagation();
-                    return;
-                }
                 if let Some(table) = shown_listing(cx) {
                     table.deselect(cx);
                     cx.stop_propagation();

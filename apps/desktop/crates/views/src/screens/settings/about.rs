@@ -275,7 +275,7 @@ impl SettingsView {
                 )
                 .child(super::rows::tiles(people.into_iter().enumerate().map(
                     |(index, person)| {
-                        let corners = super::rows::tile_corners(index, count, cx);
+                        let tile = super::rows::tile_corners(index, count, cx);
                         let commits = t!("settings-contributor-commits", count = person.commits);
                         let row = div()
                             .id(("contributor", index))
@@ -317,7 +317,7 @@ impl SettingsView {
                                     .text_color(theme.muted_foreground)
                                     .child(commits),
                             );
-                        super::rows::tile(row, corners, cx)
+                        super::rows::surface(row, &tile, cx)
                     },
                 ))),
         )

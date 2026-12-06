@@ -130,6 +130,7 @@ pub struct Button {
     status: Option<Hsla>,
     backgroundless: bool,
     hoverless: bool,
+    bare: bool,
     frosted: bool,
     /// Whether the button keeps its size when pressed.
     steady: bool,
@@ -175,6 +176,7 @@ impl Button {
             status: None,
             backgroundless: false,
             hoverless: false,
+            bare: false,
             frosted: false,
             steady: false,
             blend: false,
@@ -405,6 +407,13 @@ impl Button {
         self
     }
 
+    /// Draws no fill of its own, at rest, hovered or pressed, for a button standing on a surface
+    /// that lights up around it. Its press still shrinks what it shows.
+    pub fn bare(mut self) -> Self {
+        self.bare = true;
+        self
+    }
+
     pub fn hoverless(mut self) -> Self {
         self.hoverless = true;
         self
@@ -526,6 +535,7 @@ impl RenderOnce for Button {
             status,
             backgroundless,
             hoverless,
+            bare,
             frosted,
             steady,
             blend,
@@ -616,6 +626,11 @@ impl RenderOnce for Button {
                 solid(theme.danger, theme.danger_hover, theme.danger_foreground)
             }
         };
+        if bare {
+            palette.background = None;
+            palette.hover = None;
+            palette.active = None;
+        }
         if let Some((background, hover)) = fill {
             palette.background = Some(background);
             palette.hover = Some(hover);

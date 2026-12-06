@@ -702,15 +702,24 @@ impl Root {
             return;
         }
         match router::trail(cx).read(cx).current() {
+            // Settings are a dialog: Escape first closes what is open in them or clears the
+            // search, and closes them once nothing is left to undo.
             Destination::Equalizer => {
-                self.screens.equalizer.update(cx, |view, cx| {
-                    if view.escape() {
+                let handled = self.screens.equalizer.update(cx, |view, cx| {
+                    let open = view.escape();
+                    if open {
                         cx.notify();
                     }
+                    open
                 });
+                if !handled {
+                    router::leave_settings(cx);
+                }
             }
             Destination::Settings(_) => {
-                self.screens.settings.update(cx, |view, cx| view.escape(cx));
+                if !self.screens.settings.update(cx, |view, cx| view.escape(cx)) {
+                    router::leave_settings(cx);
+                }
             }
             Destination::Artist(_) => {
                 if let Some(artist) = self.screens.artist.clone() {

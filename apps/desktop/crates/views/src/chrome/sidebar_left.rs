@@ -914,6 +914,8 @@ pub(crate) struct SettingsRail {
     trail: Entity<Navigation>,
     /// The settings search, drawn above the groups once the root hands it over.
     search: Option<Entity<ui::Input>>,
+    /// Scrolls the pages when the dialog is too short for all of them.
+    scrollbar: Entity<ui::Scrollbar>,
 }
 
 impl SettingsRail {
@@ -922,9 +924,16 @@ impl SettingsRail {
         cx.observe(&trail, |_, _, cx| cx.notify()).detach();
         cx.observe_global::<SectionSpy>(|_, cx| cx.notify())
             .detach();
+        let me = cx.entity_id();
+        let scrollbar = cx.new(|_| {
+            ui::Scrollbar::new(ScrollHandle::new())
+                .passive()
+                .watching(me)
+        });
         Self {
             trail,
             search: None,
+            scrollbar,
         }
     }
 
@@ -1004,24 +1013,38 @@ impl SettingsRail {
 impl Render for SettingsRail {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         div()
-            .id("settings-rail")
-            .role(Role::Navigation)
-            .aria_label(i18n::lookup("nav-settings", None))
             .flex()
             .flex_col()
-            .gap_0p5()
             .size_full()
-            .p_3()
-            .overflow_y_scroll()
             .children(self.search.clone().map(|field| {
                 div()
                     .id("settings-search")
                     .role(Role::Search)
                     .aria_label(i18n::lookup("settings-search", None))
-                    .mb_2()
+                    .flex_none()
+                    .p_3()
+                    .pb_2()
                     .child(field)
             }))
-            .children(self.rows(cx))
+            .child(
+                div().relative().flex_1().min_h_0().child(
+                    Scroller::new("settings-rail-rows", &self.scrollbar)
+                        .size_full()
+                        .child(
+                            div()
+                                .id("settings-rail")
+                                .role(Role::Navigation)
+                                .aria_label(i18n::lookup("nav-settings", None))
+                                .flex()
+                                .flex_col()
+                                .gap_0p5()
+                                .min_h_full()
+                                .px_3()
+                                .pb_3()
+                                .children(self.rows(cx)),
+                        ),
+                ),
+            )
     }
 }
 

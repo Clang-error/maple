@@ -697,13 +697,23 @@ impl SettingsView {
     /// lives on. Ties keep the order of the pages. Only titles and details are read and no row
     /// is built.
     fn found(&self, cx: &App) -> Vec<(SettingsPage, Slot)> {
+        // A setting shown on more than one page is found once, on the first of them.
+        let mut seen = Vec::new();
         let mut hits: Vec<(u32, SettingsPage, Slot)> = SettingsPage::ALL
             .into_iter()
+            .filter(|page| *page != SettingsPage::Sessions || state::sessions_enabled())
             .flat_map(|page| {
                 self.groups(page, cx)
                     .into_iter()
                     .flat_map(|group| group.slots().collect::<Vec<_>>())
                     .map(move |slot| (page, slot))
+            })
+            .filter(|(_, slot)| {
+                let new = !seen.contains(slot);
+                if new {
+                    seen.push(*slot);
+                }
+                new
             })
             .filter_map(|(page, slot)| {
                 self.slot_score(slot, &self.query, cx)
@@ -1160,10 +1170,10 @@ impl SettingsView {
             .into_iter()
             .enumerate()
             .map(|(index, slot)| {
-                let corners = rows::tile_start(index, count, cx);
+                rows::tile_start(index, count, cx);
                 let row = self.slot_element(slot, window, cx);
                 let row = self.revealing(Reveal::Slot(slot), row, cx);
-                rows::tile(row, corners, cx)
+                rows::tile(row, cx)
             })
             .collect::<Vec<_>>();
         rows::tiles_done(cx);
