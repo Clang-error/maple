@@ -67,6 +67,10 @@ Your library, your playlists and the music on your disk, in one fast app.
 
 <img src=".github/screenshots/settings.png" alt="Settings open on Player, with the four player bar layouts" width="100%">
 
+<p align="center">
+  <img src=".github/screenshots/account-menu.png" alt="The account menu: switch accounts, and quick tiles for player style, theme, equalizer, lyrics and output" width="60%">
+</p>
+
 ## Install
 
 | Platform | Get it |
