@@ -9,6 +9,7 @@ on:
     paths:
       - apps/web/**
       - apps/desktop/CHANGELOG.md
+      - package.json
       - bun.lock
       - .github/workflows/pages.yml
   # the changelog lists only published releases, so publishing one rebuilds the site
