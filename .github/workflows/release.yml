@@ -85,6 +85,9 @@ jobs:
           MACOSX_DEPLOYMENT_TARGET: "11.0"
           # The key the app checks SHA256SUMS.sig with. Without it the build never installs updates.
           MAPLE_UPDATE_PUBKEY: ${{ vars.MAPLE_UPDATE_PUBKEY }}
+          # Where the install report goes, behind the consent checkbox. Without them no report is sent.
+          MAPLE_RYBBIT_HOST: ${{ secrets.MAPLE_RYBBIT_HOST }}
+          MAPLE_RYBBIT_SITE_ID: ${{ secrets.MAPLE_RYBBIT_SITE_ID }}
         run: cargo build --release --locked --package maple --target ${{ matrix.target }}
 
       - name: assemble, sign and package the app

@@ -7,16 +7,11 @@ use storage::Database;
 
 use crate::{Io, Session, SessionEvent, join, version};
 
-/// The Rybbit instance the one install report goes to, and the site it counts under. Both can be
-/// swapped at build time, for a fork or a test instance.
-const RYBBIT_HOST: &str = match option_env!("MAPLE_RYBBIT_HOST") {
-    Some(host) => host,
-    None => "",
-};
-const RYBBIT_SITE: &str = match option_env!("MAPLE_RYBBIT_SITE_ID") {
-    Some(site) => site,
-    None => "",
-};
+/// The Rybbit instance the one install report goes to, and the site it counts under, both set at
+/// build time (the release workflow reads them from repository secrets). A build without them
+/// sends no report.
+const RYBBIT_HOST: Option<&str> = option_env!("MAPLE_RYBBIT_HOST");
+const RYBBIT_SITE: Option<&str> = option_env!("MAPLE_RYBBIT_SITE_ID");
 /// An optional Rybbit key with `ingest:write`, so the report is not filed as bot traffic. It ships
 /// inside the binary, so only ever use a key limited to ingesting.
 const RYBBIT_KEY: Option<&str> = option_env!("MAPLE_RYBBIT_KEY");
@@ -209,11 +204,15 @@ impl Usage {
 }
 
 async fn send(http: &reqwest::Client) -> Result<()> {
+    let (Some(host), Some(site)) = (RYBBIT_HOST, RYBBIT_SITE) else {
+        log::debug!("usage: this build has no report endpoint, so nothing is sent");
+        return Ok(());
+    };
     let request = http
-        .post(format!("{RYBBIT_HOST}/api/track"))
+        .post(format!("{host}/api/track"))
         .header(reqwest::header::USER_AGENT, AGENT)
         .timeout(PATIENCE)
-        .json(&report());
+        .json(&report(site));
     match RYBBIT_KEY {
         Some(key) => request.bearer_auth(key),
         None => request,
@@ -228,10 +227,10 @@ async fn send(http: &reqwest::Client) -> Result<()> {
 
 /// The install report as Rybbit's `/api/track` takes it: one custom event, with the version and
 /// system as a JSON-encoded string, which is how Rybbit wants `properties`.
-fn report() -> serde_json::Value {
+fn report(site: &str) -> serde_json::Value {
     let properties = serde_json::json!({ "version": version(), "os": std::env::consts::OS });
     serde_json::json!({
-        "site_id": RYBBIT_SITE,
+        "site_id": site,
         "type": "custom_event",
         "event_name": "install",
         "pathname": "/install",
@@ -245,7 +244,7 @@ mod tests {
 
     #[test]
     fn the_report_carries_only_fields_rybbit_accepts() {
-        let report = report();
+        let report = report("site");
         let keys: Vec<&str> = report
             .as_object()
             .unwrap()
