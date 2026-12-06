@@ -38,6 +38,9 @@ jobs:
         working-directory: apps/web
         env:
           VITE_STATIC: "1"
+          # Rybbit page views; without them the site is built with no analytics script
+          MAPLE_RYBBIT_HOST: ${{ secrets.MAPLE_RYBBIT_HOST }}
+          MAPLE_RYBBIT_SITE_ID: ${{ secrets.MAPLE_RYBBIT_SITE_ID }}
         run: bun run build
 
       - uses: actions/upload-pages-artifact@v5

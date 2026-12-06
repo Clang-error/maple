@@ -4,8 +4,18 @@ import appCss from '@/styles/app.css?url';
 import { createRootRoute, HeadContent, Outlet, Scripts } from '@tanstack/react-router';
 import { RootProvider } from 'fumadocs-ui/provider/tanstack';
 
+const RYBBIT_HOST: string | undefined = import.meta.env.MAPLE_RYBBIT_HOST;
+const RYBBIT_SITE: string | undefined = import.meta.env.MAPLE_RYBBIT_SITE_ID;
+/** Rybbit page views, only in a production build made with both values (the Pages workflow passes
+ *  the repository secrets of the same names), so dev servers and local builds never send any. */
+const analytics =
+	import.meta.env.PROD && RYBBIT_HOST && RYBBIT_SITE
+		? [{ src: `${RYBBIT_HOST}/api/script.js?siteId=${encodeURIComponent(RYBBIT_SITE)}`, defer: true }]
+		: [];
+
 export const Route = createRootRoute({
 	head: () => ({
+		scripts: analytics,
 		meta: [
 			{ charSet: 'utf-8' },
 			{ name: 'viewport', content: 'width=device-width, initial-scale=1' },

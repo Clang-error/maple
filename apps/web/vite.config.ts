@@ -97,5 +97,8 @@ export default defineConfig({
 		),
 		react()
 	],
+	// the two Rybbit values reach the browser under the repository secrets' names; exact names, so
+	// the app's MAPLE_RYBBIT_KEY can never land in the bundle
+	envPrefix: ['VITE_', 'MAPLE_RYBBIT_HOST', 'MAPLE_RYBBIT_SITE_ID'],
 	resolve: { tsconfigPaths: true }
 });
