@@ -8,8 +8,6 @@
 	<string>maple</string>
 	<key>CFBundleIconFile</key>
 	<string>maple</string>
-	<key>CFBundleIconName</key>
-	<string>maple</string>
 	<key>CFBundleIdentifier</key>
 	<string>net.venipa.maple</string>
 	<key>CFBundleInfoDictionaryVersion</key>

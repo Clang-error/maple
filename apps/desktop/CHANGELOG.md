@@ -13,6 +13,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Install on the website's theme gallery opens Maple and downloads the newest version of that theme, ready to install.
 
 ### Changed
+- Maple has a new icon: a line-drawn cat in coral on cream.
 
 - The title bar changes with what you are doing: the sidebar runs to the top of the window, the open player puts its tabs and a close button in the bar, and Settings show a Done button and their own search.
 - The like and dislike buttons in the YouTube Music player bar now sit beside the playback controls as a connected pair, and pop when you rate a song.
