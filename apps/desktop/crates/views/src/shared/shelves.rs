@@ -317,7 +317,10 @@ impl Shelves {
                     .w_full()
                     .px(inset)
                     .h(tall)
-                    .fade_sides(inset, inset)
+                    .map(|this| {
+                        let (left, right) = edge_fades(&handle, inset);
+                        this.fade_sides(left, right)
+                    })
                     .overflow_x_scroll()
                     .restrict_scroll_to_axis()
                     .track_scroll(&handle)
@@ -603,7 +606,10 @@ impl Rail {
                     .w_full()
                     .px(inset)
                     .h(tall)
-                    .fade_sides(inset, inset)
+                    .map(|this| {
+                        let (left, right) = edge_fades(&self.scroll, inset);
+                        this.fade_sides(left, right)
+                    })
                     .overflow_x_scroll()
                     .restrict_scroll_to_axis()
                     .track_scroll(&self.scroll)
@@ -776,4 +782,15 @@ pub(crate) fn shelf_heading(
         .role(Role::Heading)
         .aria_level(2)
         .aria_label(title)
+}
+
+/// How wide a rail's left and right fades are: as wide as the scroll still left on that side,
+/// up to `inset`, so a rail at its start or end shows that edge's cards unfaded.
+fn edge_fades(scroll: &ScrollHandle, inset: Pixels) -> (Pixels, Pixels) {
+    let scrolled = -scroll.offset().x;
+    let left = scroll.max_offset().x - scrolled;
+    (
+        scrolled.clamp(Pixels::ZERO, inset),
+        left.clamp(Pixels::ZERO, inset),
+    )
 }
