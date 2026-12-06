@@ -41,7 +41,7 @@ jobs:
       # refreshing the package index.
       - name: system dependencies
         if: runner.os == 'Linux'
-        uses: awalsh128/cache-apt-pkgs-action@553a35bb8ebd9fcabcb1c9451aa4c98e1b4ca8a9 # v1.6.3
+        uses: awalsh128/cache-apt-pkgs-action@54581a8d1a80cd2e5c3a14980b06d1d12531a9a0 # v2.0.1
         with:
           packages: >-
             build-essential pkg-config cmake mold
@@ -49,8 +49,7 @@ jobs:
             libx11-dev libxcb1-dev libxcursor-dev libxi-dev
             libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev
             libvulkan-dev libdbus-1-dev
-          # raised once: an old cache restored no packages and left the linker missing
-          version: 2
+          version: 1
 
       # rust-toolchain.toml pins the toolchain cargo runs, along with its components.
       - name: rust toolchain
