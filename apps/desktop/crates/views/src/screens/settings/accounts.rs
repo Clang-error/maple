@@ -152,7 +152,10 @@ impl SettingsView {
             }
             let add = (!waiting).then(|| {
                 super::rows::tile_start(count - 1, count, cx);
+                // a flex column keeps the row's reach out over the tile's padding
                 Popover::new(ADD_ACCOUNT, self.popovers.clone())
+                    .flex()
+                    .flex_col()
                     .button(
                         super::rows::adding(
                             "account-add",
@@ -173,7 +176,13 @@ impl SettingsView {
                                 .on_click(cx.listener(
                                     move |this, _, _, cx| {
                                         this.popovers.close();
-                                        this.start_sign_in(slug, label, &options, web_sign_in, cx)
+                                        this.sign_in_directly(
+                                            slug,
+                                            label,
+                                            &options,
+                                            web_sign_in,
+                                            cx,
+                                        )
                                     },
                                 )),
                             )
@@ -713,6 +722,29 @@ impl SettingsView {
                 cx.notify();
             }
         }
+    }
+
+    /// Starts the sign-in the Add account menu names, with no chooser after it: the menu
+    /// already offers pasting cookies beside it. The first method that can run on its own
+    /// goes, and pasting is the fallback when none can.
+    fn sign_in_directly(
+        &mut self,
+        slug: &'static str,
+        provider: &'static str,
+        options: &[SignIn],
+        web_sign_in: bool,
+        cx: &mut Context<Self>,
+    ) {
+        let method = options.iter().find(|method| {
+            offered(method, false) && (!matches!(method, SignIn::Secret) || web_sign_in)
+        });
+        let Some(method) = method.cloned() else {
+            self.start_manual(slug, provider, cx);
+            return;
+        };
+        self.sign_in_running = true;
+        self.session
+            .update(cx, |session, cx| session.sign_in(slug, method, cx));
     }
 
     /// Closes the dialog that is up, topmost first, the way clicking outside it does. A
