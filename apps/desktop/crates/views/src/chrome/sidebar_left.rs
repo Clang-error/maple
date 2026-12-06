@@ -11,7 +11,7 @@ use gpui::accesskit::Role;
 use gpui::prelude::*;
 use gpui::{
     AnyElement, App, Context, DragMoveEvent, Entity, FontWeight, Hsla, MouseButton, MouseDownEvent,
-    Pixels, Point, Render, ScrollHandle, SharedString, Task, deferred, svg,
+    Pixels, Point, Render, ScrollHandle, SharedString, Task, svg,
 };
 use gpui::{Window, div, px};
 use music::Shape;
@@ -77,8 +77,9 @@ const ICON: Pixels = px(16.);
 const PEEK_OPEN: Duration = Duration::from_millis(150);
 /// How long a lifted sidebar stays after the pointer leaves it.
 const PEEK_CLOSE: Duration = Duration::from_millis(300);
-/// What draws the lifted sidebar above the content beside it.
-const LIFT_LAYER: usize = 1;
+/// How much of the sidebar colour the sidebar lifted over the expanded player keeps over the
+/// blur of the player, thick enough that its rows read over a bright cover.
+const LIFT_FILL: f32 = 0.78;
 
 pub(crate) struct SidebarLeft {
     settings: Entity<AppSettings>,
@@ -114,6 +115,10 @@ pub(crate) struct SidebarLeft {
     quiet: bool,
     /// The wait before a hover lifts or lowers the sidebar.
     peeking: Option<Task<()>>,
+    /// How far the sidebar has grown from the rail towards its full width, eased.
+    lift: ui::HoverFade,
+    /// Where `lift` stood at the last render, which keeps the sidebar raised while it shrinks.
+    risen: f32,
     pinned_open: bool,
     dropping: bool,
     drop_gap: Option<usize>,
@@ -187,6 +192,8 @@ impl SidebarLeft {
             hovered: false,
             quiet: false,
             peeking: None,
+            lift: ui::HoverFade::new(ui::Motion::Base.span()),
+            risen: 0.,
             pinned_open,
             dropping: false,
             drop_gap: None,
@@ -255,9 +262,16 @@ impl SidebarLeft {
             && !self.closing
     }
 
+    /// Whether the sidebar is drawn over the content rather than in its column, while lifted
+    /// and while it grows or shrinks. The workspace then draws it after the page, under the
+    /// player bar, and keeps the rail's width free for it.
+    pub fn raised(&self) -> bool {
+        self.lifted() || self.risen > 0.
+    }
+
     /// Whether the rows are drawn as the rail's icons rather than with their labels.
     fn iconic(&self) -> bool {
-        self.folded() && !self.lifted()
+        self.folded() && !self.raised()
     }
 
     /// Follows the pointer onto and off the rail, lifting the full sidebar after `PEEK_OPEN`
@@ -869,11 +883,18 @@ impl Render for SidebarLeft {
         rows.extend(self.pins(window, cx));
 
         let overlaid = self.overlays();
-        let lifted = self.lifted();
         let folded = self.folded();
+        let was_raised = self.raised();
+        self.lift.set(self.lifted());
+        self.risen = self.lift.level(window, cx);
+        let lifted = self.raised();
+        // The workspace places a raised sidebar apart from the column, so it redraws on a flip.
+        if lifted != was_raised {
+            cx.refresh_windows();
+        }
         // The edge drags past the rail to zero, so a drag can close the sidebar.
         let breadth = match lifted {
-            true => self.width,
+            true => self.rail_width + (self.width - self.rail_width) * self.risen,
             false => self.breadth(),
         };
         let panel = Panel::new("sidebar-left", Side::Left, breadth)
@@ -912,19 +933,18 @@ impl Render for SidebarLeft {
             // lifted over it, the full sidebar is glass so the player shows through.
             .map(|this| match (self.player, lifted) {
                 (true, false) => this.border_color(gpui::transparent_black()),
-                (true, true) => ui::backdrop_glass(this, cx).border_color(sidebar_border),
+                (true, true) => match ui::blurring(cx) {
+                    true => this
+                        .bg(sidebar_bg.opacity(LIFT_FILL))
+                        .backdrop_blur(ui::BAR_BLUR),
+                    false => this.bg(sidebar_bg),
+                }
+                .border_color(sidebar_border),
                 (false, _) => this
                     .when(!theme.transparent, |this| this.bg(sidebar_bg))
                     .border_color(sidebar_border),
             })
-            .when(lifted, |this| {
-                this.occlude()
-                    .absolute()
-                    .left_0()
-                    .top_0()
-                    .bottom_0()
-                    .shadow_lg()
-            })
+            .when(lifted, |this| this.occlude().h_full().shadow_lg())
             // Resting on the rail lifts the full sidebar, and a click on its empty space keeps
             // it there or lowers it again.
             .when(folded, |this| {
@@ -980,17 +1000,6 @@ impl Render for SidebarLeft {
             )
             .children(self.menu(cx));
 
-        // The lifted sidebar keeps the rail's place in the flow and draws above the content
-        // beside it.
-        if lifted {
-            return div()
-                .relative()
-                .w(self.rail_width)
-                .h_full()
-                .flex_none()
-                .child(deferred(panel).with_priority(LIFT_LAYER))
-                .into_any_element();
-        }
         match overlaid {
             false => panel.into_any_element(),
             true => div()

@@ -66,7 +66,7 @@ pub(crate) struct TitleBarOptions {
     /// The width the left sidebar occupies, which the history buttons right-align within.
     pub sidebar_width: Pixels,
     /// Whether the full sidebar stands beside the content, so the bar's left segment continues
-    /// it to the top and the sidebar toggle has nothing to do.
+    /// it to the top.
     pub sidebar_column: bool,
     pub sidebar_right: Option<bool>,
     pub border: bool,
@@ -393,7 +393,7 @@ impl TitleBar {
 
 impl Render for TitleBar {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = cx.theme();
+        let theme = *cx.theme();
         let height = ui::snapped(theme.metrics.title_bar, window);
         let navigation = self.options.navigation;
         let sidebar_right = self
@@ -437,8 +437,8 @@ impl Render for TitleBar {
             matches!(window.window_decorations(), Decorations::Client { .. }) && !window_fullscreen;
         #[cfg(not(any(target_os = "linux", target_os = "freebsd")))]
         let controls = settings.window_controls() && !window_fullscreen;
-        // Fullscreen hides the traffic lights, so the toggle sits as far from the left edge as
-        // the right sidebar's toggle does from the right.
+        // Fullscreen hides the traffic lights, so the bar's lead sits as far from the left edge
+        // as the right sidebar's toggle does from the right.
         let inset = traffic_lights_inset(settings, height).filter(|_| !window_fullscreen);
         let decorated = cfg!(not(target_os = "macos")) && controls;
         // Windows always draws its standard controls on the right; the options are hidden there.
@@ -482,6 +482,19 @@ impl Render for TitleBar {
                 false => gpui::transparent_black(),
             })
             .window_control_area(gpui::WindowControlArea::Drag)
+            // Over the expanded player where the music comes from stands in the bar's middle,
+            // under the controls, which take the pointer before it.
+            .when(navigation && mode == Mode::Player, |this| {
+                this.relative().child(
+                    div()
+                        .absolute()
+                        .inset_0()
+                        .flex()
+                        .justify_center()
+                        .items_center()
+                        .child(self.lead(mode, narrow, advanced, cx)),
+                )
+            })
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(
@@ -545,8 +558,6 @@ impl Render for TitleBar {
                         (false, Some(inset)) => this.pl(inset),
                         (false, None) => this.pl_3(),
                     })
-                    // The sidebar toggle sits as close to the history buttons as they sit to
-                    // each other.
                     .map(|this| match navigation {
                         true => this.pr_1(),
                         false => this.pr_3(),
@@ -556,11 +567,11 @@ impl Render for TitleBar {
                         this.child(window_controls(true, traffic_light, locked))
                     })
                     // The history buttons sit at the sidebar's right edge on macOS and at the
-                    // left elsewhere, right after the toggle when the sidebar is closed or
-                    // folded. Settings have no history of their own, so they leave until closed.
+                    // left elsewhere. Settings have no history of their own, so they leave until
+                    // closed, and over the player the bar's middle says where the music is from.
                     .when(navigation, |this| {
                         this.min_w(sidebar_width)
-                            .when(!(locked && mode == Mode::Browse), |this| {
+                            .when(mode == Mode::Browse && !locked, |this| {
                                 this.child(self.lead(mode, narrow, advanced, cx))
                             })
                     }),

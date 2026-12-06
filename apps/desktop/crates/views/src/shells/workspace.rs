@@ -382,7 +382,9 @@ impl Render for Workspace {
         // flow at a width this knows: an overlaid sidebar places itself, and a
         // closed one hides itself and takes no space at all.
         let sidebar_width = self.sidebar.read(cx).occupied_width();
-        let sidebar = match overlay || sidebar_width == gpui::Pixels::ZERO {
+        // A sidebar lifted over the page is drawn after it, so the player bar still covers it.
+        let raised = self.sidebar.read(cx).raised();
+        let sidebar = match overlay || raised || sidebar_width == gpui::Pixels::ZERO {
             true => self.sidebar.clone().into_any_element(),
             false => self
                 .sidebar
@@ -501,8 +503,11 @@ impl Render for Workspace {
                     .min_h_0()
                     // Like the page, the sidebar runs up under a see-through title bar, so the bar
                     // is one frosted surface across the window.
-                    .when(!overlay, |this| {
+                    .when(!overlay && !raised, |this| {
                         this.child(div().flex().flex_none().mt(-Chrome::top(cx)).child(sidebar))
+                    })
+                    .when(raised, |this| {
+                        this.child(div().flex_none().w(sidebar_width))
                     })
                     .child(
                         div()
@@ -584,7 +589,18 @@ impl Render for Workspace {
                             .child(self.swipe_cue.clone()),
                     )
                     .when(!paused, |this| this.child(self.sidebar_right.clone()))
-                    .when(overlay, |this| this.child(self.sidebar.clone())),
+                    .when(overlay, |this| this.child(self.sidebar.clone()))
+                    .when(raised, |this| {
+                        this.child(
+                            div()
+                                .absolute()
+                                .left_0()
+                                .top(-Chrome::top(cx))
+                                .bottom_0()
+                                .flex()
+                                .child(self.sidebar.clone()),
+                        )
+                    }),
             )
             .child(
                 div()
