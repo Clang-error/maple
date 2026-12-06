@@ -355,7 +355,11 @@ impl TitleBar {
         let theme = *cx.theme();
         let lead = div().flex().flex_none().items_center().gap_1();
         let lead = match mode {
-            Mode::Browse => lead.ml_auto().child(self.history(cx)),
+            // macOS keeps its traffic lights on the left, so history waits at the sidebar's edge
+            // there; elsewhere it leads the bar
+            Mode::Browse => lead
+                .when(cfg!(target_os = "macos"), |lead| lead.ml_auto())
+                .child(self.history(cx)),
             Mode::Player => {
                 let from = Maple::global(cx)
                     .playback
@@ -552,11 +556,14 @@ impl Render for TitleBar {
                     .when(navigation && !column, |this| {
                         this.child(shut(self.toggle(cx), locked))
                     })
-                    // The history buttons sit at the sidebar's right edge, or right after the
-                    // toggle when the sidebar is closed or folded.
+                    // The history buttons sit at the sidebar's right edge on macOS and at the
+                    // left elsewhere, right after the toggle when the sidebar is closed or
+                    // folded. Settings have no history of their own, so they leave until closed.
                     .when(navigation, |this| {
                         this.min_w(sidebar_width)
-                            .child(shut(self.lead(mode, narrow, cx), locked))
+                            .when(!(locked && mode == Mode::Browse), |this| {
+                                this.child(shut(self.lead(mode, narrow, cx), locked))
+                            })
                     }),
             )
             .child(
