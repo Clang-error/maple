@@ -9,6 +9,7 @@ const latest = mapRelease({
 		asset('Maple-Setup.exe'),
 		asset('maple-v1.1.0-windows-x64.exe'),
 		asset('maple-v1.1.0-macos-arm64.dmg', 30_000_000),
+		asset('maple-v1.1.0-x86_64.AppImage', 40_000_000),
 		asset('SHA256SUMS'),
 		asset('SHA256SUMS.sig', 64)
 	]
@@ -19,7 +20,8 @@ test('maps the files release.yml uploads and drops the checksums', () => {
 	expect(latest.downloads.map((d) => [d.os, d.arch, d.kind])).toEqual([
 		['windows', 'x64', 'installer'],
 		['windows', 'x64', 'portable'],
-		['macos', 'arm64', 'dmg']
+		['macos', 'arm64', 'dmg'],
+		['linux', 'x64', 'appimage']
 	]);
 });
 
@@ -40,7 +42,7 @@ test('a Mac is arm64 by default and Intel gets nothing', () => {
 	expect(pick(latest.downloads, detect('Mac', { platform: 'macOS', architecture: 'x86' }))).toBeNull();
 });
 
-test('linux and unknown systems get no file', () => {
-	expect(pick(latest.downloads, detect('Mozilla/5.0 (X11; Linux x86_64)'))).toBeNull();
+test('linux x64 gets the AppImage, unknown systems get no file', () => {
+	expect(pick(latest.downloads, detect('Mozilla/5.0 (X11; Linux x86_64)'))?.kind).toBe('appimage');
 	expect(pick(latest.downloads, detect('curl'))).toBeNull();
 });

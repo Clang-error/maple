@@ -3,7 +3,7 @@ export const RELEASES_PAGE = `https://github.com/${REPO}/releases`;
 
 export type Os = 'windows' | 'macos' | 'linux';
 export type Arch = 'x64' | 'arm64';
-export type Kind = 'installer' | 'portable' | 'dmg';
+export type Kind = 'installer' | 'portable' | 'dmg' | 'appimage';
 
 export type Download = { os: Os; arch: Arch; kind: Kind; size: number; name: string; url: string };
 export type Latest = { version: string; page: string; downloads: Download[] };
@@ -19,6 +19,7 @@ export function mapAsset(asset: GithubAsset): Download | null {
 	let kind: Kind;
 	if (name.endsWith('.dmg')) [os, kind] = ['macos', 'dmg'];
 	else if (name.endsWith('.exe')) [os, kind] = ['windows', name.includes('setup') ? 'installer' : 'portable'];
+	else if (name.endsWith('.appimage')) [os, kind] = ['linux', 'appimage'];
 	else return null;
 	// The Windows installer's name carries no CPU; it is built for x64.
 	const arch: Arch = /arm64|aarch64/.test(name) ? 'arm64' : 'x64';
@@ -65,7 +66,7 @@ export function pick(downloads: Download[], visitor: Visitor): Download | null {
 }
 
 export const osLabel: Record<Os, string> = { windows: 'Windows', macos: 'macOS', linux: 'Linux' };
-export const kindLabel: Record<Kind, string> = { installer: 'Installer', portable: 'Portable', dmg: 'Disk image' };
+export const kindLabel: Record<Kind, string> = { installer: 'Installer', portable: 'Portable', dmg: 'Disk image', appimage: 'AppImage' };
 
 export function megabytes(size: number): string {
 	return `${Math.round(size / 1_000_000)} MB`;

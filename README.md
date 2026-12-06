@@ -82,47 +82,17 @@ Your library, your playlists and the music on your disk, in one fast app.
 | --- | --- |
 | **Windows** | [`Maple-Setup.exe`](https://github.com/Venipa/maple/releases/latest) or the portable `maple-<version>-windows-x64.exe` |
 | **macOS** (Apple silicon) | [`maple-<version>-macos-arm64.dmg`](https://github.com/Venipa/maple/releases/latest) |
-| **Linux** | The Nix flake, below |
+| **Linux** (x64) | [`maple-<version>-x86_64.AppImage`](https://github.com/Venipa/maple/releases/latest) |
 
 Maple updates itself when a new version is out.
 
 ### Linux
 
-Install these beside Maple:
+Make the AppImage executable (`chmod +x maple-*.AppImage`) and run it. Keep it in a folder you can
+write to, so Maple can update it. Install these beside it:
 
 - `webkit2gtk-4.1` to sign in to YouTube Music in a browser window. Without it, paste your cookies instead.
 - `pipewire-alsa` (or `pulseaudio-alsa` on PulseAudio), so ALSA can reach your sound server.
-
-### Nix
-
-```nix
-inputs.maple.url = "github:Venipa/maple?dir=apps/desktop";
-```
-
-Install `inputs.maple.packages.${system}.default`, or configure it with the NixOS or Home Manager module:
-
-<details>
-<summary>Module example</summary>
-
-```nix
-{ inputs, ... }: {
-  imports = [ inputs.maple.nixosModules.default ]; # NixOS
-  # imports = [ inputs.maple.homeModules.default ]; # Home Manager
-  programs.maple = {
-    enable = true;
-    settings = {
-      provider = "youtube";
-      gapless = true;
-      appearance.theme = "dark";
-    };
-  };
-}
-```
-
-Building from source on macOS needs Xcode added to the Nix store, because the shaders compile
-with Apple's Metal compiler.
-
-</details>
 
 ## Build from source
 

@@ -86,7 +86,6 @@ export function Landing({ initial }: { initial?: DownloadState }) {
 
 /** One button for the visitor's own system, a quiet line of the rest. */
 function DownloadButton({ download, id, hero }: { download: DownloadState; id?: string; hero?: boolean }) {
-	const linux = download.visitor?.os === 'linux';
 	return (
 		<div className="ml-dl" id={id} data-h={hero ? 2 : undefined}>
 			<a className="ml-btn" href={download.href}>
@@ -105,13 +104,7 @@ function DownloadButton({ download, id, hero }: { download: DownloadState; id?: 
 						))}
 					</>
 				) : (
-					<>Windows x64 and macOS Apple silicon · </>
-				)}
-				{linux && (
-					<>
-						<a href={`${DESKTOP}#nix`}>Linux with Nix</a>
-						{' · '}
-					</>
+					<>Windows x64, macOS Apple silicon and Linux x64 · </>
 				)}
 				<a href={download.page}>All releases</a>
 			</p>
@@ -483,7 +476,7 @@ const answers = [
 	['Do I need a YouTube Music account?', 'No. You can sign in with a Google login window or pasted cookies, use guest mode, or play only the files on your computer.'],
 	['What is it built with?', 'It is a native app written in Rust, with no Chromium or web view behind it.'],
 	['Can it download or rip music?', 'No, and it never will. Maple is a player. It will not export streams or work around a subscription.'],
-	['Which systems does it run on?', 'There is a Windows installer and a portable exe for x64, and a macOS disk image for Apple silicon. On Linux, install it with the Nix flake.'],
+	['Which systems does it run on?', 'There is a Windows installer and a portable exe for x64, a macOS disk image for Apple silicon, and an AppImage for Linux x64.'],
 	['Where do lyrics come from?', 'From online services, or from a .lrc or .ttml file beside the track, or from its tags. Timed TTML lights word by word.']
 ];
 
