@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 use std::rc::Rc;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use gpui::{App, Context, Entity, Task};
 use music::{GenreItem, GenreSection, HomeChip, HomeFeed, MusicApi, Track};
@@ -17,6 +17,11 @@ const RETRIES: [Duration; 3] = [
     Duration::from_secs(10),
     Duration::from_secs(30),
 ];
+
+/// How old a feed may grow before it is fetched again by itself, and how often that is checked.
+/// The new feed changes nothing in view: what the page shows stays until the user leaves it.
+const STALE: Duration = Duration::from_secs(30 * 60);
+const STALE_CHECK: Duration = Duration::from_secs(5 * 60);
 
 /// How many rows Quick picks holds at most: the provider's own recent items first, then its
 /// picks up to here.
@@ -66,6 +71,10 @@ pub struct Home {
     pending: Option<HomeFeed>,
     task: Option<Task<()>>,
     naming: Option<Task<()>>,
+    /// When the last fetch that brought a feed ended, so a stale one is fetched again.
+    fed_at: Option<Instant>,
+    /// Checks every `STALE_CHECK` whether the feed has gone stale.
+    _freshening: Task<()>,
 }
 
 impl Home {
@@ -120,6 +129,15 @@ impl Home {
             pending: None,
             task: None,
             naming: None,
+            fed_at: None,
+            _freshening: cx.spawn(async move |this, cx| {
+                loop {
+                    cx.background_executor().timer(STALE_CHECK).await;
+                    if this.update(cx, |this, cx| this.freshen(cx)).is_err() {
+                        return;
+                    }
+                }
+            }),
         };
         home.feed(cx);
         home
@@ -211,6 +229,7 @@ impl Home {
         self.error = None;
         self.failures = 0;
         self.pending = None;
+        self.fed_at = None;
     }
 
     /// Drops the feed and asks the provider for it again, showing the loading shelves meanwhile.
@@ -233,6 +252,21 @@ impl Home {
         if self.feeding || !self.sections.is_empty() {
             return;
         }
+        self.fetch(cx);
+    }
+
+    /// Fetches a feed that has gone stale again, keeping the shelves up meanwhile. An empty
+    /// feed is left to `feed` and its retries.
+    fn freshen(&mut self, cx: &mut Context<Self>) {
+        let stale = self.fed_at.is_some_and(|at| at.elapsed() >= STALE);
+        if stale && !self.feeding && !self.sections.is_empty() {
+            log::debug!("home: the feed is stale, fetching it again");
+            self.fetch(cx);
+        }
+    }
+
+    /// Asks the provider for the feed, each lot landing as `land` allows.
+    fn fetch(&mut self, cx: &mut Context<Self>) {
         let Some(client) = self.client(cx) else {
             return;
         };
@@ -399,6 +433,7 @@ impl Home {
             }
         } else {
             self.failures = 0;
+            self.fed_at = Some(Instant::now());
         }
         cx.notify();
     }

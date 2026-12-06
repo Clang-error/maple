@@ -9,6 +9,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Home refreshes itself once its feed is half an hour old, without the page jumping while you look at it.
 - Search has All, Songs and Videos chips, so results can list songs only, music videos only or both, and song rows say whether they are a song or a video.
 - The YouTube Music player bar has four layouts in Settings: YouTube Music 2026, YouTube Music 2025 (controls first), Floating (a rounded bar clear of the window's edges) and Material 3.
 - Settings have a new look: every page listed down the side under its group, accent section labels, rows as connected tiles with no lines between them, and Material-style switches, pickers and buttons. Clickable rows light up to their edges and press in.
