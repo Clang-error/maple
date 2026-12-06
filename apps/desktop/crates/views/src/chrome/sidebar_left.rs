@@ -969,6 +969,7 @@ impl Render for SidebarLeft {
                     .child(
                         Scroller::new("sidebar-left-rows", &self.scrollbar)
                             .bottom_inset(super::Chrome::bottom(cx))
+                            .top_inset(super::Chrome::top(cx))
                             .size_full()
                             .child(
                                 div()

@@ -317,7 +317,11 @@ impl Render for Workspace {
                     .flex()
                     .flex_1()
                     .min_h_0()
-                    .when(!overlay, |this| this.child(sidebar))
+                    // Like the page, the sidebar runs up under a see-through title bar, so the bar
+                    // is one frosted surface across the window.
+                    .when(!overlay, |this| {
+                        this.child(div().flex().flex_none().mt(-Chrome::top(cx)).child(sidebar))
+                    })
                     .child(
                         div()
                             .relative()

@@ -520,8 +520,9 @@ impl Render for TitleBar {
                     .h_full()
                     .items_center()
                     // Beside the full sidebar this segment is the sidebar's own top, its edge
-                    // and colour carried up to the window's.
-                    .when(column, |this| {
+                    // and colour carried up to the window's. A frosted bar is one surface across
+                    // the window instead, with the sidebar running up under it.
+                    .when(column && !floating, |this| {
                         this.border_r_1()
                             .border_color(theme.sidebar_border)
                             .when_some(radius, |this, radius| this.rounded_tl(radius))
