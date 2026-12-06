@@ -78,9 +78,10 @@ maple → views → state → logic → music
 - **Assets are picked up from their folder.** Drop an icon into `assets/icons/<pack>/` or a face
   into `assets/fonts/`. Call sites spell `"icons/<name>.svg"` and resolve it with `icons::path` at
   render.
-- **Generated files are regenerated, never edited.** App icons come from
-  `scripts/generate-icons.py`, `THIRD-PARTY.md` from `scripts/generate-notices.py`, the README
-  translation table from `scripts/i18n-coverage.py`.
+- **Generated files are regenerated, never edited.** `THIRD-PARTY.md` comes from
+  `scripts/generate-notices.py`, the README translation table from `scripts/i18n-coverage.py`.
+  App icons are drawn by hand: the mark in `assets/brand/` and `assets/<platform>/maple.svg`;
+  the `.ico`, `.icns`, hicolor PNGs, tray templates and `Assets.car` are exported from them.
 - **Do not add tests unless asked.** Offering is fine. Existing tests are `#[cfg(test)] mod tests`
   at the bottom of the file they cover. Accessibility regression tests in
   `crates/ui/tests/a11y_tree.rs` are the exception: extend them with every new primitive.
