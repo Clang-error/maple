@@ -596,7 +596,9 @@ impl Render for Workspace {
                             div()
                                 .absolute()
                                 .left_0()
-                                .top(-Chrome::top(cx))
+                                // up over the title bar to the window's top, whether or not
+                                // the page runs under the bar
+                                .top(-ui::snapped(cx.theme().metrics.title_bar, window))
                                 .bottom_0()
                                 .flex()
                                 .child(self.sidebar.clone()),

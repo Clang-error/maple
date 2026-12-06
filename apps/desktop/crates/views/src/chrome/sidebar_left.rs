@@ -1029,6 +1029,12 @@ impl Render for SidebarLeft {
         if lifted != was_raised {
             cx.refresh_windows();
         }
+        // A raised sidebar runs up over the title bar, so its rows start below the bar to keep
+        // the rail's icons where they are.
+        let top = match lifted {
+            true => ui::snapped(theme.metrics.title_bar, window),
+            false => super::Chrome::top(cx),
+        };
         // The edge drags past the rail to zero, so a drag can close the sidebar.
         let breadth = match lifted {
             true => {
@@ -1128,7 +1134,7 @@ impl Render for SidebarLeft {
                     .child(
                         Scroller::new("sidebar-left-rows", &self.scrollbar)
                             .bottom_inset(super::Chrome::bottom(cx))
-                            .top_inset(super::Chrome::top(cx))
+                            .top_inset(top)
                             .size_full()
                             .child(
                                 div()
