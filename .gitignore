@@ -8,3 +8,6 @@ node_modules
 # local agent setup
 /.claude/
 CLAUDE.local.md
+
+# local plans
+/docs/
