@@ -7,6 +7,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- Installing a theme from the website, and the website links in Settings and on Discord, work again: the site is now at maple.youtube-music.app.
+
 ## [1.2.0] - 2026-12-06
 
 ### Added

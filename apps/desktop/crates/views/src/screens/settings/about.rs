@@ -13,7 +13,7 @@ use super::{Group, SettingsView, Slot, group_heading};
 
 const LICENSE_URL: &str = "https://www.gnu.org/licenses/gpl-3.0.html";
 const SOURCE_URL: &str = "https://github.com/Venipa/maple";
-const WEBSITE_URL: &str = "https://v2.youtube-music.app";
+const WEBSITE_URL: &str = "https://maple.youtube-music.app";
 const ISSUES_URL: &str = "https://github.com/Venipa/maple/issues";
 /// The round badge's size in covers, and the bare mark's share of it.
 const BADGE: f32 = 0.7;

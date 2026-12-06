@@ -13,8 +13,8 @@ Your library, your playlists and the music on your disk, in one fast app.
 ![Platforms](https://img.shields.io/badge/Windows%20·%20macOS%20·%20Linux-555?style=flat-square)
 
 [**Download**](https://github.com/Venipa/maple/releases/latest) &nbsp;·&nbsp;
-[Website](https://v2.youtube-music.app) &nbsp;·&nbsp;
-[Themes](https://v2.youtube-music.app/themes) &nbsp;·&nbsp;
+[Website](https://maple.youtube-music.app) &nbsp;·&nbsp;
+[Themes](https://maple.youtube-music.app/themes) &nbsp;·&nbsp;
 [Changelog](apps/desktop/CHANGELOG.md)
 
 <br>

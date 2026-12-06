@@ -32,7 +32,7 @@ const THEME_LINK: &str = "maple://theme/";
 /// The longest theme link read. A full theme file encodes to about 2 KiB.
 const LINK_LIMIT: usize = 16 * 1024;
 /// Where a download link's community theme is fetched from, its id appended.
-const THEME_SOURCE: &str = "https://v2.youtube-music.app/api/theme/";
+const THEME_SOURCE: &str = "https://maple.youtube-music.app/api/theme/";
 /// The largest downloaded theme read; a family of eight files is well under it.
 const DOWNLOAD_LIMIT: usize = 256 * 1024;
 /// How long a theme download may take before it is given up.

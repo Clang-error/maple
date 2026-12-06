@@ -1,5 +1,5 @@
 {
-	// The owner sets account_id (or CLOUDFLARE_ACCOUNT_ID), the route for v2.youtube-music.app and the secrets before the first deploy.
+	// The owner sets account_id (or CLOUDFLARE_ACCOUNT_ID), the route for maple.youtube-music.app and the secrets before the first deploy.
 	"$schema": "node_modules/wrangler/config-schema.json",
 	"name": "maple-website",
 	"compatibility_date": "2026-09-08",
