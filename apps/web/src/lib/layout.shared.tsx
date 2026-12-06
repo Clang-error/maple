@@ -20,6 +20,8 @@ function NavDownload({ href }: { href: string }) {
 
 export function baseOptions(download = `${RELEASES_PAGE}/latest`): BaseLayoutProps {
 	return {
+		// the site is dark only
+		themeSwitch: { enabled: false },
 		nav: {
 			title: (
 				<span className="flex items-center gap-2 font-semibold">

@@ -20,14 +20,6 @@ html:has(.ml) { background: var(--color-fd-background); }
 	min-height: 100svh;
 	overflow-x: clip;
 }
-html.light .ml {
-	--bg: #fafafa;
-	--surface: #f0f0f0;
-	--chip: #e2e2e2;
-	--ink: #0a0a0a;
-	--muted: #5c5c5c;
-	--stage: #e6e6e6;
-}
 .ml *, .ml *::before, .ml *::after { box-sizing: border-box; }
 .ml a { color: inherit; text-decoration: none; }
 .ml h1, .ml h2, .ml h3, .ml p, .ml ol, .ml ul { margin: 0; padding: 0; }

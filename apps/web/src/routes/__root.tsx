@@ -11,7 +11,8 @@ export const Route = createRootRoute({
 			{ name: 'viewport', content: 'width=device-width, initial-scale=1' },
 			{ title: 'Maple' },
 			{ name: 'description', content: 'A native desktop client for YouTube Music and your local files.' },
-			{ name: 'theme-color', content: '#ff8a65' },
+			{ name: 'theme-color', content: '#0a0a0a' },
+			{ name: 'color-scheme', content: 'dark' },
 			{ property: 'og:site_name', content: 'Maple' },
 			{ property: 'og:type', content: 'website' },
 			{ property: 'og:locale', content: 'en_US' },
@@ -26,12 +27,12 @@ export const Route = createRootRoute({
 		]
 	}),
 	component: () => (
-		<html lang="en" suppressHydrationWarning>
+		<html lang="en" className="dark" style={{ colorScheme: 'dark', backgroundColor: '#0a0a0a' }} suppressHydrationWarning>
 			<head>
 				<HeadContent />
 			</head>
 			<body className="flex min-h-screen flex-col">
-				<RootProvider search={{ options: { type: 'static' } }}>
+				<RootProvider search={{ options: { type: 'static' } }} theme={{ forcedTheme: 'dark', defaultTheme: 'dark', enableSystem: false }}>
 					<Outlet />
 					<NavMotion />
 					<WindowScrollbar />

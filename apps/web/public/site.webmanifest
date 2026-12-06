@@ -2,8 +2,8 @@
 	"name": "Maple",
 	"short_name": "Maple",
 	"description": "A native desktop client for YouTube Music and your local files.",
-	"theme_color": "#ff8a65",
-	"background_color": "#fff8f2",
+	"theme_color": "#0a0a0a",
+	"background_color": "#0a0a0a",
 	"display": "standalone",
 	"start_url": "/",
 	"icons": [
