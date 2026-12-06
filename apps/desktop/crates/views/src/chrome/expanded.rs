@@ -2,7 +2,7 @@ use gpui::accesskit::Role;
 use gpui::prelude::*;
 use gpui::{
     Animation, AnimationExt as _, App, ClickEvent, Context, Entity, Global, Render, SharedString,
-    StyleRefinement, Window, div, linear_color_stop, linear_gradient, px,
+    StyleRefinement, Window, div, linear_color_stop, linear_gradient, px, svg,
 };
 use i18n::t;
 use input::ToggleFullscreen;
@@ -32,6 +32,11 @@ const RISE: f32 = 0.12;
 const BUTTON_INSET: f32 = 8.;
 /// How long the fullscreen button takes to fade in and out as the pointer meets the cover.
 const BUTTON_FADE: std::time::Duration = std::time::Duration::from_millis(140);
+/// How long the play or pause badge a click on the cover shows takes to grow and fade away.
+const CUE_SPAN: std::time::Duration = std::time::Duration::from_millis(600);
+/// The badge's size as it appears, and how much larger it grows while it fades.
+const CUE: gpui::Pixels = px(72.);
+const CUE_GROW: f32 = 0.3;
 /// The steps a cover larger than `COVER_MAX` is fetched in, in device pixels.
 const EDGE_STEP: u32 = 256;
 /// The line under the shown tab.
@@ -148,6 +153,8 @@ pub(crate) struct ExpandedPlayer {
     lyrics: Entity<Aside>,
     related: Entity<RelatedPane>,
     picture: Entity<VideoPicture>,
+    /// When a click on the cover last played or paused, and whether it now plays.
+    cue: Option<(std::time::Instant, bool)>,
 }
 
 impl ExpandedPlayer {
@@ -192,7 +199,54 @@ impl ExpandedPlayer {
             lyrics,
             related,
             picture,
+            cue: None,
         }
+    }
+
+    /// The badge a click on the cover leaves in its middle: the play or pause it just did,
+    /// growing a little as it fades away. Gone once it has faded.
+    fn cue(&self, window: &mut Window, cx: &App) -> Option<impl IntoElement + use<>> {
+        let theme = *cx.theme();
+        let (since, playing) = self.cue?;
+        let at = since.elapsed().as_secs_f32() / CUE_SPAN.as_secs_f32();
+        if at >= 1. {
+            return None;
+        }
+        window.request_animation_frame();
+        let eased = ease_out_cubic(at);
+        let grow = match cx.reduce_motion() {
+            true => 0.,
+            false => eased,
+        };
+        let size = CUE * (1. + CUE_GROW * grow);
+        let icon = match playing {
+            true => "icons/play-filled.svg",
+            false => "icons/pause-filled.svg",
+        };
+        Some(
+            div()
+                .absolute()
+                .inset_0()
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(
+                    div()
+                        .size(size)
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .rounded_full()
+                        .bg(theme.overlay)
+                        .opacity(1. - eased)
+                        .child(
+                            svg()
+                                .path(icons::path(icon))
+                                .size(size * 0.4)
+                                .text_color(theme.overlay_foreground),
+                        ),
+                ),
+        )
     }
 
     /// The cover with the track's title and artists under it.
@@ -257,15 +311,20 @@ impl ExpandedPlayer {
                                 .cursor_pointer()
                                 // A double click toggles twice before it opens fullscreen, so
                                 // the play state comes out as it was.
-                                .on_click(|event: &ClickEvent, window, cx| {
-                                    let playback = Maple::global(cx).playback.clone();
-                                    playback.update(cx, |playback, cx| playback.toggle_play(cx));
+                                .on_click(cx.listener(|this, event: &ClickEvent, window, cx| {
+                                    let playing = this.playback.update(cx, |playback, cx| {
+                                        playback.toggle_play(cx);
+                                        playback.wants_playing()
+                                    });
+                                    this.cue = Some((std::time::Instant::now(), playing));
+                                    cx.notify();
                                     if event.click_count() == 2 {
                                         window.dispatch_action(Box::new(ToggleFullscreen), cx);
                                     }
-                                })
+                                }))
                                 .child(Artwork::new(cover).size(side).corner_radius(theme.radius)),
                         )
+                        .children(self.cue(window, cx))
                         // The button shows only while the pointer is over the cover.
                         .when(lit > 0., |this| {
                             this.child(
