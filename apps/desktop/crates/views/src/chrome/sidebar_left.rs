@@ -108,8 +108,10 @@ pub(crate) struct SidebarLeft {
     peek: bool,
     /// Whether a click on the sidebar's empty space keeps it lifted after the pointer leaves.
     held: bool,
-    /// Whether the pointer is over the sidebar, rail or lifted.
+    /// Whether the pointer is over the sidebar, rail or lifted, or over the grip on its edge.
     hovered: bool,
+    /// Which of the two the pointer is over, the sidebar and the grip drawn over its edge.
+    over: (bool, bool),
     /// Set by a click that lowered the sidebar, so it does not lift again under the pointer
     /// until the pointer has left.
     quiet: bool,
@@ -190,6 +192,7 @@ impl SidebarLeft {
             peek: false,
             held: false,
             hovered: false,
+            over: (false, false),
             quiet: false,
             peeking: None,
             lift: ui::HoverFade::new(ui::Motion::Base.span()),
@@ -311,7 +314,7 @@ impl SidebarLeft {
                 }
                 // a menu opened from the sidebar floats outside it, so the pointer leaving for
                 // it keeps the sidebar up until the menu closes
-                if !hovered && this.menu_shown(cx) {
+                if !hovered && (this.menu_shown(cx) || cx.has_active_drag()) {
                     return this.hover(false, cx);
                 }
                 this.peek = hovered;
@@ -319,6 +322,19 @@ impl SidebarLeft {
             })
             .ok();
         }));
+    }
+
+    /// Follows the pointer onto and off the sidebar (`grip` false) or the resize grip over its
+    /// edge (`grip` true). Going from one to the other is not leaving.
+    fn point(&mut self, grip: bool, hovered: bool, cx: &mut Context<Self>) {
+        match grip {
+            true => self.over.1 = hovered,
+            false => self.over.0 = hovered,
+        }
+        let over = self.over.0 || self.over.1;
+        if over != self.hovered {
+            self.hover(over, cx);
+        }
     }
 
     /// Keeps the lifted sidebar where it is, or lowers a held one back to the rail, for a click
@@ -941,6 +957,9 @@ impl Render for SidebarLeft {
             .reach(self.ceiling(window, cx))
             .grip_above(super::Chrome::bottom(cx))
             .on_resize(cx.listener(|this, width: &Pixels, _, cx| this.resize(*width, cx)))
+            .on_grip_hover(
+                cx.listener(|this, hovered: &bool, _, cx| this.point(true, *hovered, cx)),
+            )
             .on_drag_move(cx.listener(|this, _: &DragMoveEvent<DraggedPin>, _, cx| {
                 if this.dropping {
                     return;
@@ -987,16 +1006,18 @@ impl Render for SidebarLeft {
             // Resting on the rail lifts the full sidebar, and a click on its empty space keeps
             // it there or lowers it again.
             .when(folded, |this| {
-                this.on_hover(cx.listener(|this, hovered: &bool, _, cx| this.hover(*hovered, cx)))
-                    .on_mouse_down(
-                        MouseButton::Left,
-                        // a press in one of its menus is not one on the sidebar's empty space
-                        cx.listener(|this, _: &MouseDownEvent, _, cx| {
-                            if !this.menu_shown(cx) {
-                                this.hold(cx)
-                            }
-                        }),
-                    )
+                this.on_hover(
+                    cx.listener(|this, hovered: &bool, _, cx| this.point(false, *hovered, cx)),
+                )
+                .on_mouse_down(
+                    MouseButton::Left,
+                    // a press in one of its menus is not one on the sidebar's empty space
+                    cx.listener(|this, _: &MouseDownEvent, _, cx| {
+                        if !this.menu_shown(cx) {
+                            this.hold(cx)
+                        }
+                    }),
+                )
             })
             // A sidebar dragged shut keeps only its edge until the drag lets go.
             .when(closing, |this| this.border_r_0())
@@ -1034,6 +1055,9 @@ impl Render for SidebarLeft {
                     )
                     .children(
                         ui::return_top("sidebar-return-top", &self.scrollbar, cx).map(|perch| {
+                            // a control, so a press on it never pins or folds a lifted sidebar
+                            let perch = perch
+                                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation());
                             match super::Chrome::bottom(cx) > Pixels::ZERO {
                                 true => perch
                                     .bottom(super::Chrome::bottom(cx) + theme.metrics.pad * 1.5),
