@@ -11,7 +11,11 @@ export const Route = createRootRoute({
 			{ name: 'viewport', content: 'width=device-width, initial-scale=1' },
 			{ title: 'Maple' },
 			{ name: 'description', content: 'A native desktop client for YouTube Music and your local files.' },
-			{ name: 'theme-color', content: '#ff8a65' }
+			{ name: 'theme-color', content: '#ff8a65' },
+			{ property: 'og:site_name', content: 'Maple' },
+			{ property: 'og:type', content: 'website' },
+			{ property: 'og:locale', content: 'en_US' },
+			{ name: 'twitter:card', content: 'summary_large_image' }
 		],
 		links: [
 			{ rel: 'stylesheet', href: appCss },
@@ -27,7 +31,7 @@ export const Route = createRootRoute({
 				<HeadContent />
 			</head>
 			<body className="flex min-h-screen flex-col">
-				<RootProvider>
+				<RootProvider search={{ options: { type: 'static' } }}>
 					<Outlet />
 					<NavMotion />
 					<WindowScrollbar />

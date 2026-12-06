@@ -1,3 +1,4 @@
+import { seo } from '@/lib/seo';
 import { SiteLayout } from '@/components/site';
 import { primary, secondary, ThemeTile } from '@/components/themes/theme-card';
 import { ThemePreview } from '@/components/themes/theme-preview';
@@ -6,12 +7,12 @@ import { createFileRoute } from '@tanstack/react-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 export const Route = createFileRoute('/themes/')({
-	head: () => ({
-		meta: [
-			{ title: 'Community themes · Maple' },
-			{ name: 'description', content: 'Themes for Maple that people made and shared. Install one with a click.' }
-		]
-	}),
+	head: () =>
+		seo({
+			title: 'Community themes · Maple',
+			description: 'Themes for Maple that people made and shared. Install one with a click.',
+			path: '/themes'
+		}),
 	component: Gallery
 });
 
@@ -29,6 +30,8 @@ function Gallery() {
 	const top = useRef<HTMLLabelElement>(null);
 
 	useEffect(() => {
+		// The counts live in the Worker, which the static site does not have.
+		if (import.meta.env.VITE_STATIC === '1') return;
 		fetch('/api/themes/downloads')
 			.then((res) => (res.ok ? res.json() : null))
 			.then((counts: Record<string, number> | null) => {
@@ -56,6 +59,7 @@ function Gallery() {
 	}
 
 	async function record(id: string) {
+		if (import.meta.env.VITE_STATIC === '1') return;
 		try {
 			const res = await fetch(`/api/themes/${id}/download`, { method: 'POST', keepalive: true });
 			if (res.ok) {

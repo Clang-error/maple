@@ -7,6 +7,8 @@ export function getRouter() {
 		routeTree,
 		defaultPreload: 'intent',
 		scrollRestoration: true,
-		defaultNotFoundComponent: NotFound
+		defaultNotFoundComponent: NotFound,
+		// one address per page; the prerender asks for `/faq/`, which would render another nav state than `/faq`
+		trailingSlash: 'never'
 	});
 }

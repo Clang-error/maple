@@ -1,3 +1,4 @@
+import { seo } from "@/lib/seo";
 import { SiteLayout } from "@/components/site";
 import { MenuPath } from "@/components/docs/menu-path";
 import { parse, type Inline } from "@/lib/changelog";
@@ -6,7 +7,12 @@ import { createFileRoute } from "@tanstack/react-router";
 import source from "../../../desktop/CHANGELOG.md?raw";
 
 export const Route = createFileRoute("/changelog")({
-  head: () => ({ meta: [{ title: "Changelog · Maple" }] }),
+  head: () =>
+    seo({
+      title: "Changelog · Maple",
+      description: "Every Maple release and what changed in it: new features, changes and fixes.",
+      path: "/changelog",
+    }),
   component: Changelog,
 });
 

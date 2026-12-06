@@ -4,6 +4,7 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { fumadocsMdx } from 'fumadocs-mdx/vite';
 import { createHash } from 'node:crypto';
+import { readdirSync } from 'node:fs';
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
@@ -47,13 +48,53 @@ function githubCache(): Plugin {
 	};
 }
 
+/** `VITE_STATIC=1` builds the site as plain files for GitHub Pages: no Worker, every page
+ *  prerendered, and the theme files the app installs written to `/api/theme/<id>`. */
+const STATIC = process.env.VITE_STATIC === '1';
+const SITE = 'https://maple.youtube-music.app';
+
+/** Every community theme's id: a file's name, or a folder's for a family of variants. */
+function themeIds(): string[] {
+	return readdirSync(join(import.meta.dirname, 'src/lib/themes'), { withFileTypes: true }).map((entry) =>
+		entry.isDirectory() ? entry.name : entry.name.replace(/\.json$/, '')
+	);
+}
+
+/** Whether a prerendered path belongs in the sitemap: pages only, once each, without data files. */
+function listed(path: string): boolean {
+	return !path.includes('#') && !path.startsWith('/api/') && !(path.endsWith('/') && path !== '/') && path !== '/404' && path !== '/themes/shot';
+}
+
 export default defineConfig({
 	plugins: [
 		githubCache(),
 		fumadocsMdx(),
 		tailwindcss(),
-		cloudflare({ viteEnvironment: { name: 'ssr' } }),
-		tanstackStart(),
+		!STATIC && cloudflare({ viteEnvironment: { name: 'ssr' } }),
+		tanstackStart(
+			STATIC
+				? {
+						server: { entry: 'server.static.ts' },
+						// `/docs/sound.html` rather than a folder, so Pages serves `/docs/sound` without a redirect
+						prerender: {
+							enabled: true,
+							crawlLinks: true,
+							failOnError: true,
+							autoSubfolderIndex: false,
+							onSuccess: ({ page }) => (listed(page.path) ? undefined : { sitemap: { exclude: true } })
+						},
+						pages: [
+							// `/docs` and `/themes` are also folders, so each gets an index.html besides its .html
+							{ path: '/docs/' },
+							{ path: '/themes/' },
+							{ path: '/api/search' },
+							{ path: '/404', prerender: { enabled: true, outputPath: '/404.html' } },
+							...themeIds().map((id) => ({ path: `/api/theme/${id}` }))
+						],
+						sitemap: { enabled: true, host: SITE }
+					}
+				: {}
+		),
 		react()
 	],
 	resolve: { tsconfigPaths: true }

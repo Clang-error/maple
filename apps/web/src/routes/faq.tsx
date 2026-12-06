@@ -1,3 +1,4 @@
+import { seo } from "@/lib/seo";
 import { MenuPath } from "@/components/docs/menu-path";
 import { SiteLayout } from "@/components/site";
 import { createFileRoute } from "@tanstack/react-router";
@@ -5,16 +6,13 @@ import { Accordion, Accordions } from "fumadocs-ui/components/accordion";
 import type { ReactNode } from "react";
 
 export const Route = createFileRoute("/faq")({
-  head: () => ({
-    meta: [
-      { title: "FAQ · Maple" },
-      {
-        name: "description",
-        content:
-          "Fixes for the problems people run into most with Maple on macOS, Windows and Linux.",
-      },
-    ],
-  }),
+  head: () =>
+    seo({
+      title: "FAQ · Maple",
+      description:
+        "Fixes for the problems people run into most with Maple on macOS, Windows and Linux.",
+      path: "/faq",
+    }),
   component: Faq,
 });
 

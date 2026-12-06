@@ -1,0 +1,58 @@
+name: pages
+
+# Builds apps/web as plain files (VITE_STATIC=1: every page prerendered, the search index and the
+# theme files the app installs written out) and publishes them on GitHub Pages at
+# maple.youtube-music.app, the custom domain set in the repository's Pages settings.
+on:
+  push:
+    branches: [master]
+    paths:
+      - apps/web/**
+      - apps/desktop/CHANGELOG.md
+      - bun.lock
+      - .github/workflows/pages.yml
+  workflow_dispatch:
+
+# One deploy at a time; a newer push waits rather than cutting a running deploy off.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: apps/web/package.json
+
+      - name: install
+        run: bun install --frozen-lockfile
+
+      - name: build
+        working-directory: apps/web
+        env:
+          VITE_STATIC: "1"
+        run: bun run build
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: apps/web/dist/client
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

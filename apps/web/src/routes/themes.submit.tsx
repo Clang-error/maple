@@ -1,3 +1,4 @@
+import { seo } from '@/lib/seo';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { SiteLayout } from '@/components/site';
 import { primary, secondary } from '@/components/themes/theme-card';
@@ -8,17 +9,20 @@ import { createFileRoute } from '@tanstack/react-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 export const Route = createFileRoute('/themes/submit')({
-	head: () => ({
-		meta: [
-			{ title: 'Submit a theme · Maple' },
-			{ name: 'description', content: 'Send a Maple theme to the community gallery. A pull request opens for you.' }
-		]
-	}),
+	head: () =>
+		seo({
+			title: 'Submit a theme · Maple',
+			description: 'Send a Maple theme to the community gallery. A pull request opens for you.',
+			path: '/themes/submit'
+		}),
 	component: Submit
 });
 
 /** A theme file the visitor added, by its file name inside the theme's folder. */
 type Added = { stem: string; source: string; text: string };
+
+/** The static site has no Worker to open the pull request, so it only links to GitHub. */
+const STATIC = import.meta.env.VITE_STATIC === '1';
 
 /** What the worker answers. A dry run means it has no app key and filed nothing. */
 type Outcome = { url: string } | { dry: true; branch: string; title: string; body: string; files: Record<string, string> };
@@ -87,6 +91,7 @@ function Submit() {
 	const ready = 'variants' in result && tested && rights && !!token && !sending;
 
 	useEffect(() => {
+		if (STATIC) return;
 		const render = () => {
 			if (!widget.current || widgetId.current) return;
 			widgetId.current = turnstile()!.render(widget.current, {
@@ -185,7 +190,12 @@ function Submit() {
 					Send your theme to the <a className="text-fd-foreground underline underline-offset-4" href="/themes">community gallery</a> as a pull request.
 				</p>
 
-				{outcome && 'url' in outcome ? (
+				{STATIC ? (
+					<p className="max-w-xl text-fd-muted-foreground">
+						Sending a theme from this page is off for now.{' '}
+						<a className="text-fd-foreground underline underline-offset-4" href={manual}>Open the pull request on GitHub</a> instead; the template there lists what to include.
+					</p>
+				) : outcome && 'url' in outcome ? (
 					<div className="flex max-w-xl flex-col gap-4 rounded-xl bg-fd-card p-6">
 						<h2 className="heading">Pull request opened</h2>
 						<div className="flex items-center gap-3">
@@ -341,7 +351,7 @@ function Submit() {
 					</form>
 				)}
 
-				<p className="mt-12 text-[13px] text-fd-muted-foreground">
+				<p className={`mt-12 text-[13px] text-fd-muted-foreground ${STATIC ? 'hidden' : ''}`}>
 					Prefer GitHub? <a className="text-fd-foreground underline underline-offset-4" href={manual}>Open the pull request yourself.</a>
 				</p>
 			</main>
