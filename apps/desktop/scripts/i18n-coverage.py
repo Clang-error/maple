@@ -7,7 +7,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 LANGUAGES = ROOT / "crates/i18n/src/language.rs"
 LOCALES = ROOT / "assets/i18n"
-README = ROOT / "README.md"
+# the project README at the repository root
+README = ROOT.parent.parent / "README.md"
 
 START = "<!-- i18n:start -->"
 END = "<!-- i18n:end -->"

@@ -1,5 +1,5 @@
 export const readme =
-	'https://raw.githubusercontent.com/Venipa/maple/master/apps/desktop/README.md';
+	'https://raw.githubusercontent.com/Venipa/maple/master/README.md';
 
 export const flags = new Map([
 	['en-US', 'us'],

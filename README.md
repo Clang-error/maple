@@ -69,11 +69,49 @@ Your library, your playlists and the music on your disk, in one fast app.
 
 | Platform | Get it |
 | --- | --- |
-| **Windows** | [`Maple-Setup.exe`](https://github.com/Venipa/maple/releases/latest) or the portable `.exe` |
-| **macOS** (Apple silicon) | [`.dmg`](https://github.com/Venipa/maple/releases/latest) |
-| **Linux** | The Nix flake, see [installing with Nix](apps/desktop/README.md#nix) |
+| **Windows** | [`Maple-Setup.exe`](https://github.com/Venipa/maple/releases/latest) or the portable `maple-<version>-windows-x64.exe` |
+| **macOS** (Apple silicon) | [`maple-<version>-macos-arm64.dmg`](https://github.com/Venipa/maple/releases/latest) |
+| **Linux** | The Nix flake, below |
 
 Maple updates itself when a new version is out.
+
+### Linux
+
+Install these beside Maple:
+
+- `webkit2gtk-4.1` to sign in to YouTube Music in a browser window. Without it, paste your cookies instead.
+- `pipewire-alsa` (or `pulseaudio-alsa` on PulseAudio), so ALSA can reach your sound server.
+
+### Nix
+
+```nix
+inputs.maple.url = "github:Venipa/maple?dir=apps/desktop";
+```
+
+Install `inputs.maple.packages.${system}.default`, or configure it with the NixOS or Home Manager module:
+
+<details>
+<summary>Module example</summary>
+
+```nix
+{ inputs, ... }: {
+  imports = [ inputs.maple.nixosModules.default ]; # NixOS
+  # imports = [ inputs.maple.homeModules.default ]; # Home Manager
+  programs.maple = {
+    enable = true;
+    settings = {
+      provider = "youtube";
+      gapless = true;
+      appearance.theme = "dark";
+    };
+  };
+}
+```
+
+Building from source on macOS needs Xcode added to the Nix store, because the shaders compile
+with Apple's Metal compiler.
+
+</details>
 
 ## Build from source
 
@@ -82,10 +120,68 @@ cd apps/desktop
 cargo run --release --locked --package maple
 ```
 
-The [desktop README](apps/desktop/README.md) covers Nix, translations and credits, and
-[CONTRIBUTING](apps/desktop/CONTRIBUTING.md) how to send a change.
+[CONTRIBUTING](apps/desktop/CONTRIBUTING.md) explains how to send a change.
+
+> [!IMPORTANT]
+> **Maple is not a piracy tool.** It plays what your account can play. It will not export
+> decrypted streams, DRM licences or content keys, turn protected streams into files, or get
+> around a subscription. Features for ripping or sharing protected content are out of scope.
+
+## Translations
+
+<details>
+<summary>18 languages, help welcome</summary>
+
+<!-- i18n:start -->
+
+| Language | Translated | Coverage |
+| --- | --- | --- |
+| English (`en-US`) | 1335/1335 | 100% |
+| Deutsch (`de`) | 903/1335 | 68% |
+| Español (`es`) | 901/1335 | 67% |
+| Français (`fr`) | 902/1335 | 68% |
+| Italiano (`it`) | 901/1335 | 67% |
+| Bahasa Indonesia (`id`) | 1134/1335 | 85% |
+| 日本語 (`ja`) | 901/1335 | 67% |
+| 한국어 (`ko`) | 1136/1335 | 85% |
+| Русский (`ru`) | 954/1335 | 71% |
+| Українська (`uk`) | 902/1335 | 68% |
+| Polski (`pl`) | 902/1335 | 68% |
+| Čeština (`cs`) | 902/1335 | 68% |
+| Português (Brasil) (`pt-BR`) | 901/1335 | 67% |
+| Português (Portugal) (`pt-PT`) | 901/1335 | 67% |
+| 简体中文 (`zh-CN`) | 901/1335 | 67% |
+| Türkçe (`tr`) | 1140/1335 | 85% |
+| Shqip (`sq`) | 902/1335 | 68% |
+| Tiếng Việt (`vi`) | 1070/1335 | 80% |
+
+<!-- i18n:end -->
+
+</details>
+
+## Star history
+
+<a href="https://www.star-history.com/?repos=Venipa%2Fmaple&type=date&legend=top-left">
+ <picture>
+   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=Venipa/maple&type=date&theme=dark&legend=top-left" />
+   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=Venipa/maple&type=date&legend=top-left" />
+   <img alt="Star history chart" src="https://api.star-history.com/chart?repos=Venipa/maple&type=date&legend=top-left" />
+ </picture>
+</a>
+
+## Credits
+
+- [Zed](https://github.com/zed-industries/zed) gives Maple `gpui`, its native Rust UI framework.
+- [yt-dlp](https://github.com/yt-dlp/yt-dlp) inspired some of the YouTube handling in [ytmusic-rs](packages/ytmusic-rs).
 
 ## License
 
-[GPL-3.0-or-later](apps/desktop/COPYING). Maple is an unofficial client and is not affiliated with Google or YouTube.
-It plays what your account can play: it does not download protected streams or get around a subscription.
+Copyright (C) 2026 Maple Contributors. Maple is free software under the
+[GNU General Public License version 3 or later](apps/desktop/COPYING). It is an unofficial client and
+is not affiliated with, endorsed by, or sponsored by Google or YouTube.
+
+The app embeds the [Inter](https://github.com/rsms/inter) typeface (SIL OFL 1.1) and five icon
+sets: [Lucide](https://lucide.dev) (ISC), [Iconoir](https://iconoir.com) (MIT),
+[Remix Icon](https://remixicon.com) (Apache 2.0), [Solar](https://www.figma.com/community/file/1166831539721848736)
+Linear (CC BY 4.0, by 480 Design) and [Material Symbols](https://fonts.google.com/icons) Rounded
+(Apache 2.0). [THIRD-PARTY.md](apps/desktop/THIRD-PARTY.md) lists every bundled dependency.
