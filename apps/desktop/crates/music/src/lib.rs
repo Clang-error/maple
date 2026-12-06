@@ -717,6 +717,11 @@ pub enum PlaybackEvent {
     Throttled {
         id: Option<String>,
     },
+    /// Track `id` stopped downloading well before its end, so it is asked for again from
+    /// where it was heard rather than counted as played.
+    Dropped {
+        id: Option<String>,
+    },
     /// Fetching track `id` ahead failed, so asking for it again may still work.
     PreloadFailed {
         id: String,
@@ -751,7 +756,8 @@ impl PlaybackEvent {
             | Self::Downloaded { id }
             | Self::Ended { id, .. }
             | Self::Unavailable { id, .. }
-            | Self::Throttled { id } => id.as_deref(),
+            | Self::Throttled { id }
+            | Self::Dropped { id } => id.as_deref(),
             Self::Signal { id, .. } => Some(id),
             _ => None,
         }

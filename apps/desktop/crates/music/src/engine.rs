@@ -1440,7 +1440,7 @@ fn audio_loop<F: Fetch>(
                     held.reached()
                 );
                 events
-                    .send(PlaybackEvent::Throttled {
+                    .send(PlaybackEvent::Dropped {
                         id: Some(held.id.clone()),
                     })
                     .ok();

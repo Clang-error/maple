@@ -93,6 +93,8 @@ const THROTTLE_LIMIT: u8 = 6;
 /// The wait before radio is asked once more for tracks after the queue ran out and the first
 /// ask failed.
 const RADIO_RETRY: Duration = Duration::from_secs(5);
+/// How long a track whose preload failed waits before it is fetched ahead again.
+const PRELOAD_REST: Duration = Duration::from_secs(3);
 const RESUME_STEP: Duration = Duration::from_secs(5);
 /// How far one volume notch moves the level, as a share of full volume. The volume wheel and the
 /// volume keys both take it, so the two agree.
@@ -592,6 +594,9 @@ pub struct Playback {
     suggest: Option<Task<()>>,
     /// The track the engine was asked to fetch ahead, so it is asked once.
     preloaded: Option<Preloaded>,
+    /// The track whose preload last failed and when it may be asked for again, so the position
+    /// reports near a track's end do not ask every half second.
+    preload_rest: Option<(String, Instant)>,
     /// When the user last skipped, for telling a burst of skips from one.
     skipped: Option<Instant>,
     /// No load goes out before this after a track failed, so a bad key cannot be hammered.
@@ -772,6 +777,7 @@ impl Playback {
             enqueue: None,
             suggest: None,
             preloaded: None,
+            preload_rest: None,
             skipped: None,
             blocked_until: None,
             failures: 0,
@@ -950,6 +956,13 @@ impl Playback {
             .preloaded
             .as_ref()
             .is_some_and(|held| held.id == id && (held.segue || !segue))
+        {
+            return;
+        }
+        if self
+            .preload_rest
+            .as_ref()
+            .is_some_and(|(failed, until)| failed == id && Instant::now() < *until)
         {
             return;
         }
@@ -3060,6 +3073,7 @@ impl Playback {
         // forgotten, so the next position report asks for it again
         if let BackendEvent::PreloadFailed { id } = event {
             self.preloaded.take_if(|held| held.id == id);
+            self.preload_rest = Some((id, Instant::now() + PRELOAD_REST));
             return;
         }
         if local != self.local_active() {
@@ -3095,6 +3109,7 @@ impl Playback {
             | BackendEvent::PreloadFailed { .. } => {}
             BackendEvent::Unavailable { .. }
             | BackendEvent::Throttled { .. }
+            | BackendEvent::Dropped { .. }
             | BackendEvent::Blocked
                 if self.resume_ready =>
             {
@@ -3195,7 +3210,8 @@ impl Playback {
                     false => self.advance(ended, cx),
                 }
             }
-            BackendEvent::Throttled { .. } => self.throttled(cx),
+            BackendEvent::Throttled { .. } => self.throttled("toast-throttled", cx),
+            BackendEvent::Dropped { .. } => self.throttled("toast-stream-dropped", cx),
             BackendEvent::Unavailable { .. } if self.ask_for_reconnect(cx) => {
                 self.state = PlaybackState::Loading;
                 log::warn!("playback: the provider went stale, waiting for a reconnect");
@@ -3292,7 +3308,9 @@ impl Playback {
     /// Asks for the current track again after the provider turned it down for now. The wait
     /// doubles with each refusal in a row and only the first one toasts. Past `THROTTLE_LIMIT`,
     /// or once the user has paused, the track is held until play.
-    fn throttled(&mut self, cx: &mut Context<Self>) {
+    /// Asks for the current track again after a wait, from where it was heard. `toast` is what
+    /// the listener is told the first time: a provider limit, or a download that broke off.
+    fn throttled(&mut self, toast: &'static str, cx: &mut Context<Self>) {
         let Some(track) = self.track.clone() else {
             return;
         };
@@ -3322,7 +3340,7 @@ impl Playback {
             wait.as_secs()
         );
         if self.throttles == 1 {
-            Toasts::about(Outcome::Failed, "toast-throttled", provider, cx);
+            Toasts::about(Outcome::Failed, toast, provider, cx);
         }
         self.blocked_until = Some(Instant::now() + wait);
         self.load_from(&track, at, Start::Retry, cx);

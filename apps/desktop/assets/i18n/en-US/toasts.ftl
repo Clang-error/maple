@@ -78,6 +78,7 @@ toast-sign-in = Sign in
 toast-track-unplayable = { $name } could not be played
 toast-playback-stopped = Playback stopped after several tracks in a row could not be played
 toast-throttled = { $name } is limiting playback for now. Trying again in a moment
+toast-stream-dropped = The song stopped downloading before its end. Picking it up where it stopped
 toast-still-throttled = { $name } is still limiting playback. Press play to try again
 toast-network-blocked = { $name } is refusing connections from your network. If you use a VPN, try another server or turn it off
 toast-library-add-failed = { $name } could not be added to your library
