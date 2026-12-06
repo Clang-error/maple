@@ -48,6 +48,10 @@ jobs:
           if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
             echo "::error::tag $TAG is not vX.Y.Z"; exit 1
           fi
+          # a stable release posts its CHANGELOG.md section as the notes, so it must have one
+          if [[ "$TAG" != *-* ]] && ! grep -qF "## [${TAG#v}]" CHANGELOG.md; then
+            echo "::error::CHANGELOG.md has no '## [${TAG#v}]' section"; exit 1
+          fi
 
       # Cargo on the runner's NTFS drive spends much of its time in the filesystem and Defender.
       - uses: samypr100/setup-dev-drive@562171fe8df7401fdf582d766cd3b6ab80d5b1a0 # v4.1.0
@@ -177,8 +181,9 @@ jobs:
           rm -f "$key"
           test "$(wc -c < dist/SHA256SUMS.sig)" -eq 64
 
-      # Commits land on master without pull requests, so GitHub's generated notes would be empty.
-      # The notes list every commit since the latest published release instead, by type.
+      # A stable release's notes are its CHANGELOG.md section, written for the people using Maple.
+      # A prerelease has none yet, so it lists every commit since the latest published release
+      # by type instead.
       - name: release notes
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -193,9 +198,15 @@ jobs:
             if [ -n "$lines" ]; then printf '## %s\n\n%s\n\n' "$1" "$(sed 's/^/- /' <<< "$lines")"; fi
           }
           {
-            section "Features" '^feat(\(|!|:)'
-            section "Fixes" '^fix(\(|!|:)'
-            section "Other changes" '^(perf|refactor|revert)(\(|!|:)'
+            if [[ "$TAG" != *-* ]]; then
+              # the lines under this version's heading, up to the next version's
+              awk -v head="## [${TAG#v}]" 'index($0, head) == 1 { on = 1; next } on && /^## \[/ { exit } on' CHANGELOG.md
+              echo
+            else
+              section "Features" '^feat(\(|!|:)'
+              section "Fixes" '^fix(\(|!|:)'
+              section "Other changes" '^(perf|refactor|revert)(\(|!|:)'
+            fi
             if [ -n "$previous" ]; then
               echo "**Full changelog**: https://github.com/$GITHUB_REPOSITORY/compare/$previous...$TAG"
             fi

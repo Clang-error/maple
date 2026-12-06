@@ -1,22 +1,21 @@
 use gpui::prelude::*;
 use gpui::{
-    App, ClickEvent, Div, ElementId, Hsla, Interactivity, Pixels, SharedString, Stateful,
-    StyleRefinement, Window, div, px, svg,
+    App, ClickEvent, Div, ElementId, Hsla, Interactivity, SharedString, Stateful, StyleRefinement,
+    Window, div, px, svg,
 };
 
 use crate::motion::{Motion, Motioned as _, Movement, glow_fill, glowing};
 use crate::theme::ActiveTheme as _;
 
-const SCALE: f32 = 0.85;
+/// Material 3's proportions: a track as tall as a control and 52 wide for 32 tall, a 2px outline
+/// and a 2px gap inside it.
 const INSET: f32 = 2.;
-const WIDTH: f32 = 1.75;
-const BORDER: f32 = 1.;
+const WIDTH: f32 = 1.625;
+const BORDER: f32 = 2.;
 /// The off handle's diameter as a share of the track's height, and the check's share of the
 /// on handle.
 const OFF_HANDLE: f32 = 0.5;
 const CHECK: f32 = 0.7;
-/// How much larger than the inner track the on handle grows, nearly filling the track.
-const GROWN: Pixels = px(2.);
 
 type Click = Box<dyn Fn(&ClickEvent, &mut Window, &mut App) + 'static>;
 
@@ -100,12 +99,12 @@ impl RenderOnce for Switch {
             on_click,
         } = self;
         let theme = *cx.theme();
-        let height = px((theme.metrics.control_small / px(1.) * SCALE).round());
+        let height = theme.metrics.control;
         let width = px((height / px(1.) * WIDTH).round());
-        // The handle: small and filled in the muted ink while off, grown to nearly the track's
-        // height and carrying a check while on. The track keeps its size.
+        // The handle: small and filled in the muted ink while off, grown to fill the track inside
+        // its gap and carrying a check while on. The track keeps its size.
         let inner = height - px((INSET + BORDER) * 2.);
-        let (small, large) = (px((height / px(1.) * OFF_HANDLE).round()), inner + GROWN);
+        let (small, large) = (px((height / px(1.) * OFF_HANDLE).round()), inner);
         let travel = width - height;
         let background = match checked {
             true => theme.primary,
@@ -172,7 +171,7 @@ impl RenderOnce for Switch {
             .p(px(INSET))
             .rounded(height / 2.)
             .bg(background)
-            .border_1()
+            .border_2()
             .border_color(edge_is)
             .when(disabled, |this| this.opacity(0.4))
             .when(!disabled, |this| this.cursor_pointer())

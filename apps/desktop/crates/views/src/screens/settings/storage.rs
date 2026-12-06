@@ -34,8 +34,8 @@ impl SettingsView {
         }
         downloads.push(Slot::DownloadsUsage);
         vec![
-            Group::new("settings-group-cache", "icons/rotate-ccw-clock.svg").rows(cache),
-            Group::new("settings-group-downloads", "icons/download.svg").rows(downloads),
+            Group::new("settings-group-cache").rows(cache),
+            Group::new("settings-group-downloads").rows(downloads),
         ]
     }
 
@@ -52,7 +52,7 @@ impl SettingsView {
                 Button::new("clear-cache")
                     .label(t!("settings-cache-clear"))
                     .small()
-                    .outline()
+                    .tonal()
                     .disabled(used.is_none_or(|used| used == 0))
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.playback
@@ -116,7 +116,7 @@ impl SettingsView {
                 Button::new("remove-downloads")
                     .label(t!("settings-downloads-remove"))
                     .small()
-                    .outline()
+                    .tonal()
                     .disabled(used.is_none_or(|used| used == 0))
                     .on_click(|_, _, cx| {
                         Confirm::ask(

@@ -56,7 +56,6 @@ nav-history = Gần đây
 nav-home = Trang chủ
 nav-library = Thư viện
 nav-settings = Cài đặt
-account-manage = Quản lý tài khoản
 nav-songs = Bài hát
 nav-albums = Album
 nav-playlists = Danh sách phát

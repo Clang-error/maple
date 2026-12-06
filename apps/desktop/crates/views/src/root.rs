@@ -321,6 +321,9 @@ impl Root {
                 cx,
             )
         });
+        workspace.update(cx, |workspace, cx| {
+            workspace.set_settings_search(settings.read(cx).search(), cx)
+        });
         let fullscreen = cx.new(|cx| FullscreenView::new(playback.clone(), queue.clone(), cx));
         let ambient = cx.new(Ambient::new);
 
@@ -699,15 +702,24 @@ impl Root {
             return;
         }
         match router::trail(cx).read(cx).current() {
+            // Settings are a dialog: Escape first closes what is open in them or clears the
+            // search, and closes them once nothing is left to undo.
             Destination::Equalizer => {
-                self.screens.equalizer.update(cx, |view, cx| {
-                    if view.escape() {
+                let handled = self.screens.equalizer.update(cx, |view, cx| {
+                    let open = view.escape();
+                    if open {
                         cx.notify();
                     }
+                    open
                 });
+                if !handled {
+                    router::leave_settings(cx);
+                }
             }
             Destination::Settings(_) => {
-                self.screens.settings.update(cx, |view, cx| view.escape(cx));
+                if !self.screens.settings.update(cx, |view, cx| view.escape(cx)) {
+                    router::leave_settings(cx);
+                }
             }
             Destination::Artist(_) => {
                 if let Some(artist) = self.screens.artist.clone() {
@@ -900,7 +912,12 @@ impl Root {
             return;
         }
 
+        // Settings open and close over the page, which stays as it was, so it plays no entrance.
+        let dialog = destination.in_settings() || self.shells.workspace.read(cx).dialog_open();
         self.show(destination, cx);
+        if dialog {
+            return;
+        }
         let enter = self
             .shells
             .workspace
@@ -1147,9 +1164,18 @@ impl Root {
             }
         };
 
+        // Settings open in a dialog over the page they were opened from, which stays as it was.
+        if settings {
+            self.shells.workspace.update(cx, |workspace, cx| {
+                workspace.set_dialog(Some((content, header)), cx)
+            });
+            cx.notify();
+            return;
+        }
         self.toolbar = toolbar;
 
         self.shells.workspace.update(cx, |workspace, cx| {
+            workspace.set_dialog(None, cx);
             workspace.set_content(content, header, cached, cx)
         });
         cx.notify();
@@ -1434,6 +1460,18 @@ impl Render for Root {
         // under the dark fullscreen coming in and the dark player stays dark over the workspace.
         let parted = self.parted.unwrap_or(theme);
         let bar = ui::snapped(theme.metrics.title_bar, window);
+        // With see-through chrome the workspace's page runs up under the title bar, which is then
+        // painted after the shell so the page passes under its blur.
+        let floating = matches!(self.view, RootView::Workspace)
+            && !show_sign_in
+            && Maple::global(cx).settings.read(cx).player_bar_translucent();
+        crate::chrome::Chrome::set_top(
+            match floating {
+                true => bar,
+                false => Pixels::ZERO,
+            },
+            cx,
+        );
         // While fullscreen opens, the workspace it leaves stays whole under the title bar and the
         // player's ground fades in over it. gpui fades each primitive on its own rather than a
         // subtree as one, so fading the workspace out instead would keep its stacked panels
@@ -1573,6 +1611,9 @@ impl Render for Root {
                 MouseButton::Navigate(NavigationDirection::Forward),
                 |_, _, cx| forward(cx),
             )
+            // Shift shows the advanced actions wherever the focus is, and every change of the
+            // modifiers passes the root on its way
+            .on_modifiers_changed(|event, _, cx| ui::Advanced::follow(event, cx))
             .on_action(cx.listener(|_, _: &NavigateBack, _, cx| back(cx)))
             .on_action(cx.listener(|_, _: &NavigateForward, _, cx| forward(cx)))
             .on_action(cx.listener(|this, _: &OpenFilter, window, cx| this.open_filter(window, cx)))
@@ -1625,15 +1666,22 @@ impl Render for Root {
             })
             // The bar only changes when it is told to, so a frame drawn for the lyrics or the
             // progress bar replays it rather than building it again.
-            .child(
-                self.title_bar.clone().cached(
-                    StyleRefinement::default()
-                        .w_full()
-                        .h(ui::snapped(theme.metrics.title_bar, window))
-                        .flex_none(),
-                ),
-            )
-            .when(!show_sign_in, |this| this.child(shell));
+            .map(|this| {
+                let title_bar = self
+                    .title_bar
+                    .clone()
+                    .cached(StyleRefinement::default().w_full().h(bar).flex_none());
+                match floating {
+                    // the bar keeps its place in the flow and is drawn over the page
+                    true => this
+                        .child(div().w_full().h(bar).flex_none())
+                        .child(shell)
+                        .child(div().absolute().top_0().left_0().w_full().child(title_bar)),
+                    false => this
+                        .child(title_bar)
+                        .when(!show_sign_in, |this| this.child(shell)),
+                }
+            });
         // A closed menu or dialog fades out here, over everything else in the window.
         let root = root.child(self.stage.clone()).child(ui::lingers());
         #[cfg(any(target_os = "linux", target_os = "freebsd"))]

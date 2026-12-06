@@ -1,337 +1,315 @@
-//! The column of cards in the top left corner: one for every missing system requirement, then
-//! the update on offer. Every card can be closed and told never to show again.
+//! The chips in the title bar, left of the account: one for every missing system requirement,
+//! then the update on offer. Each chip says where things stand and opens a panel with the one
+//! thing to do about it.
 
 use gpui::accesskit::Role;
 use gpui::prelude::*;
-use gpui::{
-    AnyElement, App, ClickEvent, Context, Entity, FontWeight, Pixels, Render, SharedString, Window,
-    div, px, svg,
-};
+use gpui::{AnyElement, App, ClickEvent, FontWeight, Hsla, Pixels, SharedString, Window, div, px};
 use i18n::t;
 use music::SoundServer;
-use state::{AppSettings, Maple, Requirement, Requirements, UpdateState, Updates};
-use ui::{ActiveTheme as _, Button, Text, corners};
+use state::{Maple, Requirement, UpdateState};
+use ui::{ActiveTheme as _, Button, Menu, Picker, Popovers, Text, corners};
 
-const ICON: Pixels = px(16.);
-/// The title's line height as a multiple of its size, which the icon centres on.
-const LEADING: f32 = 1.4;
-const REACH: Pixels = px(400.);
+const ICON: Pixels = px(14.);
+/// How wide a chip's panel is.
+const PANEL: Pixels = px(320.);
 /// Where the README says what to install alongside Maple.
 const INSTALL: &str = "https://github.com/Venipa/maple#linux";
 
 type Handler = Box<dyn Fn(&ClickEvent, &mut Window, &mut App) + 'static>;
 
-pub(crate) struct AppNotice {
-    updates: Entity<Updates>,
-    requirements: Entity<Requirements>,
-    settings: Entity<AppSettings>,
-}
-
-/// One card's content. The layout is shared, so every card closes and silences the same way.
-struct Card {
-    id: &'static str,
-    icon: &'static str,
+/// What a chip shows and its panel holds.
+struct Chip {
+    key: &'static str,
+    /// The chip's leading icon, or `None` for the spinner of a download in flight.
+    icon: Option<&'static str>,
+    label: SharedString,
+    /// Tints a chip that reports a problem.
+    alarm: bool,
     title: SharedString,
     detail: Option<SharedString>,
-    close: Handler,
-    never: SharedString,
-    silence: Handler,
-    /// A link in the bottom row, such as the release notes.
-    link: Option<Button>,
-    /// What the card is about, first in the bottom row.
-    actions: Vec<Button>,
+    /// The one filled action, first in the panel's bottom row.
+    action: Option<Button>,
+    /// Puts the notice away: Later for an update, Dismiss for a requirement.
+    later: Option<(SharedString, Handler)>,
+    /// A quieter last button, such as the release notes or Don't show again.
+    extra: Vec<Button>,
 }
 
-impl AppNotice {
-    pub fn new(cx: &mut Context<Self>) -> Self {
-        let maple = Maple::global(cx);
-        let updates = maple.updates.clone();
-        let requirements = maple.requirements.clone();
-        let settings = maple.settings.clone();
-        cx.observe(&updates, |_, _, cx| cx.notify()).detach();
-        cx.observe(&requirements, |_, _, cx| cx.notify()).detach();
-        Self {
-            updates,
-            requirements,
-            settings,
-        }
-    }
+/// The chips for every notice there is now, in order: missing requirements first, then the
+/// update. The title bar that draws them observes the updates and requirements.
+pub(crate) fn chips(popovers: &Popovers, cx: &App) -> Vec<AnyElement> {
+    Maple::global(cx)
+        .requirements
+        .read(cx)
+        .shown(cx)
+        .into_iter()
+        .map(|requirement| self::requirement(requirement, popovers))
+        .chain(update(popovers, cx))
+        .map(|chip| element(chip, popovers, cx))
+        .collect()
+}
 
-    fn requirement(&self, requirement: Requirement) -> Card {
-        let (id, icon, title, detail) = match requirement {
-            Requirement::AudioBridge(server) => (
+fn requirement(requirement: Requirement, popovers: &Popovers) -> Chip {
+    let (key, icon, label, title, detail) = match requirement {
+        Requirement::AudioBridge(server) => (
+            "requirement-audio-bridge",
+            "icons/volume-x.svg",
+            t!("requirement-audio-bridge-chip"),
+            t!("requirement-audio-bridge-title"),
+            t!(
                 "requirement-audio-bridge",
-                "icons/volume-x.svg",
-                t!("requirement-audio-bridge-title"),
-                t!(
-                    "requirement-audio-bridge",
-                    server = match server {
-                        SoundServer::PipeWire => "pipewire",
-                        SoundServer::PulseAudio => "pulseaudio",
-                    }
-                ),
+                server = match server {
+                    SoundServer::PipeWire => "pipewire",
+                    SoundServer::PulseAudio => "pulseaudio",
+                }
             ),
-            Requirement::AudioOutput => (
-                "requirement-audio-output",
-                "icons/volume-x.svg",
-                t!("requirement-audio-output-title"),
-                t!("requirement-audio-output"),
-            ),
-            Requirement::WebEngine => (
-                "requirement-web-engine",
-                "icons/circle-alert.svg",
-                t!("requirement-web-engine-title"),
-                t!("requirement-web-engine"),
-            ),
-        };
-        let close = self.requirements.clone();
-        let silence = self.requirements.clone();
+        ),
+        Requirement::AudioOutput => (
+            "requirement-audio-output",
+            "icons/volume-x.svg",
+            t!("requirement-audio-output-title"),
+            t!("requirement-audio-output-title"),
+            t!("requirement-audio-output"),
+        ),
+        Requirement::WebEngine => (
+            "requirement-web-engine",
+            "icons/circle-alert.svg",
+            t!("requirement-web-engine-chip"),
+            t!("requirement-web-engine-title"),
+            t!("requirement-web-engine"),
+        ),
+    };
+    let (close, silence) = (popovers.clone(), popovers.clone());
 
-        Card {
-            id,
-            icon,
-            title,
-            detail: Some(detail),
-            close: Box::new(move |_, _, cx| {
-                close.update(cx, |requirements, cx| requirements.dismiss(requirement, cx));
+    Chip {
+        key,
+        icon: Some(icon),
+        label,
+        alarm: true,
+        title,
+        detail: Some(detail),
+        action: Some(link(
+            SharedString::from(format!("{key}-help")),
+            t!("requirement-help"),
+            INSTALL.to_owned(),
+        )),
+        later: Some((
+            t!("common-dismiss"),
+            Box::new(move |_, _, cx| {
+                close.close();
+                let requirements = Maple::global(cx).requirements.clone();
+                requirements.update(cx, |requirements, cx| requirements.dismiss(requirement, cx));
             }),
-            never: t!("notice-never"),
-            silence: Box::new(move |_, _, cx| {
-                silence.update(cx, |requirements, cx| requirements.silence(requirement, cx));
-            }),
-            link: Some(link(
-                SharedString::from(format!("{id}-help")),
-                t!("requirement-help"),
-                INSTALL.to_owned(),
-            )),
-            actions: Vec::new(),
-        }
+        )),
+        extra: vec![
+            Button::new(SharedString::from(format!("{key}-never")))
+                .ghost()
+                .small()
+                .label(t!("notice-never"))
+                .on_click(move |_, _, cx| {
+                    silence.close();
+                    let requirements = Maple::global(cx).requirements.clone();
+                    requirements
+                        .update(cx, |requirements, cx| requirements.silence(requirement, cx));
+                }),
+        ],
     }
+}
 
-    fn update(&self, cx: &App) -> Option<Card> {
-        let updates = self.updates.read(cx);
-        let state = updates.state().clone();
-        let installable = updates.installable();
-        let (version, page) = match &state {
-            UpdateState::Quiet => return None,
-            UpdateState::Offered(release) | UpdateState::Ready(release) => {
-                (release.version.clone(), release.page.clone())
+/// The update's chip: offered, downloading, ready for a restart, or failed. A build a package
+/// manager keeps up to date offers its release notes instead of installing.
+fn update(popovers: &Popovers, cx: &App) -> Option<Chip> {
+    let updates = Maple::global(cx).updates.clone();
+    let read = updates.read(cx);
+    let state = read.state().clone();
+    let installable = read.installable();
+    let running = state::version();
+    let notes = |page: &str| {
+        page.starts_with("https://").then(|| {
+            link(
+                SharedString::from("update-notes"),
+                t!("update-notes"),
+                page.to_owned(),
+            )
+        })
+    };
+    let later = |updates: gpui::Entity<state::Updates>| -> (SharedString, Handler) {
+        let popovers = popovers.clone();
+        (
+            t!("update-later"),
+            Box::new(move |_, _, cx| {
+                popovers.close();
+                updates.update(cx, |updates, cx| updates.dismiss(cx));
+            }),
+        )
+    };
+
+    let chip = |icon, label, title, detail| Chip {
+        key: "update",
+        icon,
+        label,
+        alarm: false,
+        title,
+        detail,
+        action: None,
+        later: None,
+        extra: Vec::new(),
+    };
+    Some(match state {
+        UpdateState::Quiet => return None,
+        UpdateState::Offered(release) => {
+            let version = release.version.as_str();
+            let install = updates.clone();
+            let mut chip = chip(
+                Some("icons/download.svg"),
+                t!("update-now"),
+                t!("update-available", version = version),
+                Some(t!("update-running", running = running)),
+            );
+            match installable {
+                true => {
+                    let popovers = popovers.clone();
+                    chip.action = Some(
+                        Button::new("update-now")
+                            .primary()
+                            .small()
+                            .icon("icons/download.svg")
+                            .label(t!("update-now"))
+                            .on_click(move |_, _, cx| {
+                                popovers.close();
+                                install.update(cx, |updates, cx| updates.install(cx));
+                            }),
+                    );
+                    chip.extra.extend(notes(&release.page));
+                }
+                false => chip.action = notes(&release.page).map(Button::primary),
             }
-            _ => (String::new(), String::new()),
-        };
-        let working = matches!(state, UpdateState::Fetching);
-        let failed = matches!(state, UpdateState::Failed);
-        let ready = matches!(state, UpdateState::Ready(_));
-
-        let title = match (failed, ready) {
-            (true, _) => t!("update-failed"),
-            (false, true) => t!("update-ready", version = version.as_str()),
-            (false, false) => t!("update-available", version = version.as_str()),
-        };
-        let detail = (!failed).then(|| match (ready, installable) {
-            (true, _) => t!("update-ready-detail", running = state::version()),
-            (false, true) => t!("update-detail", running = state::version()),
-            (false, false) => t!("update-detail-notes", running = state::version()),
-        });
-
-        let close = self.updates.clone();
-        let install = self.updates.clone();
-        let silence = self.updates.clone();
-        let settings = self.settings.clone();
-        let notes = page
-            .starts_with("https://")
-            .then(|| link(SharedString::from("update-notes"), t!("update-notes"), page));
-        let actions = match (ready, installable && !failed) {
-            (true, _) => Some(
+            chip.later = Some(later(updates));
+            chip
+        }
+        UpdateState::Fetching => chip(None, t!("update-chip-working"), t!("update-working"), None),
+        UpdateState::Ready(release) => {
+            let restart = updates.clone();
+            let mut chip = chip(
+                Some("icons/rotate-cw.svg"),
+                t!("update-chip-ready"),
+                t!("update-ready", version = release.version.as_str()),
+                Some(t!("update-ready-detail", running = running)),
+            );
+            chip.action = Some(
                 Button::new("update-restart")
                     .primary()
                     .small()
                     .label(t!("update-restart"))
                     .on_click(move |_, _, cx| {
-                        install.update(cx, |updates, cx| updates.restart(cx));
+                        restart.update(cx, |updates, cx| updates.restart(cx));
                     }),
-            ),
-            (false, true) => Some(
-                Button::new("update-now")
-                    .primary()
-                    .small()
-                    .disabled(working)
-                    .label(match working {
-                        true => t!("update-working"),
-                        false => t!("update-now"),
-                    })
-                    .on_click(move |_, _, cx| {
-                        install.update(cx, |updates, cx| updates.install(cx));
-                    }),
-            ),
-            (false, false) => None,
+            );
+            chip.later = Some(later(updates));
+            chip.extra.extend(notes(&release.page));
+            chip
         }
-        .into_iter()
-        .collect();
-
-        Some(Card {
-            id: "update",
-            icon: "icons/refresh-cw.svg",
-            title,
-            detail,
-            close: Box::new(move |_, _, cx| {
-                close.update(cx, |updates, cx| updates.dismiss(cx));
-            }),
-            never: t!("update-never"),
-            silence: Box::new(move |_, _, cx| {
-                settings.update(cx, |settings, cx| settings.set_check_updates(false, cx));
-                silence.update(cx, |updates, cx| updates.dismiss(cx));
-            }),
-            link: notes,
-            actions,
-        })
-    }
+        UpdateState::Failed => {
+            let mut chip = chip(
+                Some("icons/circle-alert.svg"),
+                t!("update-chip-failed"),
+                t!("update-chip-failed"),
+                Some(t!("update-failed")),
+            );
+            chip.alarm = true;
+            chip.later = Some(later(updates));
+            chip
+        }
+    })
 }
 
-impl Render for AppNotice {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = *cx.theme();
-        let mut cards: Vec<Card> = self
-            .requirements
-            .read(cx)
-            .shown(cx)
-            .into_iter()
-            .map(|requirement| self.requirement(requirement))
-            .collect();
-        cards.extend(self.update(cx));
-        if cards.is_empty() {
-            return div().into_any_element();
-        }
-
-        div()
-            .id("app-notices")
-            .role(Role::Group)
-            .absolute()
-            .top(theme.metrics.pad)
-            .left(theme.metrics.pad)
-            .w(REACH)
-            .flex()
-            .flex_col()
-            .gap_2()
-            .children(cards.into_iter().map(|card| card_element(card, cx)))
-            .into_any_element()
-    }
-}
-
-/// Draws one card the way shadcn draws an alert: the icon in its own column, the title, detail
-/// and buttons stacked beside it on one left edge, and the close button in the top right corner.
-/// The card takes every click and hover over it, so nothing under it reacts.
-fn card_element(card: Card, cx: &App) -> AnyElement {
+/// Draws one chip and its panel: the title, the detail, then the action, Later and the quieter
+/// buttons on one row.
+fn element(chip: Chip, popovers: &Popovers, cx: &App) -> AnyElement {
     let theme = cx.theme();
-    let Card {
-        id,
+    let Chip {
+        key,
         icon,
+        label,
+        alarm,
         title,
         detail,
-        close,
-        never,
-        silence,
-        link,
-        actions,
-    } = card;
+        action,
+        later,
+        extra,
+    } = chip;
+    let ink: Hsla = match alarm {
+        true => theme.danger,
+        false => theme.foreground,
+    };
+    let leading = match icon {
+        Some(icon) => gpui::svg()
+            .path(icons::path(icon))
+            .size(ICON)
+            .flex_none()
+            .text_color(ink)
+            .into_any_element(),
+        None => ui::Spinner::new(SharedString::from(format!("{key}-spinner"))).into_any_element(),
+    };
 
-    let outer = corners(theme.radius);
-    // Concentric corners: the close button sits one padding inside the card.
-    let inner = (outer - theme.metrics.pad).max(Pixels::ZERO);
-    let line = theme.text(Text::Body) * LEADING;
-
-    div()
-        .id(SharedString::from(format!("{id}-card")))
+    let panel = div()
+        .id(SharedString::from(format!("{key}-panel")))
         .role(Role::Alert)
         .aria_label(title.clone())
         .when_some(detail.clone(), |this, detail| this.aria_description(detail))
-        .occlude()
-        .relative()
         .flex()
-        .items_start()
-        .gap_3()
-        .px_4()
-        .py_3()
-        .rounded(outer)
-        .border_1()
-        .border_color(theme.border)
-        .shadow_md()
-        .bg(theme.popover)
-        .text_color(theme.foreground)
-        .child(
-            // As tall as the title's line, so the icon centres on it.
-            div().flex().flex_none().items_center().h(line).child(
-                svg()
-                    .path(icons::path(icon))
-                    .size(ICON)
-                    .text_color(theme.foreground),
-            ),
-        )
-        .child(
+        .flex_col()
+        .gap_1()
+        .p_1()
+        .child(div().font_weight(FontWeight::SEMIBOLD).child(title))
+        .children(detail.map(|detail| {
             div()
-                .flex()
-                .flex_col()
-                .flex_1()
-                .min_w_0()
-                .gap_1()
-                .child(
-                    div()
-                        .min_w_0()
-                        .pr(theme.metrics.control_small)
-                        .line_height(line)
-                        .font_weight(FontWeight::MEDIUM)
-                        .truncate()
-                        .child(title),
-                )
-                .when_some(detail, |this, detail| {
-                    this.child(
-                        div()
-                            .text_size(theme.text(Text::Small))
-                            .text_color(theme.muted_foreground)
-                            .child(detail),
-                    )
-                })
-                .child(
+                .text_size(theme.text(Text::Small))
+                .text_color(theme.muted_foreground)
+                .child(detail)
+        }))
+        .when(
+            action.is_some() || later.is_some() || !extra.is_empty(),
+            |this| {
+                this.child(
                     div()
                         .flex()
                         .flex_wrap()
                         .items_center()
                         .gap_2()
-                        .mt_2()
-                        .children(actions)
-                        .children(link)
-                        .child(
-                            Button::new(SharedString::from(format!("{id}-never")))
+                        .mt_3()
+                        .children(action)
+                        .children(later.map(|(label, on_click)| {
+                            Button::new(SharedString::from(format!("{key}-later")))
                                 .ghost()
                                 .small()
-                                .label(never)
-                                .on_click(silence),
-                        ),
-                ),
-        )
-        .child(
-            div()
-                .absolute()
-                .top(theme.metrics.pad)
-                .right(theme.metrics.pad)
-                .child(
-                    Button::new(SharedString::from(format!("{id}-dismiss")))
-                        .ghost()
-                        .small()
-                        .icon("icons/x.svg")
-                        .tint(theme.muted_foreground)
-                        .rounded(inner)
-                        .tooltip("common-dismiss")
-                        .on_click(close),
-                ),
-        )
+                                .label(label)
+                                .on_click(on_click)
+                        }))
+                        .child(div().flex_1())
+                        .children(extra),
+                )
+            },
+        );
+    let menu = Menu::new(SharedString::from(format!("{key}-menu")))
+        .name(label.clone())
+        .w(PANEL)
+        .roomy(theme.metrics.pad, corners(theme.radius))
+        .header(panel);
+
+    Picker::plain(key, popovers, label)
+        .chip()
+        .leading(leading)
+        .when(alarm, |chip| chip.tint(theme.danger))
+        .menu(menu)
         .into_any_element()
 }
 
-/// An outlined button that opens `url`, with the external-link arrow after its label.
+/// A button that opens `url`, with the external-link arrow after its label.
 fn link(id: SharedString, label: SharedString, url: String) -> Button {
     Button::new(id)
-        .outline()
+        .ghost()
         .small()
         .label(label)
         .trailing("icons/external-link.svg")

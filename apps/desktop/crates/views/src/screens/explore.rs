@@ -153,6 +153,7 @@ impl Render for ExploreView {
                 Scroller::new("explore", &self.scrollbar)
                     .hold()
                     .bottom_inset(Chrome::bottom(cx))
+                    .top_inset(Chrome::top(cx))
                     .py(pad)
                     .px(pad + Chrome::margin(window, cx))
                     .child(

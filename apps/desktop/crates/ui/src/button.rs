@@ -19,6 +19,10 @@ use crate::tooltip::{Perch, Tipped as _};
 const CHIP_FILL: f32 = 0.08;
 const CHIP_HOVER: f32 = 0.14;
 const FADED: f32 = 0.55;
+/// How strongly a tonal button's fill carries the accent at rest, hovered and pressed.
+const TONAL: f32 = 0.22;
+const TONAL_HOVER: f32 = 0.3;
+const TONAL_ACTIVE: f32 = 0.38;
 /// How much of a white tint a frosted ghost or outline button shows when hovered
 /// and when pressed, so the fill lightens the content under the glass blur rather than
 /// laying a themed slab over it.
@@ -64,6 +68,8 @@ enum Variant {
     Outline,
     Primary,
     Destructive,
+    /// Material 3's tonal button: a full-round pill filled with the accent, faintly.
+    Tonal,
 }
 
 /// What a button remembers between frames: the width it springs on as its label changes, and
@@ -124,6 +130,9 @@ pub struct Button {
     status: Option<Hsla>,
     backgroundless: bool,
     hoverless: bool,
+    /// Whether the icon and label stay in the muted ink until the pointer brings them up.
+    quiet: bool,
+    bare: bool,
     frosted: bool,
     /// Whether the button keeps its size when pressed.
     steady: bool,
@@ -169,6 +178,8 @@ impl Button {
             status: None,
             backgroundless: false,
             hoverless: false,
+            quiet: false,
+            bare: false,
             frosted: false,
             steady: false,
             blend: false,
@@ -255,6 +266,13 @@ impl Button {
     /// without a surface of its own.
     pub fn secondary(mut self) -> Self {
         self.variant = Variant::Secondary;
+        self
+    }
+
+    /// A full-round pill filled with a faint wash of the accent, for an action that matters
+    /// more than a ghost one but less than the page's primary one.
+    pub fn tonal(mut self) -> Self {
+        self.variant = Variant::Tonal;
         self
     }
 
@@ -392,6 +410,20 @@ impl Button {
         self
     }
 
+    /// Draws no fill of its own, at rest, hovered or pressed, for a button standing on a surface
+    /// that lights up around it. Its press still shrinks what it shows.
+    pub fn bare(mut self) -> Self {
+        self.bare = true;
+        self
+    }
+
+    /// Keeps the icon and label in the muted ink at rest, brightening to the full ink as the
+    /// pointer comes over, for quiet toolbar buttons.
+    pub fn quiet(mut self) -> Self {
+        self.quiet = true;
+        self
+    }
+
     pub fn hoverless(mut self) -> Self {
         self.hoverless = true;
         self
@@ -513,6 +545,8 @@ impl RenderOnce for Button {
             status,
             backgroundless,
             hoverless,
+            quiet,
+            bare,
             frosted,
             steady,
             blend,
@@ -589,6 +623,13 @@ impl RenderOnce for Button {
                 foreground: theme.foreground,
                 border: Some(theme.border),
             },
+            Variant::Tonal => Palette {
+                background: Some(theme.primary.opacity(TONAL)),
+                hover: Some(theme.primary.opacity(TONAL_HOVER)),
+                active: Some(theme.primary.opacity(TONAL_ACTIVE)),
+                foreground: theme.foreground,
+                border: None,
+            },
             Variant::Ghost => subtle(None),
             Variant::Outline => subtle(Some(theme.border)),
             Variant::Primary => solid(theme.primary, theme.primary_hover, theme.primary_foreground),
@@ -596,6 +637,11 @@ impl RenderOnce for Button {
                 solid(theme.danger, theme.danger_hover, theme.danger_foreground)
             }
         };
+        if bare {
+            palette.background = None;
+            palette.hover = None;
+            palette.active = None;
+        }
         if let Some((background, hover)) = fill {
             palette.background = Some(background);
             palette.hover = Some(hover);
@@ -787,6 +833,10 @@ impl RenderOnce for Button {
             });
             (resizing, pop, leaving, inset, belted, glow)
         };
+        let foreground = match quiet && interactive {
+            true => crate::motion::mix(theme.muted_foreground, foreground, glow),
+            false => foreground,
+        };
         // A node reaches the tree only with a role, and an icon-only button has
         // no label of its own, so its tooltip key doubles as the accessible
         // name the same way the hover text does.
@@ -827,7 +877,10 @@ impl RenderOnce for Button {
             .gap(gap)
             .h(height)
             .px(padding)
-            .rounded(radius)
+            .map(|this| match variant {
+                Variant::Tonal => this.rounded_full(),
+                _ => this.rounded(radius),
+            })
             // Mid-resize the box is narrower or wider than what it holds, so the content keeps
             // its own width from the leading edge and the box clips it as it grows. It leaves the
             // pixel grid while it springs, so its edge glides instead of stepping a pixel at a

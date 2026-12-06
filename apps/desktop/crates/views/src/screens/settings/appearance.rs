@@ -30,15 +30,14 @@ const CENTRED_SHARE: f32 = 0.6;
 impl SettingsView {
     pub(super) fn appearance_groups(&self, cx: &App) -> Vec<Group> {
         vec![
-            Group::new("settings-theme", "icons/palette.svg")
+            Group::new("settings-theme")
                 .cards(Slot::Theme)
                 .rows([Slot::Adaptive, Slot::CommunityThemes]),
-            Group::new("settings-icons", "icons/layout-grid.svg").cards(Slot::Icons),
-            Group::new("settings-corners", "icons/maximize.svg").cards(Slot::Corners),
-            Group::new("settings-page-width", "icons/columns-3.svg").cards(Slot::PageWidth),
-            Group::new("settings-group-text", "icons/text-select.svg")
-                .rows([Slot::Typeface, Slot::Font]),
-            Group::new("settings-group-window", "icons/panel-left-open.svg").rows(
+            Group::new("settings-icons").cards(Slot::Icons),
+            Group::new("settings-corners").cards(Slot::Corners),
+            Group::new("settings-page-width").cards(Slot::PageWidth),
+            Group::new("settings-group-text").rows([Slot::Typeface, Slot::Font]),
+            Group::new("settings-group-window").rows(
                 [Slot::Opacity]
                     .into_iter()
                     .chain(ui::WindowBlur::supported(cx).then_some(Slot::WindowBlur))
@@ -185,6 +184,7 @@ impl SettingsView {
         }
 
         let picker = Picker::new(TYPEFACES, &self.popovers, current)
+            .filled()
             .name(t!("settings-typeface"))
             .width(Picker::WIDE)
             .menu(self.typefaces.menu("typefaces-menu", Picker::WIDE))
@@ -276,7 +276,7 @@ impl SettingsView {
                 .label(label)
                 .name(i18n::lookup(name, None))
                 .small()
-                .outline()
+                .tonal()
                 .disabled(wanted == look.font)
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.settings

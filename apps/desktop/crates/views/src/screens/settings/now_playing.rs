@@ -37,9 +37,8 @@ impl SettingsView {
     pub(super) fn now_playing_groups(&self, cx: &App) -> Vec<Group> {
         let settings = self.settings.read(cx);
         vec![
-            Group::new("settings-group-background", "icons/blend.svg")
-                .rows([Slot::Ambient, Slot::AmbientMotion]),
-            Group::new("settings-visualizer", "icons/music-2.svg")
+            Group::new("settings-group-background").rows([Slot::Ambient, Slot::AmbientMotion]),
+            Group::new("settings-visualizer")
                 .cards(Slot::Visualizer)
                 .rows(
                     settings
@@ -49,7 +48,7 @@ impl SettingsView {
                         .into_iter()
                         .flatten(),
                 ),
-            Group::new("settings-group-controls", "icons/sliders-horizontal.svg")
+            Group::new("settings-group-controls")
                 .rows([Slot::FullscreenControlsAutohide, Slot::OsFullscreen]),
         ]
     }
@@ -147,6 +146,7 @@ impl SettingsView {
             &self.popovers,
             t!("settings-visualizer-screens-pick"),
         )
+        .filled()
         .width(Picker::NARROW)
         .sticky()
         .items(SCREENS.map(|(panel, id, name)| {

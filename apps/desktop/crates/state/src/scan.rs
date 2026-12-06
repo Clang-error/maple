@@ -58,6 +58,14 @@ impl Scan {
         self.running.then(music::progress::scanning).flatten()
     }
 
+    /// How far the running scan has got with the music folder `root`, or `None` when it does not
+    /// cover that folder.
+    pub fn folder(&self, root: &std::path::Path) -> Option<Progress> {
+        self.running
+            .then(|| music::progress::folder(root))
+            .flatten()
+    }
+
     /// How long the last scan the user asked for took, until the settings page has shown it and
     /// been left.
     pub fn done(&self) -> Option<Duration> {

@@ -35,26 +35,20 @@ impl SettingsView {
             playing.push(Slot::SponsorBlock);
         }
         playing.extend([Slot::Sleep, Slot::StayAwake]);
-        let mut groups = vec![Group::new("settings-group-playing", "icons/play.svg").rows(playing)];
+        let mut groups = vec![Group::new("settings-group-playing").rows(playing)];
         if self.session.read(cx).provider_slug() == Some("youtube") {
             let videos = self.settings.read(cx).videos().enabled && state::Video::supported();
             let rows = match videos {
                 true => vec![Slot::Videos, Slot::VideoHeight, Slot::VideoMetered],
                 false => vec![Slot::Videos],
             };
-            groups.push(Group::new("settings-group-videos", "icons/tv.svg").rows(rows));
+            groups.push(Group::new("settings-group-videos").rows(rows));
         }
         // one level is nothing to choose between, so it is stated in a row rather than offered
         match capabilities.qualities.len() {
             0 => {}
-            1 => groups.push(
-                Group::new("settings-stream-quality", "icons/disc-3.svg")
-                    .rows([Slot::StreamQuality]),
-            ),
-            _ => groups.push(
-                Group::new("settings-stream-quality", "icons/disc-3.svg")
-                    .cards(Slot::StreamQuality),
-            ),
+            1 => groups.push(Group::new("settings-stream-quality").rows([Slot::StreamQuality])),
+            _ => groups.push(Group::new("settings-stream-quality").cards(Slot::StreamQuality)),
         }
         groups
     }

@@ -25,6 +25,7 @@ pub struct Scroller {
     present_surface: bool,
     owns_scroll: bool,
     bottom_inset: Pixels,
+    top_inset: Option<Pixels>,
     /// How tall the band along the top is where content fades out as it scrolls away.
     fade_top: Pixels,
     /// How tall the bands are where content fades at whichever end still has more to scroll to.
@@ -47,6 +48,7 @@ impl Scroller {
             present_surface: true,
             owns_scroll: true,
             bottom_inset: Pixels::ZERO,
+            top_inset: None,
             fade_top: Pixels::ZERO,
             fade_ends: Pixels::ZERO,
             hold: None,
@@ -101,6 +103,14 @@ impl Scroller {
         self
     }
 
+    /// Starts the content `inset` below the top and keeps the scrollbar's track there too, for a
+    /// region that runs up under a see-through bar, so what scrolls up passes under the bar's blur.
+    /// This is added to caller padding, rather than replacing it.
+    pub fn top_inset(mut self, inset: Pixels) -> Self {
+        self.top_inset = Some(inset.max(Pixels::ZERO));
+        self
+    }
+
     /// Fades content out across a band of `height` along the top, so what scrolls up under a
     /// control above the region melts away instead of being cut off at a hard line. The content
     /// starts below the band, so nothing is faded while the region is at rest.
@@ -145,6 +155,7 @@ impl RenderOnce for Scroller {
             present_surface,
             owns_scroll,
             bottom_inset,
+            top_inset,
             fade_top,
             fade_ends,
             hold,
@@ -168,6 +179,9 @@ impl RenderOnce for Scroller {
         let held_id = id.clone();
 
         bar.update(cx, |bar, cx| bar.set_track_bottom(bottom_inset, cx));
+        if let Some(top) = top_inset {
+            bar.update(cx, |bar, cx| bar.set_track_top(top, cx));
+        }
         let scroll = bar.read(cx).scroll().clone();
         // The offset runs negative as the content moves up, so it sits between minus the furthest
         // it can go and zero. Half a pixel of slack keeps a rounded offset from fading an end.
@@ -211,6 +225,15 @@ impl RenderOnce for Scroller {
                 .unwrap_or_default()
                 .to_pixels(Pixels::ZERO.into(), window.rem_size());
             surface = surface.pb(padding + bottom_inset);
+        }
+        if let Some(top) = top_inset.filter(|top| *top > Pixels::ZERO) {
+            let padding = surface
+                .style()
+                .padding
+                .top
+                .unwrap_or_default()
+                .to_pixels(Pixels::ZERO.into(), window.rem_size());
+            surface = surface.pt(padding + top);
         }
         if fade_top > Pixels::ZERO {
             let padding = surface

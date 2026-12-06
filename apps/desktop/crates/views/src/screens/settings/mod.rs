@@ -48,7 +48,7 @@ mod themes;
 
 pub use header::SettingsHeader;
 use layout::section_title;
-pub(crate) use layout::{Layout, frame};
+pub(crate) use layout::{Framed, Layout, frame};
 pub(crate) use rows::Row;
 
 /// The space between two groups of a page.
@@ -61,8 +61,6 @@ const TITLE_WEIGHT: u32 = 2;
 /// The picker keys the page's render watches, shared with the rows that open them.
 const LANGUAGES: &str = "languages";
 const TYPEFACES: &str = "typefaces";
-/// The shortcut that puts the caret in the search field, whose key the field shows.
-const OPEN_FILTER: &str = "open-filter";
 /// How often the storage section measures the cache and the downloads again while its tab shows.
 const STORAGE_POLL: Duration = Duration::from_secs(2);
 
@@ -208,21 +206,19 @@ enum Reveal {
     Section(SettingsPage),
 }
 
-/// One group of a page: an uppercase eyebrow with its icon, an optional block of option cards
-/// under it, and the rows below.
+/// One group of a page: an accent label, an optional block of option cards under it, and the
+/// rows below.
 struct Group {
     title: Option<&'static str>,
-    icon: Option<&'static str>,
     cards: Option<Slot>,
     rows: Vec<Slot>,
 }
 
 impl Group {
-    /// A group under the heading the Fluent key `title` names, with `icon` before it.
-    fn new(title: &'static str, icon: &'static str) -> Self {
+    /// A group under the heading the Fluent key `title` names.
+    fn new(title: &'static str) -> Self {
         Self {
             title: Some(title),
-            icon: Some(icon),
             cards: None,
             rows: Vec::new(),
         }
@@ -232,7 +228,6 @@ impl Group {
     fn untitled() -> Self {
         Self {
             title: None,
-            icon: None,
             cards: None,
             rows: Vec::new(),
         }
@@ -273,6 +268,9 @@ pub struct SettingsView {
     /// What the tab scrolls into view once it is laid out: the setting a search result opened,
     /// or the section a route named.
     reveal: Option<Reveal>,
+    /// Whether the reveal has yet to scroll its target into place. The tab stays hidden until
+    /// it has, so a route to a later section never shows the top of the tab for a frame first.
+    placing: bool,
     /// Where a lyrics source dragged over the priority list would land, as a gap between the
     /// enabled sources. `None` while the drop would leave the order as it is.
     lyrics_drop_gap: Option<usize>,
@@ -350,11 +348,8 @@ impl SettingsView {
             .detach();
         cx.observe(&scrobbling, |this, _, cx| this.remeasure(cx))
             .detach();
-        cx.observe(&settings, |this, _, cx| {
-            this.show_filter_shortcut(cx);
-            this.remeasure(cx);
-        })
-        .detach();
+        cx.observe(&settings, |this, _, cx| this.remeasure(cx))
+            .detach();
         cx.observe(&playback, |_, _, cx| cx.notify()).detach();
         playback.update(cx, |playback, cx| playback.measure_storage(cx));
         let storage = cx.spawn(async move |this, cx| {
@@ -407,9 +402,6 @@ impl SettingsView {
                 .icon("icons/search.svg")
                 .clearable()
         });
-        let filter =
-            input::shown(OPEN_FILTER, settings.read(cx).keybinds()).map(SharedString::from);
-        search.update(cx, |input, cx| input.set_shortcut(filter, cx));
         cx.observe(&search, |this, input, cx| {
             let query = input.read(cx).text().trim().to_owned();
             // A search swaps the page for hits from every page, so wherever the page was
@@ -459,6 +451,7 @@ impl SettingsView {
             search,
             query: String::new(),
             reveal: None,
+            placing: false,
             lyrics_drop_gap: None,
             scrollbar: cx.new(|_| Scrollbar::new(ScrollHandle::new()).watching(me)),
             layout_revision: 0,
@@ -518,6 +511,7 @@ impl SettingsView {
             };
         }
         if self.page != page {
+            self.placing = self.reveal.is_some();
             self.stop_recording(cx);
         }
         self.page = page;
@@ -535,6 +529,7 @@ impl SettingsView {
     fn rewind(&mut self, page: SettingsPage, cx: &mut Context<Self>) {
         self.scrollbar.update(cx, |bar, _| bar.place(Pixels::ZERO));
         self.reveal = (page != page.tab().lead()).then_some(Reveal::Section(page));
+        self.placing = self.reveal.is_some();
         self.clear_search(cx);
         cx.notify();
     }
@@ -607,14 +602,6 @@ impl SettingsView {
             SettingsPage::Keybinds => self.keybinds_groups(),
             SettingsPage::LyricsSources => self.lyrics_sources_groups(),
         }
-    }
-
-    /// Draws the key that opens the search in its field, which the user may have rebound.
-    fn show_filter_shortcut(&self, cx: &mut Context<Self>) {
-        let filter =
-            input::shown(OPEN_FILTER, self.settings.read(cx).keybinds()).map(SharedString::from);
-        self.search
-            .update(cx, |input, cx| input.set_shortcut(filter, cx));
     }
 
     /// Invalidates cached block heights after data or settings change their layout.
@@ -716,13 +703,23 @@ impl SettingsView {
     /// lives on. Ties keep the order of the pages. Only titles and details are read and no row
     /// is built.
     fn found(&self, cx: &App) -> Vec<(SettingsPage, Slot)> {
+        // A setting shown on more than one page is found once, on the first of them.
+        let mut seen = Vec::new();
         let mut hits: Vec<(u32, SettingsPage, Slot)> = SettingsPage::ALL
             .into_iter()
+            .filter(|page| *page != SettingsPage::Sessions || state::sessions_enabled())
             .flat_map(|page| {
                 self.groups(page, cx)
                     .into_iter()
                     .flat_map(|group| group.slots().collect::<Vec<_>>())
                     .map(move |slot| (page, slot))
+            })
+            .filter(|(_, slot)| {
+                let new = !seen.contains(slot);
+                if new {
+                    seen.push(*slot);
+                }
+                new
             })
             .filter_map(|(page, slot)| {
                 self.slot_score(slot, &self.query, cx)
@@ -1157,18 +1154,13 @@ impl SettingsView {
         }
     }
 
-    /// One group: the eyebrow with its icon, its option cards, then its rows in a rounded card
-    /// with a hairline between them.
+    /// One group: its accent label, its option cards, then its rows as a connected list of
+    /// tiles.
     fn group(&self, group: Group, window: &Window, cx: &mut Context<Self>) -> AnyElement {
-        let Group {
-            title,
-            icon,
-            cards,
-            rows,
-        } = group;
+        let Group { title, cards, rows } = group;
         let heading = title.map(|key| {
             let label = i18n::lookup(key, None);
-            group_heading(label.clone(), icon, cx)
+            group_heading(label.clone(), cx)
                 .id(SharedString::from(format!("settings-group-{key}")))
                 .role(Role::Heading)
                 .aria_level(2)
@@ -1179,34 +1171,19 @@ impl SettingsView {
             let cards = self.cards(slot, window, cx);
             self.revealing(Reveal::Slot(slot), cards, cx)
         });
-        let theme = *cx.theme();
+        let count = rows.len();
         let rows = rows
             .into_iter()
             .enumerate()
             .map(|(index, slot)| {
+                rows::tile_start(index, count, cx);
                 let row = self.slot_element(slot, window, cx);
                 let row = self.revealing(Reveal::Slot(slot), row, cx);
-                // a hairline between rows, none above the first
-                div()
-                    .when(index > 0, |this| {
-                        this.border_t_1().border_color(theme.border)
-                    })
-                    .child(row)
+                rows::tile(row, cx)
             })
             .collect::<Vec<_>>();
-        let rows = (!rows.is_empty()).then(|| {
-            div()
-                .flex()
-                .flex_col()
-                .when(carded, |rows| rows.mt_3())
-                .px_3()
-                .py_1()
-                .rounded(ui::corners(theme.radius))
-                .border_1()
-                .border_color(theme.border)
-                .bg(theme.secondary)
-                .children(rows)
-        });
+        rows::tiles_done(cx);
+        let rows = (!rows.is_empty()).then(|| rows::tiles(rows).when(carded, |rows| rows.mt_3()));
 
         div()
             .flex()
@@ -1226,6 +1203,7 @@ impl SettingsView {
         }
         let bar = self.scrollbar.clone();
         let view = cx.entity().downgrade();
+        let placing = self.placing;
 
         div()
             .relative()
@@ -1238,12 +1216,21 @@ impl SettingsView {
                         let at = scroll.offset().y;
                         let top = bounds.top() - scroll.bounds().top() - at;
                         let to = (-(top - lead).max(Pixels::ZERO)).max(-scroll.max_offset().y);
-                        if (to - at).abs() < px(0.5) {
+                        let placed = (to - at).abs() < px(0.5);
+                        if placed && !placing {
                             return;
                         }
+                        // the frame that scrolls the target into place also shows the tab, so
+                        // at most one frame is hidden
                         window.on_next_frame(move |_, cx| {
-                            bar.update(cx, |bar, _| bar.place(to));
-                            view.update(cx, |_, cx| cx.notify()).ok();
+                            if !placed {
+                                bar.update(cx, |bar, _| bar.place(to));
+                            }
+                            view.update(cx, |this, cx| {
+                                this.placing = false;
+                                cx.notify();
+                            })
+                            .ok();
                         });
                     },
                     |_, _, _, _| {},
@@ -1566,6 +1553,7 @@ impl Render for SettingsView {
             true => self.results(window, cx),
             false => self.tab(window, cx),
         };
+        let placing = self.placing && self.reveal.is_some() && !self.searching();
         let destination = Destination::Settings(self.page);
         let named = self.searching().then(|| t!("settings-search-results"));
 
@@ -1578,6 +1566,8 @@ impl Render for SettingsView {
             window,
             cx,
         )
+        // hidden whole, title too, until a route's section has scrolled into place
+        .when(placing, |page| page.invisible())
         .track_focus(&self.focus)
         // the user taking the page in hand lets go of whatever it was holding in view
         .on_scroll_wheel(cx.listener(|this, _, _, _| this.reveal = None))
@@ -1610,8 +1600,17 @@ impl Render for SettingsView {
 }
 
 /// A group's heading: its icon, when it has one, before its name as an uppercase eyebrow.
-pub(super) fn group_heading(label: SharedString, icon: Option<&'static str>, cx: &App) -> Div {
-    ui::eyebrow_with(icon, label, cx).mb(cx.theme().metrics.pad)
+/// A group's heading: a short label in the accent, set in to line up with the labels of the
+/// rows below, the way Material 3 heads a list.
+pub(super) fn group_heading(label: SharedString, cx: &App) -> Div {
+    let theme = cx.theme();
+    div()
+        .px_3()
+        .mb(theme.metrics.pad)
+        .text_size(theme.text(ui::Text::Small))
+        .font_weight(gpui::FontWeight::SEMIBOLD)
+        .text_color(theme.primary)
+        .child(label)
 }
 
 /// The pages `tab` shows, top to bottom, leaving out Sessions where this build does not offer it.

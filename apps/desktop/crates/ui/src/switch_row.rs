@@ -6,6 +6,7 @@ use gpui::{
 };
 
 use crate::metrics::Text;
+use crate::motion::{PRESS_SCALE, pressing};
 use crate::switch::Switch;
 use crate::theme::ActiveTheme as _;
 
@@ -23,6 +24,7 @@ pub struct SwitchRow {
     detail: Option<SharedString>,
     checked: bool,
     disabled: bool,
+    bare: bool,
     on_click: Option<Click>,
 }
 
@@ -38,6 +40,7 @@ impl SwitchRow {
             detail: None,
             checked,
             disabled: false,
+            bare: false,
             on_click: None,
         }
     }
@@ -46,6 +49,13 @@ impl SwitchRow {
     /// description. It wraps well short of the switch.
     pub fn detail(mut self, detail: impl Into<SharedString>) -> Self {
         self.detail = Some(detail.into());
+        self
+    }
+
+    /// Draws no hover or press fill of its own, for a row standing on a surface that lights up
+    /// around it. Its press still shrinks what it shows.
+    pub fn bare(mut self) -> Self {
+        self.bare = true;
         self
     }
 
@@ -77,7 +87,7 @@ impl InteractiveElement for SwitchRow {
 }
 
 impl RenderOnce for SwitchRow {
-    fn render(self, _window: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let Self {
             id,
             mut base,
@@ -85,10 +95,12 @@ impl RenderOnce for SwitchRow {
             detail,
             checked,
             disabled,
+            bare,
             on_click,
         } = self;
         let theme = *cx.theme();
         let overrides = std::mem::take(base.style());
+        let press_id = id.clone();
         let hover = theme.secondary_hover;
         let press = theme.secondary_active;
 
@@ -104,9 +116,9 @@ impl RenderOnce for SwitchRow {
             .min_h(theme.metrics.list_row)
             .rounded(theme.radius)
             .when(disabled, |this| this.text_color(theme.muted_foreground))
-            .when(!disabled, |this| {
-                this.cursor_pointer()
-                    .hover(move |style| style.bg(hover))
+            .when(!disabled, |this| this.cursor_pointer())
+            .when(!disabled && !bare, |this| {
+                this.hover(move |style| style.bg(hover))
                     .active(move |style| style.bg(press))
             })
             .child(
@@ -135,6 +147,10 @@ impl RenderOnce for SwitchRow {
         if !disabled && let Some(handler) = on_click {
             row = row.on_click(handler);
         }
-        row
+        // shrinks a little while held, as a button does
+        match disabled {
+            true => row,
+            false => pressing(row, &press_id, PRESS_SCALE, window, cx),
+        }
     }
 }

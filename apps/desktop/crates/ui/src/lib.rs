@@ -1,3 +1,4 @@
+mod advanced;
 mod arrow_ring;
 mod artwork;
 mod brand;
@@ -70,6 +71,7 @@ mod view;
 mod visualizer;
 mod waves;
 
+pub use advanced::Advanced;
 pub use arrow_ring::ArrowRing;
 pub use artwork::{
     Artwork, Avatar, PREFETCH_REACH, Prefetch, artwork_usage, cover_palette, prefetch, prefetching,
@@ -93,8 +95,8 @@ pub use filters::{
 pub use flight::{Flight, Zoom};
 pub use form::{FORM_CONTEXT, Field, Form, NextField, PreviousField, Submit, step_focus};
 pub use glass::{
-    GLASS_BLUR, GLASS_FILL, backdrop_glass, bar_surface, blurring, frost, glass, popover_fill,
-    popover_surface,
+    BAR_BLUR, GLASS_BLUR, GLASS_FILL, backdrop_glass, bar_surface, blurring, frost, glass,
+    popover_fill, popover_surface,
 };
 pub use glide::{Glide, ScrollPosition};
 pub use hold::{Held, Hold, held};
@@ -173,7 +175,7 @@ pub use tooltip::{Perch, Tipped, Tooltip};
 pub use traffic_light_controls::TrafficLightControls;
 pub use unfold::{Cascade, Unfold};
 pub use vacancy::Vacancy;
-pub use veil::{VeilEdge, effects, veil};
+pub use veil::{VeilEdge, effects, veil, veil_curved};
 pub use view::Mode;
 pub use visualizer::{Levels, Visualizer, VisualizerStyle};
 pub use waves::Waves;

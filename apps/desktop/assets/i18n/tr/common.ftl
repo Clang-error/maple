@@ -219,7 +219,6 @@ nav-return-top = Başa dön
 # power
 wake-reason = Müzik çalıyor
 
-account-manage = Hesapları yönet
 nav-trail = Gezinme geçmişi
 downloads-active = İndiriliyor
 downloads-left = { $count ->

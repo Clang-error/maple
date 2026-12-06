@@ -623,6 +623,8 @@ pub struct Menu {
     above: bool,
     /// How far from its trigger the panel opens when it stands beside it rather than under it.
     beside: Option<Pixels>,
+    /// The panel's padding and the corner of its outline, for a panel laid out by its header.
+    roomy: Option<(Pixels, Pixels)>,
 }
 
 impl Menu {
@@ -646,6 +648,7 @@ impl Menu {
             pressed: None,
             above: false,
             beside: None,
+            roomy: None,
         }
     }
 
@@ -699,6 +702,13 @@ impl Menu {
     /// Opens the panel to the right of its trigger, `gap` clear of it and level with its top,
     /// rather than under it. The window's edges push it back in where it would not fit. A menu
     /// with no trigger ignores it.
+    /// Pads the panel by `inset` and rounds it to `corner`, for a panel whose header lays out
+    /// cards of its own: the caller rounds those to `corner - inset`, so the corners nest.
+    pub fn roomy(mut self, inset: Pixels, corner: Pixels) -> Self {
+        self.roomy = Some((inset, corner));
+        self
+    }
+
     pub fn beside(mut self, gap: Pixels) -> Self {
         self.beside = Some(gap);
         self
@@ -815,6 +825,7 @@ impl RenderOnce for Menu {
             pressed,
             above,
             beside,
+            roomy,
         } = self;
 
         if let Some(search) = search.as_ref() {
@@ -1420,10 +1431,11 @@ impl RenderOnce for Menu {
             // rows than everywhere else
             .text_size(theme.text(crate::Text::Body))
             .line_height(phi())
-            .p_1()
-            .rounded(theme.radius)
+            .map(|this| match roomy {
+                Some((inset, corner)) => this.p(inset).rounded(corner).gap(inset),
+                None => this.p_1().rounded(theme.radius).gap_1(),
+            })
             .border_1()
-            .gap_1()
             .border_color(theme.border)
             .bg(fill)
             .shadow_md()
@@ -1463,7 +1475,7 @@ impl RenderOnce for Menu {
                         div()
                             .absolute()
                             .inset_0()
-                            .rounded(theme.radius)
+                            .rounded(roomy.map_or(theme.radius, |(_, corner)| corner))
                             .backdrop_blur(GLASS_BLUR)
                             .fading("menu-frost"),
                     )

@@ -30,9 +30,8 @@ impl SettingsView {
             }
         };
         vec![
-            Group::new("settings-group-output", "icons/volume-2.svg").rows(output),
-            Group::new("settings-equalizer", "icons/sliders-horizontal.svg")
-                .rows([Slot::Equalizer]),
+            Group::new("settings-group-output").rows(output),
+            Group::new("settings-equalizer").rows([Slot::Equalizer]),
         ]
     }
 
@@ -131,7 +130,7 @@ impl SettingsView {
                         Button::new("sample-rate-change")
                             .label(t!("settings-sample-rate-change"))
                             .small()
-                            .outline()
+                            .tonal()
                             .icon("icons/link.svg")
                             .on_click(move |_, _, cx| cx.open_url(&uri)),
                     )
@@ -210,6 +209,7 @@ impl SettingsView {
         let theme = *cx.theme();
         let on = self.equalizer.read(cx).enabled();
         let sound = sound_picker(SOUND, &self.popovers, &self.equalizer, &self.settings, cx)
+            .filled()
             .width(Picker::REGULAR)
             .name(t!("equalizer-sound"));
 
@@ -290,7 +290,7 @@ pub(super) fn output_stepper(
                 .label(label)
                 .name(i18n::lookup(name, None))
                 .small()
-                .outline()
+                .tonal()
                 .disabled(locked || next.is_none())
                 .on_click(cx.listener(move |this, _, _, cx| {
                     let Some(next) = next else { return };

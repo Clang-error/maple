@@ -46,6 +46,21 @@ pub fn veil(
     corner: Option<Pixels>,
     window: &Window,
 ) -> Div {
+    veil_curved(edge, height, blur, background, corner, HAZE, window)
+}
+
+/// [`veil`] with its own crossfade `curve`, the exponent on a strip's distance from the clear
+/// edge: one fades evenly across the band, for a haze that should read as a gradient rather
+/// than a bar.
+pub fn veil_curved(
+    edge: VeilEdge,
+    height: Pixels,
+    blur: Pixels,
+    background: Hsla,
+    corner: Option<Pixels>,
+    curve: f32,
+    window: &Window,
+) -> Div {
     let round = move |strip: Div, radius: Pixels| match edge {
         VeilEdge::Top => strip.rounded_t(radius),
         VeilEdge::Bottom => strip.rounded_b(radius),
@@ -89,7 +104,7 @@ pub fn veil(
                     .w_full()
                     .h(cut)
                     .when_some(corner.filter(|_| slice == rounded), round)
-                    .opacity(held.powf(HAZE))
+                    .opacity(held.powf(curve))
                     .backdrop_blur(blur)
             })
         })

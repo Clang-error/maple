@@ -9,17 +9,49 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Home refreshes itself once its feed is half an hour old, without the page jumping while you look at it.
 - Search has All, Songs and Videos chips, so results can list songs only, music videos only or both, and song rows say whether they are a song or a video.
+- The YouTube Music player bar has four layouts in Settings: YouTube Music 2026, YouTube Music 2025 (controls first), Floating (a rounded bar clear of the window's edges) and Material 3.
+- Settings have a new look: every page listed down the side under its group, accent section labels, rows as connected tiles with no lines between them, and Material-style switches, pickers and buttons. Clickable rows light up to their edges and press in.
+- While Settings are open, the title bar's buttons rest and only the window controls answer.
+- Settings open in a dialog over the page you were on, with their own groups and search: a centred dialog with Page width set to Centered, nearly the whole window with Wide. Esc, the close button or a click outside takes you back.
+- The account menu is a control centre: switch accounts in one click and flip the player style, equalizer and lyrics from tiles, with your theme, output and Sessions one click away.
+- A ⋯ button at the end of the YouTube Music player bar opens Up next, Lyrics, Related, Sessions, the equalizer and the sound settings.
 - Install on the website's theme gallery opens Maple and downloads the newest version of that theme, ready to install.
+- Each quick tile in the account menu shows an arrow on hover that opens its own page of Settings.
+- With no music folders yet, the Account page explains what On this computer does, with an Add folder button.
 
 ### Changed
 - Maple has a new icon: a line-drawn cat in coral on cream.
 
+- Refresh in the title bar shows only while Shift is held, and lines up with the sidebar's items.
+- Each music folder in Settings shows its own scan progress, a percent and a ring, and a check once it is done.
+- The Settings backdrop covers the title bar too; the window controls stay above it, and the bar still drags the window.
+- Back and forward sit at the left of the title bar on Windows and Linux with refresh at the sidebar's edge, stay muted until hovered, and step aside while Settings are open.
+- Your account picture stays in the title bar in settings and over the expanded player, and Settings shows the layouts of the chosen player style, with YouTube Music 2026 for the YouTube Music player.
+- The expanded player sinks away when it closes, and the title bar is shaded like the player bar.
+- With the see-through player bar on, pages and the sidebar scroll up under the title bar, which blurs them away like the top of Settings.
+- A see-through player bar is darker, so it reads over bright pages too.
+- The expanded player's Up next, Lyrics and Related tabs sit at the top of its side column, the sidebar shows as icons over it (Ctrl+B hides it), and the player bar is darker there so it reads over bright covers.
 - The title bar changes with what you are doing: the sidebar runs to the top of the window, the open player puts its tabs and a close button in the bar, and Settings show a Done button and their own search.
+- The YouTube Music player bar's play button takes the colour of the cover; in the Material 3 layout it rounds into a circle while a song plays.
 - The like and dislike buttons in the YouTube Music player bar now sit beside the playback controls as a connected pair, and pop when you rate a song.
+- The Account page shows your profile, your other accounts and Add account as one group, and each music folder as its own tile with Open, Rescan and Remove in its menu.
+- A new version shows as an Update chip in the title bar instead of a card over the sidebar; it opens the offer with one action and Later, shows the download, then Restart to update. Missing system requirements show there too.
+- The haze under the see-through title bar fades evenly into the page instead of reading as a band.
 
 ### Fixed
 
+- The haze at the top of Settings only shows once the page has scrolled under it.
+- Moving to another page in Settings no longer flashes the top of its tab or shows its rows squeezed for a moment.
+- Signing in from Add account opens the YouTube Music sign-in at once instead of asking again how to sign in.
+- The YouTube Music layout previews in Player settings show the bar at the bottom, where it really sits.
+- The frosted title bar lines up with the sidebar, without a light seam along its bottom, and leaves the expanded player's colours clear.
+- Escape closes the expanded player right after Maple starts, and its tabs no longer shift when you switch them.
+- Opening search no longer blurs the player bar, and the empty search shows what you can search for.
+- The sidebar's icons and covers stay in place when it folds to icons, as it does when the expanded player opens.
+- The sidebar over the expanded player keeps the music pages, even with settings open behind it.
+- Escape closes the expanded player even when a song list is open behind it.
 - A song whose download breaks halfway is picked up again from where it stopped, instead of being skipped.
 - Playback waits for the network and carries on when it comes back, instead of stopping at the next song.
 - Radio tries again when it cannot find more songs, and says so if it still cannot.

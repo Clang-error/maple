@@ -14,7 +14,9 @@ use gpui::{
 use gpui::{Window, deferred, div, px};
 use i18n::t;
 use input::{ShowMembers, ToggleFullscreen, ToggleLyrics, ToggleQueue};
-use state::{AppSettings, Maple, Playback, PlayerBarLayout, PlayerStyle, Queue, SideTab};
+use state::{
+    AppSettings, Maple, Playback, PlayerBarLayout, PlayerStyle, Queue, SideTab, YouTubeBarLayout,
+};
 use ui::{
     Artwork, Badge, Button, Flight, InlineLink, InlineLinks, Perch, Pinnable, Popup, Room,
     Scrollbar, Scrubber, ScrubberState,
@@ -79,6 +81,8 @@ pub(crate) struct PlayerBar {
     track_menu: ItemMenu,
     sessions: Entity<SessionsButton>,
     context_menu: Option<(music::Track, Point<Pixels>)>,
+    /// Where the YouTube Music bar's ⋯ menu opened, while it is open.
+    more: Option<Point<Pixels>>,
     /// The clocks and the seek bar, which follow the position without redrawing the bar.
     timeline: Entity<Timeline>,
     /// The YouTube Music bar's seek line and its "elapsed / total" clock.
@@ -125,6 +129,7 @@ impl PlayerBar {
             track_menu: ItemMenu::new(playlist_scrollbar, cx),
             sessions,
             context_menu: None,
+            more: None,
             timeline,
             edge,
             clock,
@@ -667,7 +672,12 @@ impl PlayerBar {
     pub(crate) fn height(window: &Window, cx: &gpui::App) -> Pixels {
         let theme = *cx.theme();
         if is_youtube(cx) {
-            return ui::snapped(theme.metrics.player_bar, window);
+            // the floating bar keeps its own height and reserves the gap under it too
+            let gap = match ytm::youtube_layout(cx) {
+                YouTubeBarLayout::Floating => ytm::ISLAND_INSET,
+                _ => Pixels::ZERO,
+            };
+            return ui::snapped(theme.metrics.player_bar + gap, window);
         }
         let layout = Maple::global(cx).settings.read(cx).player_bar_layout();
         let height = match (Self::stacked(window, layout), layout) {
@@ -717,6 +727,18 @@ impl Render for PlayerBar {
         let radius = crate::chrome::window_radius(self.settings.read(cx), cx, window);
         #[cfg(not(any(target_os = "linux", target_os = "freebsd")))]
         let radius: Option<Pixels> = None;
+        let shape = match is_youtube(cx) {
+            true => Shape::of(ytm::youtube_layout(cx)),
+            false => Shape::Band,
+        };
+        let radius = match shape {
+            Shape::Band => radius,
+            _ => None,
+        };
+        let height = match shape {
+            Shape::Island => height - ytm::ISLAND_INSET,
+            _ => height,
+        };
 
         let base = div()
             .id("player-bar")
@@ -733,11 +755,25 @@ impl Render for PlayerBar {
                 |this| match (crate::chrome::expanded_shown(cx), transparent) {
                     (true, _) => ui::backdrop_glass(this, cx),
                     (false, true) => ui::bar_surface(this, cx).text_color(theme.popover_foreground),
+                    // the raised sheet and the floating bar stand one tone above the page
+                    (false, false) if shape != Shape::Band => this.bg(theme.popover).shadow_lg(),
                     (false, false) => {
                         this.when(!theme.transparent, |this| this.bg(theme.secondary))
                     }
                 },
             )
+            .map(|this| shape.round(this))
+            // a dark layer under the glass keeps the bar readable over a bright cover or page
+            .when(crate::chrome::expanded_shown(cx) || transparent, |this| {
+                this.relative().child(
+                    div()
+                        .absolute()
+                        .inset_0()
+                        .when_some(radius, |this, radius| this.rounded_b(radius))
+                        .map(|this| shape.round(this))
+                        .bg(theme.overlay.opacity(super::SHADE)),
+                )
+            })
             .border_t_1()
             .border_color(match is_youtube(cx) {
                 // The YouTube Music bar's seek line is its top edge, so it has no border there.
@@ -883,8 +919,47 @@ impl Render for PlayerBar {
             }
         };
 
-        content
+        let bar = content
             .relative()
             .when_some(context_menu, |this, menu| this.child(menu))
+            .children(self.more_menu(cx));
+        match shape {
+            // the floating bar keeps clear of the window's sides and bottom
+            Shape::Island => div()
+                .w_full()
+                .flex_none()
+                .px(ytm::ISLAND_INSET)
+                .pb(ytm::ISLAND_INSET)
+                .child(bar)
+                .into_any_element(),
+            _ => bar.into_any_element(),
+        }
+    }
+}
+
+/// The outline of the bar: a full-width band, the Material sheet with its rounded top, or the
+/// floating bar rounded all round.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Shape {
+    Band,
+    Sheet,
+    Island,
+}
+
+impl Shape {
+    fn of(layout: YouTubeBarLayout) -> Self {
+        match layout {
+            YouTubeBarLayout::Floating => Self::Island,
+            YouTubeBarLayout::Material => Self::Sheet,
+            _ => Self::Band,
+        }
+    }
+
+    fn round<E: Styled>(self, this: E) -> E {
+        match self {
+            Self::Band => this,
+            Self::Sheet => this.rounded_t(ytm::SHEET_RADIUS),
+            Self::Island => this.rounded(ytm::ISLAND_RADIUS),
+        }
     }
 }

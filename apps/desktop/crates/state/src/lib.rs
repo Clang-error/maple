@@ -92,8 +92,8 @@ pub use session::{
 pub use settings::{
     AppSettings, DiscordName, FilterValue, FullscreenControlsAutohide, LYRICS_SOURCES, PageWidth,
     PlayerBarLayout, PlayerStyle, Reloaded, RomanizationScripts, SYSTEM_FONT, SideTab, ThemeFamily,
-    ThemeOffer, ThemeVariant, VisualizerScreens, equalizer_profile_label, remember_window,
-    window_placement,
+    ThemeOffer, ThemeVariant, VisualizerScreens, YouTubeBarLayout, equalizer_profile_label,
+    remember_window, window_placement,
 };
 pub use signal::{Change, Equalizing, FLOAT_BITS, Following, Signal, SignalPath};
 pub use song::SongDetail;

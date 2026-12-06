@@ -24,11 +24,20 @@ pub(crate) struct Layout {
     pub(crate) margin: Pixels,
     /// How wide the content column is.
     pub(crate) width: Pixels,
-    /// How tall the header measured last, which is where a page's title starts.
+    /// Where a page's title starts: under the see-through title bar and the header.
     pub(crate) top: Pixels,
+    /// How tall the header measured last.
+    pub(crate) header: Pixels,
     /// Whether the header has measured itself yet. Until it has, `top` is a guess.
     pub(crate) measured: bool,
 }
+
+/// The width of the settings dialog's page area while Settings are open, set by the workspace as
+/// it draws the dialog. Settings lay out inside it instead of the content area.
+#[derive(Default)]
+pub(crate) struct Framed(pub(crate) Option<Pixels>);
+
+impl Global for Framed {}
 
 /// The header's height as it last measured itself.
 #[derive(Default)]
@@ -45,13 +54,24 @@ impl Layout {
             Room::Tight | Room::Snug => metrics.pad * 2.,
             Room::Roomy | Room::Wide | Room::Vast => metrics.inset,
         };
-        let content = Chrome::content(window, cx);
+        let framed = cx.try_global::<Framed>().and_then(|framed| framed.0);
+        let margin = match framed {
+            Some(_) => metrics.inset,
+            None => margin,
+        };
+        let content = framed.unwrap_or_else(|| Chrome::content(window, cx));
+        // inside the dialog nothing floats over the page but the header
+        let floating = match framed {
+            Some(_) => Pixels::ZERO,
+            None => Chrome::top(cx),
+        };
         let header = cx.try_global::<HeaderHeight>().and_then(|height| height.0);
 
         Self {
             margin,
             width: (content - margin * 2.).clamp(Pixels::ZERO, COLUMN),
-            top: header.unwrap_or(Pixels::ZERO),
+            top: header.unwrap_or(Pixels::ZERO) + floating,
+            header: header.unwrap_or(Pixels::ZERO),
             measured: header.is_some(),
         }
     }
@@ -166,7 +186,12 @@ pub(crate) fn frame(
         .when(!layout.measured, |page| page.invisible())
         .child(
             layout
-                .fade(Scroller::new(id, scrollbar).bottom_inset(crate::chrome::Chrome::bottom(cx)))
+                .fade(Scroller::new(id, scrollbar).bottom_inset(
+                    match cx.has_global::<Framed>() && cx.global::<Framed>().0.is_some() {
+                        true => Pixels::ZERO,
+                        false => crate::chrome::Chrome::bottom(cx),
+                    },
+                ))
                 .flex()
                 .flex_col()
                 .items_center()

@@ -204,6 +204,7 @@ impl Render for UserView {
                 Scroller::new("user-page", &self.scrollbar)
                     .hold()
                     .bottom_inset(crate::chrome::Chrome::bottom(cx))
+                    .top_inset(crate::chrome::Chrome::top(cx))
                     .py(pad)
                     .px(pad + crate::chrome::Chrome::margin(window, cx))
                     .child(

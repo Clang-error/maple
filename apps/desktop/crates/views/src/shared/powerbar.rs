@@ -11,8 +11,8 @@ use router::{Destination, navigate};
 use state::{Hit, Origin, Playback, Search};
 use ui::{
     ActiveTheme as _, Button, Card, Cascade, Dismiss, Input, Kbd, Room, SelectNext, SelectPrevious,
-    Spinner, Submit, Text, Unfold, blurring, corners, effects, eyebrow, keep_focus, popover_fill,
-    snapped, spoken_vacant,
+    Spinner, Submit, Text, Unfold, Vacancy, blurring, corners, effects, eyebrow, keep_focus,
+    popover_fill, snapped, spoken_vacant,
 };
 
 use crate::chrome::Chrome;
@@ -30,8 +30,6 @@ const WIDTH: Pixels = px(480.);
 const MIN_WIDTH: Pixels = px(200.);
 /// How tall the results may grow, as a share of the room under the title bar, before they scroll.
 const REACH: f32 = 0.6;
-/// How hard the frost under the dropdown blurs what it covers.
-const FROST: Pixels = px(24.);
 /// The gap between the field and the dropdown hanging under it.
 const GAP: Pixels = px(4.);
 
@@ -194,7 +192,8 @@ impl Powerbar {
         cx.global::<Installed>().0.clone()
     }
 
-    /// Hands the field the settings page's search to show while settings are open.
+    /// Hands over the settings dialog's search, which the Search shortcut focuses while settings
+    /// are open.
     pub fn set_settings_search(&mut self, input: Entity<Input>, cx: &mut Context<Self>) {
         self.settings_search = Some(input);
         cx.notify();
@@ -551,13 +550,25 @@ impl Powerbar {
             .collect()
     }
 
-    /// What shows under the field while there is a query and nothing to list for it: a spinner
+    /// What shows under the field while it has nothing to list: a prompt to search while the field
+    /// is empty and there is no history, and for a query a spinner
     /// while the answer is on its way, the reason with a retry when the search failed, and "no
     /// matches" once it came back empty.
     fn quiet(&self, cx: &App) -> Option<AnyElement> {
         let search = self.search.read(cx);
-        if search.query().is_empty() || self.rows() > 0 {
+        if self.rows() > 0 {
             return None;
+        }
+        if search.query().trim().is_empty() {
+            return Some(
+                Vacancy::new(t!("powerbar-start"))
+                    .detail(t!("powerbar-start-detail"))
+                    .icon("icons/search.svg")
+                    .compact()
+                    .spoken("powerbar-start")
+                    .py(cx.theme().metrics.pad * 3.)
+                    .into_any_element(),
+            );
         }
         if search.is_loading() {
             return Some(
@@ -733,7 +744,7 @@ impl Powerbar {
                         .absolute()
                         .inset_0()
                         .rounded(radius)
-                        .backdrop_blur(FROST),
+                        .backdrop_blur(ui::BAR_BLUR),
                 )
             })
             .child(panel)
@@ -745,19 +756,6 @@ impl Render for Powerbar {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = *cx.theme();
         self.narrow = !Chrome::window_room(window).fits(Room::Wide);
-        if let Some(field) = self.settings_field(cx) {
-            // Settings search has no dropdown: its results replace the page itself.
-            return div()
-                .id("title-search")
-                .role(Role::Search)
-                .aria_label(t!("settings-search"))
-                .relative()
-                .map(|this| shrinking(this, window))
-                .occlude()
-                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                .child(field)
-                .into_any_element();
-        }
         if self.narrow {
             return Button::new("title-search-icon")
                 .ghost()

@@ -227,6 +227,26 @@ impl SettingsPage {
         Self::LyricsSources,
     ];
 
+    /// The icon before the page's name in the settings dialog's list.
+    pub fn icon(self) -> &'static str {
+        match self {
+            Self::Account => "icons/circle-user-round.svg",
+            Self::General => "icons/settings.svg",
+            Self::Appearance => "icons/palette.svg",
+            Self::PlayerBar => "icons/rectangle-ellipsis.svg",
+            Self::NowPlaying => "icons/disc-3.svg",
+            Self::Lyrics | Self::LyricsSources => "icons/mic-vocal.svg",
+            Self::Playback => "icons/play.svg",
+            Self::Sound => "icons/volume-2.svg",
+            Self::Storage => "icons/download.svg",
+            Self::Discord => "icons/radio.svg",
+            Self::Scrobbling => "icons/list-music.svg",
+            Self::Sessions => "icons/users-round-collaboration.svg",
+            Self::About => "icons/info.svg",
+            Self::Keybinds => "icons/keyboard.svg",
+        }
+    }
+
     pub fn id(self) -> &'static str {
         match self {
             Self::Account => "account",

@@ -403,13 +403,10 @@ pace-quick = 빠르게
 saver-off = 끔
 
 update-available = Maple { $version } 출시됨
-update-detail = 현재 { $running } 버전을 사용 중입니다. 변경 사항을 확인하거나 지금 업데이트하세요.
-update-detail-notes = 현재 { $running } 버전을 사용 중입니다. 변경 사항을 확인한 후 설치한 방식대로 Maple를 업데이트하세요.
 update-notes = 새로운 기능
 update-now = 업데이트
 update-working = 업데이트 다운로드 중…
 update-failed = 업데이트를 설치하지 못했습니다. 릴리스 페이지에서 다시 시도하세요.
-update-never = 업데이트 확인 안 함
 notice-never = 다시 표시 안 함
 requirement-audio-bridge-title = Maple가 사운드 서버에 연결할 수 없습니다.
 requirement-audio-bridge = { $server ->

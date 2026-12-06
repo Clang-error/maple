@@ -116,6 +116,8 @@ home-collection-albums = Albums from your collection
 powerbar-title = Quick search
 powerbar-open = Open
 powerbar-song = Go to song
+powerbar-start = Search songs, albums, artists and playlists
+powerbar-start-detail = What you search for and open shows up here next time.
 search-field-hint = Search songs, albums, artists
 search-top-results = Top results
 

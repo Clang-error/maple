@@ -1,12 +1,32 @@
+use std::cell::Cell;
 use std::rc::Rc;
 
 use gpui::Pixels;
 use gpui::accesskit::{Role, Toggled};
 use gpui::prelude::*;
-use gpui::{AnyElement, App, Div, ElementId, SharedString, Window, div};
+use gpui::{AnyElement, App, Div, ElementId, Global, SharedString, Window, div, px};
 use ui::{ActiveTheme as _, Button, OptionCard, Room, SwitchRow, TabBar};
 
 use super::SettingsView;
+
+/// The space between the tiles of a group, and the corners where two tiles meet: Material 3's
+/// connected list, whose outer corners are the group's and whose inner ones stay small.
+const TILE_GAP: Pixels = px(2.);
+const TILE_INNER: Pixels = px(4.);
+/// A tile's padding around its row. A row that is one control reaches back out over it, so its
+/// hover fills the tile to the edges.
+const TILE_PAD_X: Pixels = px(12.);
+const TILE_PAD_Y: Pixels = px(4.);
+
+/// The tile the row being built stands on: its top and bottom corners, and whether the row is one
+/// control, which lights the whole tile on hover. A group sets it while it builds each row.
+pub(crate) struct Tile {
+    top: Pixels,
+    bottom: Pixels,
+    lit: Cell<bool>,
+}
+
+impl Global for Tile {}
 
 /// What a segmented control does with the option picked in it.
 type Pick<T> = Rc<dyn Fn(&T, &mut Window, &mut App)>;
@@ -191,8 +211,8 @@ pub(super) fn outward(
     whole(id, title, value, "icons/external-link.svg", cx)
 }
 
-/// A row that is one button from edge to edge, ending in `trailing`. Its hover reaches a little
-/// past the column on both sides, one inset short of the card's edge with concentric corners, so the label still lines up with the rows around it.
+/// A row that is one button from edge to edge, ending in `trailing`. It fills its tile, so its
+/// hover reaches the tile's edges and its label still lines up with the rows around it.
 fn whole(
     id: impl Into<ElementId>,
     title: SharedString,
@@ -200,22 +220,37 @@ fn whole(
     trailing: &'static str,
     cx: &App,
 ) -> Button {
-    let theme = cx.theme();
-
     Button::new(id)
         .ghost()
         .label(title)
         .when_some(value, Button::detail)
         .trailing(trailing)
-        .h(theme.metrics.list_row)
-        .rounded(inset_radius(cx))
-        .mx_neg_2()
-        .px_2()
         .gap_3()
+        .bare()
+        .map(|row| fill_tile(row, cx))
 }
 
-/// A row whose only control is a switch, the whole row the switch. It reaches past the column
-/// as a `whole` row does, with the same concentric corners.
+/// A row that adds one more of what the group above lists, the last tile of the group: its icon
+/// and label in the accent, starting where the rows' labels do.
+pub(super) fn adding(
+    id: impl Into<ElementId>,
+    label: SharedString,
+    icon: &'static str,
+    cx: &App,
+) -> Button {
+    Button::new(id)
+        .ghost()
+        .icon(icon)
+        .label(label)
+        .tint(cx.theme().primary)
+        .gap_3()
+        .justify_start()
+        .bare()
+        .map(|row| fill_tile(row, cx))
+}
+
+/// A row whose only control is a switch, the whole row the switch. It fills its tile as a
+/// `whole` row does.
 pub(super) fn switch_row(
     id: impl Into<ElementId>,
     title: SharedString,
@@ -223,17 +258,98 @@ pub(super) fn switch_row(
     cx: &App,
 ) -> SwitchRow {
     SwitchRow::new(id, title, checked)
-        .rounded(inset_radius(cx))
-        .mx_neg_2()
-        .px_2()
+        .py(TILE_PAD_Y)
+        .bare()
+        .map(|row| fill_tile(row, cx))
 }
 
-/// The corners of a row's hover inside a group's card: the card's radius less the one inset
-/// (`px_3` less `mx_neg_2`, and the card's `py_1`) and the border between them, so the curves
-/// run parallel. A square card gives square rows and a full-round one stays full-round.
-fn inset_radius(cx: &App) -> Pixels {
+/// Spreads a row that is one control over the whole tile it stands on, out over the tile's
+/// padding so all of it takes the press, and has the tile light up under the pointer. The row
+/// draws no fill of its own, so its press shrinks only what it shows. Its corners are the
+/// tile's, for its focus ring.
+fn fill_tile<E: Styled>(row: E, cx: &App) -> E {
+    let (top, bottom) = match cx.try_global::<Tile>() {
+        Some(tile) => {
+            tile.lit.set(true);
+            (tile.top, tile.bottom)
+        }
+        None => {
+            let lone = tile_corners(0, 1, cx);
+            (lone.top, lone.bottom)
+        }
+    };
+    row.mx(-TILE_PAD_X)
+        .my(-TILE_PAD_Y)
+        .px(TILE_PAD_X)
+        .min_h(cx.theme().metrics.list_row + TILE_PAD_Y * 2.)
+        .rounded_t(top)
+        .rounded_b(bottom)
+}
+
+/// The top and bottom corners of tile `index` of `count`: the group's own at its ends, small
+/// where two tiles meet.
+pub(crate) fn tile_corners(index: usize, count: usize, cx: &App) -> Tile {
+    let outer = ui::corners(cx.theme().radius);
+    let inner = TILE_INNER.min(outer);
+    Tile {
+        top: match index == 0 {
+            true => outer,
+            false => inner,
+        },
+        bottom: match index + 1 == count {
+            true => outer,
+            false => inner,
+        },
+        lit: Cell::new(false),
+    }
+}
+
+/// Starts tile `index` of a connected group of `count`, for the row about to be built on it,
+/// which [`tile`] then sets on it. The group calls [`tiles_done`] after its last row.
+pub(crate) fn tile_start(index: usize, count: usize, cx: &mut App) {
+    let tile = tile_corners(index, count, cx);
+    cx.set_global(tile);
+}
+
+/// Lets go of the corners the last tile set, if a tile set any: a group of cards alone has none.
+pub(crate) fn tiles_done(cx: &mut App) {
+    if cx.has_global::<Tile>() {
+        cx.remove_global::<Tile>();
+    }
+}
+
+/// Sets `row` on the tile [`tile_start`] began, Material 3's connected list item.
+pub(crate) fn tile(row: impl IntoElement, cx: &App) -> Div {
+    let lone;
+    let tile = match cx.try_global::<Tile>() {
+        Some(tile) => tile,
+        None => {
+            lone = tile_corners(0, 1, cx);
+            &lone
+        }
+    };
+    surface(row, tile, cx)
+}
+
+/// `row` on a filled tile shaped as `tile`, lit under the pointer when the row is one control.
+pub(crate) fn surface(row: impl IntoElement, tile: &Tile, cx: &App) -> Div {
     let theme = cx.theme();
-    ui::tucked_in(ui::corners(theme.radius), theme.font_size)
+    let lit = theme.muted.blend(theme.secondary_hover);
+    div()
+        .px(TILE_PAD_X)
+        .py(TILE_PAD_Y)
+        .bg(theme.muted)
+        .rounded_t(tile.top)
+        .rounded_b(tile.bottom)
+        .when(tile.lit.get(), |tile| {
+            tile.hover(move |style| style.bg(lit))
+        })
+        .child(row)
+}
+
+/// The column the tiles of a group stand in, `TILE_GAP` apart with no line between them.
+pub(crate) fn tiles(tiles: impl IntoIterator<Item = Div>) -> Div {
+    div().flex().flex_col().gap(TILE_GAP).children(tiles)
 }
 
 /// The grid option cards stand in: `columns` across where the page is wide, fewer as it narrows.

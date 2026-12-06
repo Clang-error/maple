@@ -150,7 +150,12 @@ impl Element for Lazy {
         }
         let build = self.build.take()?;
 
-        let mut content = build(window, cx);
+        // laid out on its own, content takes only the width it needs; held at the block's
+        // width it lays out as it does in place, rather than shrunk for this one frame
+        let mut content = gpui::div()
+            .w(bounds.size.width)
+            .child(build(window, cx))
+            .into_any_element();
         let measured = content.layout_as_root(
             size(
                 AvailableSpace::Definite(bounds.size.width),

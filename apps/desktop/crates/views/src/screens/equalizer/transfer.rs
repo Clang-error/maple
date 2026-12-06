@@ -18,8 +18,6 @@ use crate::screens::settings::Row;
 const REASONS: usize = 3;
 /// What AutoEQ appends to a file name, which a profile named after the file leaves out.
 const AUTOEQ_SUFFIX: &str = " ParametricEQ";
-/// The icon before the group's heading.
-const ICON: &str = "icons/arrow-up-down.svg";
 
 impl EqualizerView {
     /// Makes a new profile from an Equalizer APO text and says what came of it, with the
@@ -191,7 +189,7 @@ impl EqualizerView {
         div()
             .flex()
             .flex_col()
-            .child(heading("equalizer-transfer", ICON, None, cx))
+            .child(heading("equalizer-transfer", None, cx))
             .child(Row::new(t!("equalizer-import"), import))
             .child(Row::new(t!("equalizer-export"), export))
             .into_any_element()

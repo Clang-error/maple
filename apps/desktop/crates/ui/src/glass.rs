@@ -13,7 +13,7 @@ const POPOVER_FILL: f32 = 0.82;
 /// Both are thicker than a menu's, since a bar sits over the page for good and its text has to
 /// read over whatever scrolls by.
 const BAR_FILL: f32 = 0.86;
-const BAR_BLUR: Pixels = px(18.);
+pub const BAR_BLUR: Pixels = px(18.);
 /// The bar's fill on a see-through window. The page wash already sits under the bar, so the thick
 /// fill would stack on it and leave the bar far darker than the window around it.
 const CLEAR_BAR_FILL: f32 = 0.3;

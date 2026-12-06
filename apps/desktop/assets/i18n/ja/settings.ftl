@@ -312,13 +312,10 @@ pace-quick = 速い
 saver-off = オフ
 
 update-available = Maple { $version } が公開されました
-update-detail = 現在のバージョンは { $running } です。変更点を読むか、今すぐ更新できます。
-update-detail-notes = 現在のバージョンは { $running } です。変更点を読んでから、インストールした方法で Maple を更新してください。
 update-notes = 変更点
 update-now = 更新
 update-working = 更新をダウンロードしています…
 update-failed = 更新をインストールできませんでした。リリースページからもう一度お試しください。
-update-never = 更新を確認しない
 notice-never = 今後表示しない
 requirement-audio-bridge-title = Maple がサウンドサーバーに接続できません
 requirement-audio-bridge = { $server ->
