@@ -280,9 +280,11 @@ pub(crate) fn tile_start(index: usize, count: usize, cx: &mut App) -> Tile {
     corners
 }
 
-/// Lets go of the corners the last tile set.
+/// Lets go of the corners the last tile set, if a tile set any: a group of cards alone has none.
 pub(crate) fn tiles_done(cx: &mut App) {
-    cx.remove_global::<Tile>();
+    if cx.has_global::<Tile>() {
+        cx.remove_global::<Tile>();
+    }
 }
 
 /// One row on its own filled tile with `corners`, Material 3's connected list item.
