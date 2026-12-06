@@ -38,6 +38,8 @@ pub(crate) fn nav_icon(
         .tooltip_trailing(key)
         .tint(tint)
         .w_full()
+        // the icon keeps the place it has in the full row, so folding moves nothing
+        .justify_start()
         .lit(false, accent)
         .active(move |style| style.bg(accent))
 }

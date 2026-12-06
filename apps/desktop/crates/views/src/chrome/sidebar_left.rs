@@ -66,8 +66,8 @@ const VACANCY_HEIGHT: Pixels = px(88.);
 const PIN_MARK: f32 = 0.7;
 /// The space between two pinned entries, the same as the `gap_1` between the rows above them.
 const ROW_GAP: Pixels = px(4.);
-/// The rail's side padding in rem, matching its `px_2`.
-const RAIL_INSET: f32 = 0.5;
+/// The rail's side padding in rem, matching the `px_3` both the rail and the full sidebar use.
+const RAIL_INSET: f32 = 0.75;
 const BORDER: Pixels = px(1.);
 /// The width of the bar that marks the current settings row, and how far inside the row's left
 /// edge it stands.
@@ -565,6 +565,8 @@ impl SidebarLeft {
                 },
                 theme.sidebar_accent,
             )
+            // as small as the full header's toggle, so its pin keeps its place on the rail
+            .small()
             .aria_expanded(open)
             .on_click(cx.listener(|this, _, _, cx| this.flip_pins(cx)))
             .into_any_element(),
@@ -579,14 +581,11 @@ impl SidebarLeft {
             .justify_between()
             .w_full()
             .min_w_0()
-            .when(!folded, |header| {
-                header
-                    .h(theme.metrics.control_small)
-                    .pl_2()
-                    // Narrower on the right than on the left, so the sort glyph sits where a
-                    // trailing glyph of the rows above would.
-                    .pr_1()
-            })
+            .h(theme.metrics.control_small)
+            .pl_2()
+            // Narrower on the right than on the left, so the sort glyph sits where a
+            // trailing glyph of the rows above would.
+            .pr_1()
             .mt(theme.metrics.pad)
             .mb(px(2.))
             .child(toggle)
@@ -914,7 +913,6 @@ impl Render for SidebarLeft {
         };
 
         let overlaid = self.overlays();
-        let rail = self.folded();
         // The edge drags past the rail to zero, so a drag can close the sidebar.
         let panel = Panel::new("sidebar-left", Side::Left, self.breadth())
             .limits(Pixels::ZERO, MAX_WIDTH)
@@ -983,10 +981,9 @@ impl Render for SidebarLeft {
                                     // the rail pins About to the foot, so it stands as tall as
                                     // the sidebar
                                     .when(in_settings, |column| column.min_h_full())
-                                    .map(|column| match rail {
-                                        true => column.px_2(),
-                                        false => column.px_3(),
-                                    })
+                                    // the rail keeps the full sidebar's inset, so folding it
+                                    // only takes the labels away and no icon moves
+                                    .px_3()
                                     // Leave the last row somewhere to go, clear of the
                                     // button that floats over the bottom.
                                     .pb(ui::perch_room(cx))
