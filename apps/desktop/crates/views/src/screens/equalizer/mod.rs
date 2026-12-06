@@ -202,6 +202,11 @@ impl Render for Part {
 }
 
 impl EqualizerView {
+    /// The page's scrollbar, which the settings header reads to know when rows pass under it.
+    pub(crate) fn scrollbar(&self) -> &Entity<Scrollbar> {
+        &self.scrollbar
+    }
+
     pub(crate) fn new(
         equalizer: Entity<Equalizer>,
         window: &mut Window,
