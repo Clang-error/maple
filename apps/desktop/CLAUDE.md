@@ -84,16 +84,15 @@ maple → views → state → logic → music
   the `.ico`, `.icns`, hicolor PNGs and tray templates are exported from them, and the web's
   favicons from the same files. `assets/macos/maple.icon` is the Icon Composer source; no
   `Assets.car` is shipped, so macOS shows `maple.icns`.
-- **Do not add tests unless asked.** Offering is fine. Existing tests are `#[cfg(test)] mod tests`
-  at the bottom of the file they cover. Accessibility regression tests in
-  `crates/ui/tests/a11y_tree.rs` are the exception: extend them with every new primitive.
+- **Tests live next to their code.** Unit tests are `#[cfg(test)] mod tests` at the bottom of the
+  file they cover. Accessibility regression tests are in `crates/ui/tests/a11y_tree.rs`.
 
 ## Building and checks
 
 ```sh
 nix develop                    # or direnv allow
 cargo run --locked --package maple
-RUSTC_WRAPPER= dx serve --hot-patch --package maple --features hot-reload   # hot reload
+dx serve --hot-patch --package maple --features hot-reload   # hot reload
 cargo fmt
 cargo check --workspace
 cargo test --workspace
@@ -105,8 +104,7 @@ default package compiles the working tree.
 `.cargo/config.toml` links with mold on `x86_64-unknown-linux-gnu`, so mold must be on PATH, or
 build with `RUSTFLAGS=""`.
 `dx serve --hot-patch` patches a running debug build in about a second on every save. The first
-build is a full one into its own `desktop-dev` profile. `RUSTC_WRAPPER=` keeps sccache out, since a
-sccache server of another version fails the build. A changed struct layout, a dependency, gpui or
+build is a full one into its own `desktop-dev` profile. A changed struct layout, a dependency, gpui or
 `Cargo.toml` needs a restart, `r` in the dx console.
 
 Clippy is clean, `--all-targets` included, and stays that way. Boxed callback fields get a
@@ -162,5 +160,4 @@ nobody can see needs none.
 `CHANGELOG.md` follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Add to
 `## [Unreleased]` as features land, under `Added`, `Changed` or `Fixed`. Each entry is one short
 line saying what someone using Maple can now do, since the notes are posted to Discord. Leave out
-implementation details and any work no user can observe. Cutting a release is the
-`release-maple` skill.
+implementation details and any work no user can observe.
