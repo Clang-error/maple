@@ -44,6 +44,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Music videos show their picture again after YouTube changed its player, and songs no longer wait about five seconds to start while it is broken.
 - The haze at the top of Settings only shows once the page has scrolled under it.
 - Moving to another page in Settings no longer flashes the top of its tab or shows its rows squeezed for a moment.
 - Signing in from Add account opens the YouTube Music sign-in at once instead of asking again how to sign in.

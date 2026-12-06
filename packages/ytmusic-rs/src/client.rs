@@ -28,6 +28,9 @@ const CONTENT_BINDING: &str = "html5_generate_content_po_token";
 const FLAGS_KEEP: Duration = Duration::from_secs(60 * 60);
 /// How long a failed reading of the flags stands before the page is tried again.
 const FLAGS_RETRY: Duration = Duration::from_secs(60);
+/// How long a solver that could not be built is not tried again. Building one downloads the
+/// player script and runs it for seconds, which every stream that needs it would wait for.
+const SOLVER_RETRY: Duration = Duration::from_secs(5 * 60);
 /// How long an API call may take in all. Stream ranges share the anonymous client and keep
 /// their own stall deadline, so this is set per request rather than on the client.
 pub(crate) const API_TIMEOUT: Duration = Duration::from_secs(30);
@@ -70,6 +73,8 @@ pub struct YtMusic {
     pub(crate) http: reqwest::Client,
     visitor: RwLock<Option<String>>,
     solver: RwLock<Option<std::sync::Arc<crate::deobf::Solver>>>,
+    /// When building the solver last failed, and why, so a retry waits out `SOLVER_RETRY`.
+    solver_failed: std::sync::Mutex<Option<(std::time::Instant, String)>>,
     player_cache: Option<PathBuf>,
     authed: Option<Authed>,
     authuser: usize,
@@ -132,6 +137,7 @@ impl YtMusic {
                 .expect("reqwest client"),
             visitor: RwLock::new(None),
             solver: RwLock::new(None),
+            solver_failed: std::sync::Mutex::new(None),
             player_cache: None,
             authed: None,
             authuser: 0,
@@ -455,14 +461,35 @@ impl YtMusic {
         if let Some(ready) = slot.clone().filter(|ready| !ready.stale()) {
             return Ok(ready);
         }
+        let failed = self
+            .solver_failed
+            .lock()
+            .ok()
+            .and_then(|failed| failed.clone());
+        if let Some((at, why)) = failed.filter(|(at, _)| at.elapsed() < SOLVER_RETRY) {
+            bail!("{why} (not retried for {:?})", SOLVER_RETRY - at.elapsed());
+        }
         let cache = self.player_cache.clone();
-        let script = crate::deobf::fetch(&self.http, cache.as_deref()).await?;
-        let id = script.id.clone();
-        let started = std::time::Instant::now();
-        let solver =
-            tokio::task::spawn_blocking(move || crate::deobf::Solver::start(script, cache))
-                .await
-                .context("the deobfuscator did not start")??;
+        let built = async {
+            let script = crate::deobf::fetch(&self.http, cache.as_deref()).await?;
+            let id = script.id.clone();
+            let started = std::time::Instant::now();
+            let solver =
+                tokio::task::spawn_blocking(move || crate::deobf::Solver::start(script, cache))
+                    .await
+                    .context("the deobfuscator did not start")??;
+            Ok::<_, anyhow::Error>((id, started, solver))
+        }
+        .await;
+        let (id, started, solver) = match built {
+            Ok(built) => built,
+            Err(error) => {
+                if let Ok(mut failed) = self.solver_failed.lock() {
+                    *failed = Some((std::time::Instant::now(), format!("{error:#}")));
+                }
+                return Err(error);
+            }
+        };
         log::debug!("deobf: player {id} ready in {:?}", started.elapsed());
         let solver = std::sync::Arc::new(solver);
         *slot = Some(solver.clone());
