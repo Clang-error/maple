@@ -187,11 +187,13 @@ impl Workspace {
             cx.set_global(crate::screens::settings::Framed(Some(main)));
         }
 
-        // Anchored to the window under the title bar and deferred, like `ui::Modal`, so the
-        // sidebar and the floating player bar cannot paint over it.
+        // Anchored to the window and deferred, like `ui::Modal`, so the sidebar and the floating
+        // player bar cannot paint over it. The backdrop covers the title bar too, and the dialog
+        // centres in the room under it; the window controls draw above the backdrop.
         let frame = div()
-            .w(room.width)
-            .h(room.height)
+            .w(viewport.width)
+            .h(viewport.height)
+            .pt(theme.metrics.title_bar)
             .flex()
             .items_center()
             .justify_center()
@@ -210,6 +212,20 @@ impl Workspace {
                         // fades in and, once Settings close, out where it stands
                         ui::Linger::new("settings-scrim-leave", scrim.fading("settings-scrim-in"))
                             .fading()
+                    }),
+            )
+            // over the title bar the backdrop still moves the window, rather than closing
+            .child(
+                div()
+                    .absolute()
+                    .top_0()
+                    .left_0()
+                    .right_0()
+                    .h(theme.metrics.title_bar)
+                    .occlude()
+                    .window_control_area(gpui::WindowControlArea::Drag)
+                    .on_mouse_down(gpui::MouseButton::Left, |_, window, _| {
+                        window.start_window_move()
                     }),
             )
             .child(
@@ -271,7 +287,7 @@ impl Workspace {
         Some(
             deferred(
                 gpui::anchored()
-                    .position(gpui::point(Pixels::ZERO, theme.metrics.title_bar))
+                    .position(gpui::point(Pixels::ZERO, Pixels::ZERO))
                     .child(frame),
             )
             .into_any_element(),

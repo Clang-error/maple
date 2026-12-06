@@ -2,7 +2,7 @@
 use gpui::Decorations;
 use gpui::accesskit::Role;
 use gpui::prelude::*;
-use gpui::{AnyElement, App, Window, div, px};
+use gpui::{AnyElement, App, Window, deferred, div, px};
 use gpui::{
     AnyView, Context, Entity, EventEmitter, MouseButton, MouseDownEvent, MouseMoveEvent,
     MouseUpEvent, Pixels, Render,
@@ -21,10 +21,11 @@ use router::{Destination, Navigation};
 use state::{AppSettings, Maple};
 
 const SYSTEM_ZOOMS: bool = cfg!(target_os = "windows");
+/// The paint order that keeps the window controls over the settings backdrop, which is deferred
+/// at the default order.
+const ABOVE_BACKDROP: usize = 1;
 /// The rule between the current screen's controls and the account and sidebar segment.
 const SEGMENT_RULE: Pixels = px(1.);
-/// How far the bar's controls fade while Settings hold them.
-const LOCKED: f32 = 0.4;
 /// The bar's haze fades evenly from the window's edge to the page, a gradient rather than a band.
 const HAZE_CURVE: f32 = 1.;
 /// The least room either half of the bar's middle keeps beside the search field, so centring
@@ -417,7 +418,8 @@ impl Render for TitleBar {
         };
         let sidebar_width = self.options.sidebar_width;
         let narrow = !super::Chrome::window_room(window).fits(ui::Room::Roomy);
-        // Settings open as a dialog under the bar; only the window controls answer until it closes.
+        // Settings open as a dialog whose backdrop covers the bar; only the window controls stay
+        // above it until it closes.
         let locked = navigation && self.navigation.read(cx).current().in_settings();
         let mode = match navigation && crate::chrome::expanded_shown(cx) {
             true => Mode::Player,
@@ -549,20 +551,18 @@ impl Render for TitleBar {
                     })
                     .gap_1()
                     .when(leading, |this| {
-                        this.child(window_controls(true, traffic_light))
+                        this.child(window_controls(true, traffic_light, locked))
                     })
                     // The toggle only brings back a sidebar that is closed, folded or pushed
                     // out by a narrow window; the full one is closed by dragging its edge.
-                    .when(navigation && !column, |this| {
-                        this.child(shut(self.toggle(cx), locked))
-                    })
+                    .when(navigation && !column, |this| this.child(self.toggle(cx)))
                     // The history buttons sit at the sidebar's right edge on macOS and at the
                     // left elsewhere, right after the toggle when the sidebar is closed or
                     // folded. Settings have no history of their own, so they leave until closed.
                     .when(navigation, |this| {
                         this.min_w(sidebar_width)
                             .when(!(locked && mode == Mode::Browse), |this| {
-                                this.child(shut(self.lead(mode, narrow, cx), locked))
+                                this.child(self.lead(mode, narrow, cx))
                             })
                     }),
             )
@@ -600,10 +600,10 @@ impl Render for TitleBar {
                     // controls leave, and the field narrows before it runs into them.
                     .child(div().flex_1().min_w_0())
                     .when_some(search, |this, search| {
-                        this.child(shut(div().flex().min_w_0().child(search), locked))
+                        this.child(div().flex().min_w_0().child(search))
                     })
                     .child(div().flex_1().min_w_0())
-                    .child(shut(
+                    .child(
                         div()
                             .flex()
                             .flex_none()
@@ -639,8 +639,7 @@ impl Render for TitleBar {
                                 }
                                 (_, _, content) => this.children(content),
                             }),
-                        locked,
-                    ))
+                    )
                     .map(|this| match navigation || sidebar_right.is_some() {
                         true => this.pr_1(),
                         false => this.pr_3(),
@@ -648,7 +647,7 @@ impl Render for TitleBar {
             )
             .when(navigation || sidebar_right.is_some(), |this| {
                 this.child(
-                    div().flex_none().pr_3().child(shut(
+                    div().flex_none().pr_3().child(
                         div()
                             .flex()
                             .items_center()
@@ -657,8 +656,7 @@ impl Render for TitleBar {
                             .when_some(sidebar_right, |this, open| {
                                 this.child(self.lyrics_toggle(open, cx))
                             }),
-                        locked,
-                    )),
+                    ),
                 )
             })
             .when(decorated && !leading, |this| {
@@ -671,32 +669,10 @@ impl Render for TitleBar {
                         .when(!cfg!(target_os = "windows") || traffic_light, |this| {
                             this.pr_2()
                         })
-                        .child(window_controls(false, traffic_light)),
+                        .child(window_controls(false, traffic_light, locked)),
                 )
             })
     }
-}
-
-/// While `locked`, dims `controls` and lays a layer over them that takes their clicks but still
-/// drags the window, so only the window controls answer while Settings are open.
-fn shut(controls: impl IntoElement, locked: bool) -> AnyElement {
-    if !locked {
-        return controls.into_any_element();
-    }
-    div()
-        .relative()
-        .flex()
-        .min_w_0()
-        .child(div().flex().min_w_0().opacity(LOCKED).child(controls))
-        .child(
-            div()
-                .absolute()
-                .inset_0()
-                .occlude()
-                .window_control_area(gpui::WindowControlArea::Drag)
-                .on_mouse_down(MouseButton::Left, |_, window, _| window.start_window_move()),
-        )
-        .into_any_element()
 }
 
 /// Where AppKit's traffic lights sit for the current settings and a title bar of `height`,
@@ -739,10 +715,17 @@ fn traffic_lights_inset(settings: &AppSettings, height: Pixels) -> Option<Pixels
     None
 }
 
-fn window_controls(leading: bool, traffic_light: bool) -> AnyElement {
-    match traffic_light {
+fn window_controls(leading: bool, traffic_light: bool, above: bool) -> AnyElement {
+    let controls = match traffic_light {
         true => TrafficLightControls::new(leading).into_any_element(),
         false => WindowControls::new(leading).into_any_element(),
+    };
+    // the settings backdrop covers the bar, so the controls draw over it to stay in reach
+    match above {
+        true => deferred(controls)
+            .with_priority(ABOVE_BACKDROP)
+            .into_any_element(),
+        false => controls,
     }
 }
 
