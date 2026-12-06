@@ -34,7 +34,9 @@ export function NavMotion() {
 		// The home header's bar and the docs header's bar; the links live in different places in each. A layout
 		// can mount later (the docs route loads lazily), so watch for bars coming and going.
 		const live = chips.current;
+		let waiting = 0;
 		const apply = () => {
+			waiting = 0;
 			const found = [document.querySelector<HTMLElement>('#nd-nav nav'), document.querySelector<HTMLElement>('#nd-subnav > div')].filter(
 				(bar): bar is HTMLElement => bar !== null
 			);
@@ -45,7 +47,14 @@ export function NavMotion() {
 				}
 			}
 			for (const bar of found) {
-				if (!live.has(bar)) live.set(bar, chip(bar, path.current));
+				if (live.has(bar)) continue;
+				// A bar React has not hydrated yet must stay as the server drew it, or hydration fails and
+				// the whole header is drawn again. Hydrating changes no DOM, so look again next frame.
+				if (!hydrated(bar)) {
+					waiting ||= requestAnimationFrame(apply);
+					continue;
+				}
+				live.set(bar, chip(bar, path.current));
 			}
 		};
 		apply();
@@ -53,6 +62,7 @@ export function NavMotion() {
 		const watch = new MutationObserver(apply);
 		watch.observe(document.body, { childList: true, subtree: true });
 		return () => {
+			cancelAnimationFrame(waiting);
 			watch.disconnect();
 			live.forEach((controller) => controller.remove());
 			live.clear();
@@ -136,4 +146,9 @@ function chip(bar: HTMLElement, pathname: string): Chip {
 		});
 	};
 	return { go, remove };
+}
+
+/** Whether React has taken over an element the server rendered; it tags each node it hydrates. */
+function hydrated(element: HTMLElement): boolean {
+	return Object.keys(element).some((key) => key.startsWith('__reactFiber$'));
 }
