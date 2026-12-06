@@ -7,32 +7,13 @@
 [![Build](https://img.shields.io/github/actions/workflow/status/Venipa/maple/release.yml?style=flat-square&label=build)](https://github.com/Venipa/maple/actions/workflows/release.yml)
 [![License](https://img.shields.io/github/license/Venipa/maple?style=flat-square&label=license&cacheSeconds=3600)](./COPYING)
 
-### A native, familiar music streaming client
+### A native YouTube Music client
 
-Stream from your favorite services and play local files — all in one **native** app.
+Stream YouTube Music and play local files, all in one **native** app.
 </div>
 
 <div align="center">
-    <table>
-      <tr>
-        <td colspan="2">
-          <img width="1556" height="967" alt="image" src="https://github.com/user-attachments/assets/c797cb19-9631-45b0-91b6-695f28f4143d" />
-        </td>
-      </tr>
-      <tr>
-        <td width="50%">
-          <img width="1555" height="966" alt="image" src="https://github.com/user-attachments/assets/b556bcd0-2823-485f-83f3-41e1099fdc45" />
-        </td>
-        <td width="50%">
-          <img width="1555" height="966" alt="image" src="https://github.com/user-attachments/assets/f27400ab-9264-4d82-9a70-e0a60e0c3a5f" />
-        </td>
-      </tr>
-    </table>
-</div>
-<div align="center">
-    <sub>
-      Adaptive themes are optional. Everything is (or will be) customizable.
-    </sub>
+  <img src="../../.github/screenshots/player.png" alt="Maple's expanded player" width="100%">
 </div>
 
 > [!IMPORTANT]
