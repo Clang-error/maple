@@ -204,7 +204,9 @@ impl Usage {
 }
 
 async fn send(http: &reqwest::Client) -> Result<()> {
-    let (Some(host), Some(site)) = (RYBBIT_HOST, RYBBIT_SITE) else {
+    // A workflow passes an unset secret as an empty string, which counts as missing too.
+    let set = |value: Option<&'static str>| value.filter(|value| !value.is_empty());
+    let (Some(host), Some(site)) = (set(RYBBIT_HOST), set(RYBBIT_SITE)) else {
         log::debug!("usage: this build has no report endpoint, so nothing is sent");
         return Ok(());
     };
