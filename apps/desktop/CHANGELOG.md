@@ -23,7 +23,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Changed
 
 - The Settings backdrop covers the title bar too; the window controls stay above it, and the bar still drags the window.
-- Back and forward sit at the left of the title bar on Windows and Linux, and step aside while Settings are open.
+- Back and forward sit at the left of the title bar on Windows and Linux with refresh at the sidebar's edge, stay muted until hovered, and step aside while Settings are open.
 - Your account picture stays in the title bar in settings and over the expanded player, and Settings shows the layouts of the chosen player style, with YouTube Music 2026 for the YouTube Music player.
 - The expanded player sinks away when it closes, and the title bar is shaded like the player bar.
 - With the see-through player bar on, pages and the sidebar scroll up under the title bar, which blurs them away like the top of Settings.

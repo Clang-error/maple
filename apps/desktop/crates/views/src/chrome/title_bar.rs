@@ -21,6 +21,9 @@ use router::{Destination, Navigation};
 use state::{AppSettings, Maple};
 
 const SYSTEM_ZOOMS: bool = cfg!(target_os = "windows");
+/// Whether back and forward lead the bar from the left. macOS keeps them at the sidebar's edge,
+/// clear of the traffic lights.
+const LEADS: bool = cfg!(not(target_os = "macos"));
 /// The paint order that keeps the window controls over the settings backdrop, which is deferred
 /// at the default order.
 const ABOVE_BACKDROP: usize = 1;
@@ -217,12 +220,15 @@ impl TitleBar {
             .role(Role::Toolbar)
             .aria_label(i18n::lookup("nav-trail", None))
             .flex()
-            .flex_none()
             .items_center()
             .gap_1()
-            .occlude()
-            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-            .child(
+            // off macOS back and forward lead the bar and refresh keeps to the sidebar's edge;
+            // each button takes its own press, so the gap between still drags the window
+            .map(|toolbar| match LEADS {
+                true => toolbar.flex_1(),
+                false => toolbar.flex_none(),
+            })
+            .child(stopping(
                 Button::new("history-back")
                     .ghost()
                     .icon("icons/chevron-left.svg")
@@ -235,11 +241,12 @@ impl TitleBar {
                             .hover(move |style| style.bg(hover))
                             .active(move |style| style.bg(hover))
                     })
+                    .quiet()
                     .on_click(move |_, _, cx| {
                         back.update(cx, |navigation, cx| navigation.back(cx))
                     }),
-            )
-            .child(
+            ))
+            .child(stopping(
                 Button::new("history-forward")
                     .ghost()
                     .icon("icons/chevron-right.svg")
@@ -252,25 +259,31 @@ impl TitleBar {
                             .hover(move |style| style.bg(hover))
                             .active(move |style| style.bg(hover))
                     })
+                    .quiet()
                     .on_click(move |_, _, cx| {
                         forward.update(cx, |navigation, cx| navigation.forward(cx))
                     }),
-            )
+            ))
             .when(refreshes, |history| {
-                history.child(
-                    Button::new("history-refresh")
-                        .ghost()
-                        .map(|button| match refreshing {
-                            true => button.leading(Spinner::new("history-refreshing")),
-                            false => button.icon("icons/refresh-cw.svg"),
-                        })
-                        .tooltip("app-refresh")
-                        .size_8()
-                        .px_0()
-                        .hover(move |style| style.bg(hover))
-                        .active(move |style| style.bg(hover))
-                        .on_click(|_, window, cx| window.dispatch_action(Box::new(Refresh), cx)),
-                )
+                history
+                    .when(LEADS, |history| history.child(div().flex_1()))
+                    .child(stopping(
+                        Button::new("history-refresh")
+                            .ghost()
+                            .map(|button| match refreshing {
+                                true => button.leading(Spinner::new("history-refreshing")),
+                                false => button.icon("icons/refresh-cw.svg"),
+                            })
+                            .tooltip("app-refresh")
+                            .size_8()
+                            .px_0()
+                            .hover(move |style| style.bg(hover))
+                            .active(move |style| style.bg(hover))
+                            .quiet()
+                            .on_click(|_, window, cx| {
+                                window.dispatch_action(Box::new(Refresh), cx)
+                            }),
+                    ))
             })
     }
 
@@ -357,9 +370,12 @@ impl TitleBar {
         let lead = div().flex().flex_none().items_center().gap_1();
         let lead = match mode {
             // macOS keeps its traffic lights on the left, so history waits at the sidebar's edge
-            // there; elsewhere it leads the bar
+            // there; elsewhere back and forward lead the bar
             Mode::Browse => lead
-                .when(cfg!(target_os = "macos"), |lead| lead.ml_auto())
+                .map(|lead| match LEADS {
+                    true => lead.flex_1(),
+                    false => lead.ml_auto(),
+                })
                 .child(self.history(cx)),
             Mode::Player => {
                 let from = Maple::global(cx)

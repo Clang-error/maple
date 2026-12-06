@@ -130,6 +130,8 @@ pub struct Button {
     status: Option<Hsla>,
     backgroundless: bool,
     hoverless: bool,
+    /// Whether the icon and label stay in the muted ink until the pointer brings them up.
+    quiet: bool,
     bare: bool,
     frosted: bool,
     /// Whether the button keeps its size when pressed.
@@ -176,6 +178,7 @@ impl Button {
             status: None,
             backgroundless: false,
             hoverless: false,
+            quiet: false,
             bare: false,
             frosted: false,
             steady: false,
@@ -414,6 +417,13 @@ impl Button {
         self
     }
 
+    /// Keeps the icon and label in the muted ink at rest, brightening to the full ink as the
+    /// pointer comes over, for quiet toolbar buttons.
+    pub fn quiet(mut self) -> Self {
+        self.quiet = true;
+        self
+    }
+
     pub fn hoverless(mut self) -> Self {
         self.hoverless = true;
         self
@@ -535,6 +545,7 @@ impl RenderOnce for Button {
             status,
             backgroundless,
             hoverless,
+            quiet,
             bare,
             frosted,
             steady,
@@ -821,6 +832,10 @@ impl RenderOnce for Button {
                 (side, at.fract())
             });
             (resizing, pop, leaving, inset, belted, glow)
+        };
+        let foreground = match quiet && interactive {
+            true => crate::motion::mix(theme.muted_foreground, foreground, glow),
+            false => foreground,
         };
         // A node reaches the tree only with a role, and an icon-only button has
         // no label of its own, so its tooltip key doubles as the accessible
