@@ -303,7 +303,7 @@ impl PlayerBar {
             .when(together, |menu| {
                 menu.item(
                     MenuItem::new("player-sessions", t!("player-sessions"))
-                        .icon("icons/users.svg")
+                        .icon("icons/users-round-collaboration.svg")
                         .on_click(|_, window, cx| {
                             window.dispatch_action(Box::new(ShowMembers), cx)
                         }),

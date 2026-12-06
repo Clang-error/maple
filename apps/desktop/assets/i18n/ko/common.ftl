@@ -56,7 +56,6 @@ nav-history = 재생 기록
 nav-home = 홈
 nav-library = 내 라이브러리
 nav-settings = 설정
-account-manage = 계정 관리
 nav-songs = 곡
 nav-albums = 앨범
 nav-playlists = 플레이리스트

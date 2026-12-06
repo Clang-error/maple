@@ -56,7 +56,6 @@ nav-history = Riwayat
 nav-home = Beranda
 nav-library = Koleksi Anda
 nav-settings = Pengaturan
-account-manage = Kelola akun
 nav-songs = Lagu
 nav-albums = Album
 nav-playlists = Playlist

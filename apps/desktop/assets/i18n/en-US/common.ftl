@@ -59,7 +59,6 @@ nav-explore = Explore
 nav-subscriptions = Subscriptions
 nav-uploads = Uploads
 nav-settings = Settings
-account-manage = Manage accounts
 nav-songs = Songs
 nav-albums = Albums
 nav-playlists = Playlists
@@ -251,12 +250,11 @@ spinner-loading = Loading
 
 # the title bar's account menu
 account-switch = Switch account
-account-quick = Quick settings
+account-switch-to = Switch to
+account-on = On
+account-off = Off
+account-listen-together = Listen together
+account-all-settings = All settings
 account-theme = Theme
-account-theme-builtin = Built-in
-account-theme-bundled = Bundled
-account-theme-installed = Installed
-account-theme-browse = Browse community themes…
-account-help = Help & feedback
 confirm-sign-out-title = Sign out?
 confirm-sign-out = You will need to sign in again to see your library and recommendations.

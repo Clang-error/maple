@@ -49,7 +49,6 @@ nav-history = История
 nav-home = Главная
 nav-library = Моя медиатека
 nav-settings = Настройки
-account-manage = Управление аккаунтами
 nav-songs = Треки
 nav-albums = Альбомы
 nav-playlists = Плейлисты
