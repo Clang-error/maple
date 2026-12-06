@@ -10,6 +10,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Added
 
 - Search has All, Songs and Videos chips, so results can list songs only, music videos only or both, and song rows say whether they are a song or a video.
+- The YouTube Music player bar has four layouts in Settings: YouTube Music 2026, YouTube Music 2025 (controls first), Floating (a rounded bar clear of the window's edges) and Material 3.
+- A ⋯ button at the end of the YouTube Music player bar opens Up next, Lyrics, Related, Sessions, the equalizer and the sound settings.
 - Install on the website's theme gallery opens Maple and downloads the newest version of that theme, ready to install.
 
 ### Changed
@@ -20,6 +22,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A see-through player bar is darker, so it reads over bright pages too.
 - The expanded player's Up next, Lyrics and Related tabs sit at the top of its side column, the sidebar shows as icons over it (Ctrl+B hides it), and the player bar is darker there so it reads over bright covers.
 - The title bar changes with what you are doing: the sidebar runs to the top of the window, the open player puts its tabs and a close button in the bar, and Settings show a Done button and their own search.
+- The YouTube Music player bar's play button takes the colour of the cover; in the Material 3 layout it rounds into a circle while a song plays.
 - The like and dislike buttons in the YouTube Music player bar now sit beside the playback controls as a connected pair, and pop when you rate a song.
 
 ### Fixed
@@ -27,6 +30,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The frosted title bar lines up with the sidebar, without a light seam along its bottom, and leaves the expanded player's colours clear.
 - Escape closes the expanded player right after Maple starts, and its tabs no longer shift when you switch them.
 - Opening search no longer blurs the player bar, and the empty search shows what you can search for.
+- The sidebar's icons and covers stay in place when it folds to icons, as it does when the expanded player opens.
 - The sidebar over the expanded player keeps the music pages, even with settings open behind it.
 - Escape closes the expanded player even when a song list is open behind it.
 - A song whose download breaks halfway is picked up again from where it stopped, instead of being skipped.

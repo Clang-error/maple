@@ -528,6 +528,52 @@ impl PlayerBarLayout {
     }
 }
 
+/// The arrangement of the YouTube Music player bar. `Ytm2026` keeps the song at the start and the
+/// transport in the middle, `Ytm2025` puts the transport first and the song in the middle, and
+/// `Floating` draws the 2026 order on a rounded bar that floats clear of the window's edges, and
+/// `Material` draws it as a Material 3 sheet with a FAB and connected button groups.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum YouTubeBarLayout {
+    #[default]
+    Ytm2026,
+    Ytm2025,
+    Floating,
+    Material,
+}
+
+impl YouTubeBarLayout {
+    pub const ALL: [Self; 4] = [Self::Ytm2026, Self::Ytm2025, Self::Floating, Self::Material];
+
+    pub fn id(self) -> &'static str {
+        match self {
+            Self::Ytm2026 => "youtube-music-2026",
+            Self::Ytm2025 => "youtube-music-2025",
+            Self::Floating => "floating",
+            Self::Material => "material-3",
+        }
+    }
+
+    /// The label's Fluent key, resolved by the view when it renders the layout cards.
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Ytm2026 => "settings-player-bar-youtube-music-2026",
+            Self::Ytm2025 => "settings-player-bar-youtube-music-2025",
+            Self::Floating => "settings-player-bar-floating",
+            Self::Material => "settings-player-bar-material",
+        }
+    }
+
+    /// Reads a saved layout id, keeping the 2026 bar for missing or unknown choices.
+    pub fn from_id(id: &str) -> Self {
+        match id {
+            "youtube-music-2025" => Self::Ytm2025,
+            "floating" => Self::Floating,
+            "material-3" => Self::Material,
+            _ => Self::Ytm2026,
+        }
+    }
+}
+
 /// Which player the app draws. `YouTubeMusic` draws the bar with like and dislike and opens the
 /// expanded player in the content area, centring the cover and the queue as a pair. `Quiet`
 /// keeps the classic bar and the full-window view.
@@ -617,6 +663,7 @@ struct Appearance {
     visualizer_screens: VisualizerScreens,
     player_style: String,
     player_bar_layout: String,
+    youtube_bar_layout: String,
     player_bar_transparent: bool,
     /// Whether the player bar's right clock counts down what is left of the track instead of
     /// showing its length.
@@ -941,6 +988,7 @@ impl Default for Appearance {
             visualizer_screens: VisualizerScreens::default(),
             player_style: PlayerStyle::default().id().to_owned(),
             player_bar_layout: PlayerBarLayout::default().id().to_owned(),
+            youtube_bar_layout: YouTubeBarLayout::default().id().to_owned(),
             player_bar_transparent: true,
             player_bar_time_left: false,
             seek_style: ui::SeekStyle::default().id().to_owned(),
@@ -1480,6 +1528,10 @@ impl AppSettings {
 
     pub fn player_bar_layout(&self) -> PlayerBarLayout {
         PlayerBarLayout::from_id(&self.values.appearance.player_bar_layout)
+    }
+
+    pub fn youtube_bar_layout(&self) -> YouTubeBarLayout {
+        YouTubeBarLayout::from_id(&self.values.appearance.youtube_bar_layout)
     }
 
     /// Whether the listener asked for a see-through player bar. What the bar does is
@@ -2484,6 +2536,11 @@ impl AppSettings {
 
     pub fn set_player_bar_layout(&mut self, layout: PlayerBarLayout, cx: &mut Context<Self>) {
         self.values.appearance.player_bar_layout = layout.id().to_owned();
+        self.schedule_save(cx);
+    }
+
+    pub fn set_youtube_bar_layout(&mut self, layout: YouTubeBarLayout, cx: &mut Context<Self>) {
+        self.values.appearance.youtube_bar_layout = layout.id().to_owned();
         self.schedule_save(cx);
     }
 
