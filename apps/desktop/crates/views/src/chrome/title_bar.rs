@@ -131,6 +131,8 @@ impl TitleBar {
         })
         .detach();
         cx.observe(&settings, |_, _, cx| cx.notify()).detach();
+        let chrome = super::Chrome::entity(cx);
+        cx.observe(&chrome, |_, _, cx| cx.notify()).detach();
         cx.observe_global::<crate::chrome::Expanded>(|_, cx| cx.notify())
             .detach();
         cx.observe(&Maple::global(cx).session.clone(), |_, _, cx| cx.notify())
@@ -448,6 +450,7 @@ impl Render for TitleBar {
         let radius = crate::chrome::window_radius(settings, cx, window);
         #[cfg(not(any(target_os = "linux", target_os = "freebsd")))]
         let radius: Option<Pixels> = None;
+        let floating = super::Chrome::top(cx) > Pixels::ZERO;
 
         div()
             .id("title-bar")
@@ -459,11 +462,14 @@ impl Render for TitleBar {
             .flex_none()
             .when_some(radius, |this, radius| this.rounded_t(radius))
             // Over the expanded player the bar is see-through, so the player's wash runs to the top.
-            .map(|this| match mode == Mode::Player {
-                true => this,
-                false => this.when(!self.options.transparent && !theme.transparent, |this| {
-                    this.bg(theme.background)
-                }),
+            // Over a page that runs up under it the bar is frosted like the player bar.
+            .map(|this| match (mode == Mode::Player, floating) {
+                (true, _) => this,
+                (false, true) => ui::bar_surface(this, cx),
+                (false, false) => this
+                    .when(!self.options.transparent && !theme.transparent, |this| {
+                        this.bg(theme.background)
+                    }),
             })
             // The height is a border box, so a bar that drops its border centres its controls
             // one pixel lower than one that keeps it. The edge is always an edge; only its

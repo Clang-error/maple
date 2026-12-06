@@ -444,6 +444,7 @@ impl HomeView {
         Scroller::new("home-page", &self.scrollbar)
             .hold()
             .bottom_inset(Chrome::bottom(cx))
+            .top_inset(Chrome::top(cx))
             .py(theme.metrics.inset)
             .px(theme.metrics.inset + Chrome::margin(window, cx))
             .child(

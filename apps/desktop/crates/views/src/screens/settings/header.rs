@@ -58,7 +58,7 @@ impl Render for SettingsHeader {
             .when(effects() || !theme.transparent, |header| {
                 header.child(veil(
                     VeilEdge::Top,
-                    layout.top,
+                    layout.header,
                     BLUR,
                     theme.background,
                     None,

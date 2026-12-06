@@ -212,7 +212,8 @@ pub(crate) fn viewport(
         .bounds_for_item(0)
         .map(|bounds| bounds.size.height)
         .unwrap_or_default();
-    let visible = scroll.bounds().size.height;
+    // the band under the see-through title bar is out of view; the inset already moved the rows
+    let visible = scroll.bounds().size.height - Chrome::top(cx);
 
     Viewport::measured(scrolled(scroll) - inset - hero, visible, window).covered(Chrome::bottom(cx))
 }

@@ -1675,7 +1675,8 @@ impl Render for SearchView {
             .flex_col()
             .size_full()
             .gap_6()
-            .pt(pad)
+            // the field is fixed at the top, so it starts below the see-through title bar
+            .pt(pad + crate::chrome::Chrome::top(cx))
             .key_context(SEARCH_CONTEXT)
             .track_focus(&self.focus)
             .on_action(cx.listener(Self::select_next))

@@ -1324,6 +1324,7 @@ impl Render for ArtistView {
         let rails = self.recommended(window, &notify, cx);
         let page = Scroller::new("artist-page", &self.scrollbar)
             .bottom_inset(crate::chrome::Chrome::bottom(cx))
+            .top_inset(crate::chrome::Chrome::top(cx))
             .px(inset)
             .pt(inset)
             .pb(inset)

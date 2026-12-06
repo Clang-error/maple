@@ -101,6 +101,8 @@ pub(crate) struct Chrome {
     reserved_right: Pixels,
     /// The part of a page covered by the translucent player bar.
     player_bottom: Pixels,
+    /// The part of a page covered by the see-through title bar, which the page runs up under.
+    title_top: Pixels,
 }
 
 struct Installed(Entity<Chrome>);
@@ -122,6 +124,7 @@ impl Chrome {
             sidebar_right: right,
             reserved_right,
             player_bottom: Self::get(cx).player_bottom,
+            title_top: Self::get(cx).title_top,
         };
         let chrome = Self::entity(cx);
         chrome.update(cx, |chrome, cx| {
@@ -145,6 +148,23 @@ impl Chrome {
     /// The extra scroll space needed to bring a page's last item above the player bar.
     pub fn bottom(cx: &App) -> Pixels {
         Self::get(cx).player_bottom
+    }
+
+    /// How far a page runs up under the see-through title bar: what its scroller starts below,
+    /// and what anything fixed to its top moves down by.
+    pub fn top(cx: &App) -> Pixels {
+        Self::get(cx).title_top
+    }
+
+    /// Publishes the title bar's overlap, from the root that places it.
+    pub(crate) fn set_top(top: Pixels, cx: &mut App) {
+        Self::entity(cx).update(cx, |chrome, cx| {
+            if chrome.title_top != top {
+                chrome.title_top = top;
+                cx.notify();
+                cx.refresh_windows();
+            }
+        });
     }
 
     /// Publishes the player bar's overlap after its responsive height has been resolved.

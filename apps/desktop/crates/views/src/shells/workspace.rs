@@ -213,7 +213,7 @@ impl Render for Workspace {
         let top = crate::screens::settings::Layout::of(window, cx);
         let header = self.header.clone().map(|header| match top.measured {
             true => header
-                .cached(StyleRefinement::default().w_full().h(top.top))
+                .cached(StyleRefinement::default().w_full().h(top.header))
                 .into_any_element(),
             false => header.into_any_element(),
         });
@@ -316,6 +316,8 @@ impl Render for Workspace {
                             .min_w_0()
                             .min_h_0()
                             .ml(overlay_width)
+                            // the page runs up under the see-through title bar
+                            .mt(-Chrome::top(cx))
                             .when(overlay, |this| this.overflow_hidden())
                             .when(covered, |this| this.hidden())
                             // A two-finger swipe across the page steps through its history,
@@ -374,7 +376,7 @@ impl Render for Workspace {
                                                 .absolute()
                                                 .left(-overlay_width)
                                                 .right_0()
-                                                .top_0()
+                                                .top(Chrome::top(cx))
                                                 .child(header),
                                         )
                                     })

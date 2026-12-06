@@ -14,6 +14,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- With the see-through player bar on, pages also scroll up under a frosted title bar.
 - A see-through player bar is darker, so it reads over bright pages too.
 - The expanded player's Up next, Lyrics and Related tabs sit at the top of its side column, the sidebar shows as icons over it (Ctrl+B hides it), and the player bar is darker there so it reads over bright covers.
 - The title bar changes with what you are doing: the sidebar runs to the top of the window, the open player puts its tabs and a close button in the bar, and Settings show a Done button and their own search.

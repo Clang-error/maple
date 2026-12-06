@@ -219,6 +219,7 @@ impl Render for HistoryView {
         });
         let page = Scroller::new("history-page", &self.scrollbar)
             .bottom_inset(crate::chrome::Chrome::bottom(cx))
+            .top_inset(crate::chrome::Chrome::top(cx))
             .px(crate::chrome::Chrome::margin(window, cx))
             .pt(inset)
             .pb(inset)

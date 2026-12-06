@@ -24,8 +24,10 @@ pub(crate) struct Layout {
     pub(crate) margin: Pixels,
     /// How wide the content column is.
     pub(crate) width: Pixels,
-    /// How tall the header measured last, which is where a page's title starts.
+    /// Where a page's title starts: under the see-through title bar and the header.
     pub(crate) top: Pixels,
+    /// How tall the header measured last.
+    pub(crate) header: Pixels,
     /// Whether the header has measured itself yet. Until it has, `top` is a guess.
     pub(crate) measured: bool,
 }
@@ -51,7 +53,8 @@ impl Layout {
         Self {
             margin,
             width: (content - margin * 2.).clamp(Pixels::ZERO, COLUMN),
-            top: header.unwrap_or(Pixels::ZERO),
+            top: header.unwrap_or(Pixels::ZERO) + Chrome::top(cx),
+            header: header.unwrap_or(Pixels::ZERO),
             measured: header.is_some(),
         }
     }

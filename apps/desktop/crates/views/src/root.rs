@@ -1434,6 +1434,18 @@ impl Render for Root {
         // under the dark fullscreen coming in and the dark player stays dark over the workspace.
         let parted = self.parted.unwrap_or(theme);
         let bar = ui::snapped(theme.metrics.title_bar, window);
+        // With see-through chrome the workspace's page runs up under the title bar, which is then
+        // painted after the shell so the page passes under its blur.
+        let floating = matches!(self.view, RootView::Workspace)
+            && !show_sign_in
+            && Maple::global(cx).settings.read(cx).player_bar_translucent();
+        crate::chrome::Chrome::set_top(
+            match floating {
+                true => bar,
+                false => Pixels::ZERO,
+            },
+            cx,
+        );
         // While fullscreen opens, the workspace it leaves stays whole under the title bar and the
         // player's ground fades in over it. gpui fades each primitive on its own rather than a
         // subtree as one, so fading the workspace out instead would keep its stacked panels
@@ -1625,15 +1637,22 @@ impl Render for Root {
             })
             // The bar only changes when it is told to, so a frame drawn for the lyrics or the
             // progress bar replays it rather than building it again.
-            .child(
-                self.title_bar.clone().cached(
-                    StyleRefinement::default()
-                        .w_full()
-                        .h(ui::snapped(theme.metrics.title_bar, window))
-                        .flex_none(),
-                ),
-            )
-            .when(!show_sign_in, |this| this.child(shell));
+            .map(|this| {
+                let title_bar = self
+                    .title_bar
+                    .clone()
+                    .cached(StyleRefinement::default().w_full().h(bar).flex_none());
+                match floating {
+                    // the bar keeps its place in the flow and is drawn over the page
+                    true => this
+                        .child(div().w_full().h(bar).flex_none())
+                        .child(shell)
+                        .child(div().absolute().top_0().left_0().w_full().child(title_bar)),
+                    false => this
+                        .child(title_bar)
+                        .when(!show_sign_in, |this| this.child(shell)),
+                }
+            });
         // A closed menu or dialog fades out here, over everything else in the window.
         let root = root.child(self.stage.clone()).child(ui::lingers());
         #[cfg(any(target_os = "linux", target_os = "freebsd"))]

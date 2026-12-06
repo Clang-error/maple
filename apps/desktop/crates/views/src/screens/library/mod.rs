@@ -878,6 +878,7 @@ impl LibraryView {
         Scroller::new("library-uploads", &self.upload_scrollbar)
             .hold()
             .bottom_inset(Chrome::bottom(cx))
+            .top_inset(Chrome::top(cx))
             .py(pad)
             .px(pad + Chrome::margin(window, cx))
             .child(
@@ -905,7 +906,8 @@ impl LibraryView {
     /// the page leaves above the table.
     fn viewport(scroll: &ScrollHandle, lead: Pixels, window: &Window, cx: &App) -> Viewport {
         quantize(scroll, window);
-        let visible = scroll.bounds().size.height;
+        // the band under the see-through title bar is out of view; the inset already moved the rows
+        let visible = scroll.bounds().size.height - Chrome::top(cx);
 
         Viewport::measured(scrolled(scroll) - lead, visible, window).covered(Chrome::bottom(cx))
     }
@@ -1161,6 +1163,7 @@ impl LibraryView {
 
         Scroller::new("library-cards", &self.card_scrollbar)
             .bottom_inset(crate::chrome::Chrome::bottom(cx))
+            .top_inset(crate::chrome::Chrome::top(cx))
             .px(crate::chrome::Chrome::margin(window, cx))
             .py(inset)
             .child(
@@ -1247,6 +1250,7 @@ impl LibraryView {
 
         Scroller::new("library-cards", &self.card_scrollbar)
             .bottom_inset(crate::chrome::Chrome::bottom(cx))
+            .top_inset(crate::chrome::Chrome::top(cx))
             .px(crate::chrome::Chrome::margin(window, cx))
             .py(inset)
             .child(
@@ -1516,6 +1520,7 @@ impl Render for LibraryView {
             (section, Mode::List) if section.listing() => {
                 Scroller::new("library-page", &self.scrollbar)
                     .bottom_inset(crate::chrome::Chrome::bottom(cx))
+                    .top_inset(crate::chrome::Chrome::top(cx))
                     .px(crate::chrome::Chrome::margin(window, cx))
                     .pt(inset)
                     .pb(inset)
@@ -1526,6 +1531,7 @@ impl Render for LibraryView {
             }
             (_, Mode::List) => Scroller::new("library-page", &self.scrollbar)
                 .bottom_inset(crate::chrome::Chrome::bottom(cx))
+                .top_inset(crate::chrome::Chrome::top(cx))
                 .px(crate::chrome::Chrome::margin(window, cx))
                 .when(framed, |this| this.pt(inset))
                 .pb(inset)

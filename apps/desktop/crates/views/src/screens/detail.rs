@@ -963,6 +963,7 @@ impl Render for DetailView {
                 Scroller::new("detail-page", &self.scrollbar)
                     .hold()
                     .bottom_inset(crate::chrome::Chrome::bottom(cx))
+                    .top_inset(crate::chrome::Chrome::top(cx))
                     .px(crate::chrome::Chrome::margin(window, cx))
                     .pt(inset)
                     .pb(inset)

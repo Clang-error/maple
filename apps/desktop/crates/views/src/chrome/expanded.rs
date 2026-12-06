@@ -368,13 +368,14 @@ impl Render for ExpandedPlayer {
         let enlarged = (folded && Maple::global(cx).video.read(cx).showing())
             .then(|| ((content - pad * 2.).max(cover), fits.max(cover)));
         let bottom = Chrome::bottom(cx);
+        let top = Chrome::top(cx);
         let player = div()
             .id("expanded-player")
             .role(Role::Group)
             .aria_label(t!("player-expanded"))
             .absolute()
             .occlude()
-            .top_0()
+            .top(top)
             .left_0()
             .right_0()
             .bottom(bottom)
@@ -417,7 +418,7 @@ impl Render for ExpandedPlayer {
                         Animation::new(Motion::Base.span()).with_easing(ease_out_cubic),
                         move |this, progress| {
                             let off = rise * (1. - progress);
-                            this.top(off).bottom(bottom - off).opacity(progress)
+                            this.top(top + off).bottom(bottom - off).opacity(progress)
                         },
                     )
                     .into_any_element()
