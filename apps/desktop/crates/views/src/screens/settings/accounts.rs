@@ -1,14 +1,16 @@
 use std::path::Path;
+use std::time::{Duration, Instant};
 
 use gpui::accesskit::Role;
 use gpui::prelude::*;
-use gpui::{AnyElement, Context, FontWeight, SharedString, div, px, relative};
+use gpui::{AnyElement, App, Context, FontWeight, SharedString, Window, div, px};
 use i18n::t;
 use music::folders::FolderSelection;
 use music::{AccountChoices, SignIn, StoredAccount};
 use state::{LocalFolder, Maple, Outcome, Scan, SessionState, Toasts};
 use ui::{
-    ActiveTheme as _, Avatar, Button, Initials, Menu, MenuItem, Modal, Popover, Skeleton, Text,
+    ActiveTheme as _, ArrowRing, Avatar, Button, Initials, Menu, MenuItem, Modal, Popover,
+    Skeleton, Spinner, Text,
 };
 
 use super::{Group, SettingsView, Slot};
@@ -33,8 +35,30 @@ const EMPTY_ICON: gpui::Pixels = px(26.);
 const EMPTY_TEXT: gpui::Pixels = px(340.);
 /// How strongly the empty card's badge takes the accent.
 const EMPTY_TINT: f32 = 0.18;
-/// The scan's progress line along the bottom of the Add folder tile.
-const SCAN_LINE: gpui::Pixels = px(3.);
+/// How long a folder's check shows once its part of a scan is done, and the last stretch of
+/// that in which it fades out.
+const CHECKED: Duration = Duration::from_millis(2000);
+const CHECK_FADE: Duration = Duration::from_millis(500);
+/// The check's size, a button icon's.
+const FOLDER_CHECK: gpui::Pixels = px(16.);
+
+/// A folder's part of the running scan, before its ⋯ button: the spinner while the scan still
+/// walks it, then how far its songs are read as a percent and a ring, and a check that fades out
+/// once it is done.
+#[derive(IntoElement)]
+struct FolderScan {
+    id: SharedString,
+    /// `None` while the scan does not cover the folder; inside, its percent once it has a total.
+    progress: Option<Option<u8>>,
+}
+
+/// What a folder's mark remembers between frames: whether it was seen scanning, and when its
+/// part of the scan ended.
+#[derive(Default)]
+struct Scanned {
+    seen: bool,
+    finished: Option<Instant>,
+}
 
 /// Which sign-in methods the account card offers. Anonymous never appears there, and a stored
 /// account is asked for nothing.
@@ -461,9 +485,6 @@ impl SettingsView {
             (None, Some(took)) => Some(t!("settings-scan-done", seconds = text::lapsed(took))),
             (None, None) => None,
         };
-        let fraction = scanning
-            .and_then(|progress| progress.percent())
-            .map(|percent| percent as f32 / 100.);
 
         let busy = scanning.is_some();
         let count = folders.len() + 1;
@@ -497,24 +518,6 @@ impl SettingsView {
                     .flex_none()
                     .text_color(theme.muted_foreground)
                     .text_size(theme.text(Text::Label))
-            }))
-            .children(scanning.map(|_| {
-                // a walk with no total yet shows an empty track
-                div()
-                    .absolute()
-                    .left_0()
-                    .right_0()
-                    .bottom(-SCAN_LINE)
-                    .h(SCAN_LINE)
-                    .rounded_full()
-                    .bg(theme.secondary)
-                    .child(
-                        div()
-                            .h_full()
-                            .w(relative(fraction.unwrap_or(0.)))
-                            .rounded_full()
-                            .bg(theme.primary),
-                    )
             }));
         tiles.push(super::rows::tile(row, cx));
         super::rows::tiles_done(cx);
@@ -551,6 +554,10 @@ impl SettingsView {
             }
             (FolderSelection::Whole, None) => None,
         };
+        let progress = Scan::global(cx)
+            .read(cx)
+            .folder(&folder.path)
+            .map(|progress| progress.percent());
         let key = self.account_key(&format!("folder-{path}"));
         let open_path = path.clone();
         let rescan = folder.path.clone();
@@ -605,6 +612,10 @@ impl SettingsView {
                         .text_size(theme.text(Text::Small))
                     })),
             )
+            .child(FolderScan {
+                id: SharedString::from(format!("local-folder-scan-{path}")),
+                progress,
+            })
             .child(
                 Popover::new(key, self.popovers.clone())
                     .button(
@@ -1005,4 +1016,78 @@ fn badge_pill(label: SharedString, premium: bool, theme: &ui::Theme) -> impl Int
             true => pill.bg(theme.primary).text_color(theme.primary_foreground),
             false => pill.bg(theme.muted).text_color(theme.muted_foreground),
         })
+}
+
+impl RenderOnce for FolderScan {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let theme = *cx.theme();
+        let state = window.use_keyed_state(
+            SharedString::from(format!("{}-scanned", self.id)),
+            cx,
+            |_, _| Scanned::default(),
+        );
+        // a folder whose songs are all read is done, though the scan still runs for the others
+        let running = self.progress.filter(|percent| *percent != Some(100));
+        let finished = state.update(cx, |state, _| {
+            match running {
+                Some(_) => {
+                    state.seen = true;
+                    state.finished = None;
+                }
+                None if state.seen && state.finished.is_none() => {
+                    state.finished = Some(Instant::now())
+                }
+                None => {}
+            }
+            state.finished
+        });
+        let mark = div()
+            .id(self.id.clone())
+            .role(Role::ProgressIndicator)
+            .flex()
+            .flex_none()
+            .items_center()
+            .gap_2();
+
+        match (running, finished) {
+            (Some(None), _) => mark
+                .aria_label(t!("settings-scan-walking"))
+                .child(Spinner::new(SharedString::from(format!(
+                    "{}-spinner",
+                    self.id
+                ))))
+                .into_any_element(),
+            (Some(Some(percent)), _) => mark
+                .aria_label(t!("unit-percent", value = percent))
+                .child(
+                    div()
+                        .text_size(theme.text(Text::Label))
+                        .text_color(theme.muted_foreground)
+                        .child(t!("unit-percent", value = percent)),
+                )
+                .child(
+                    ArrowRing::new(
+                        SharedString::from(format!("{}-ring", self.id)),
+                        Some(f32::from(percent) / 100.),
+                    )
+                    .plain()
+                    .color(theme.primary),
+                )
+                .into_any_element(),
+            (None, Some(at)) if at.elapsed() < CHECKED => {
+                let left = (CHECKED - at.elapsed()).as_secs_f32();
+                window.request_animation_frame();
+                mark.aria_label(t!("settings-folder-scanned"))
+                    .opacity((left / CHECK_FADE.as_secs_f32()).min(1.))
+                    .child(
+                        gpui::svg()
+                            .path(icons::path("icons/check.svg"))
+                            .size(FOLDER_CHECK)
+                            .text_color(theme.primary),
+                    )
+                    .into_any_element()
+            }
+            _ => div().into_any_element(),
+        }
+    }
 }

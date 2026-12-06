@@ -73,18 +73,21 @@ pub(super) struct Look {
 /// and the Rescan button drops every folder, which is what makes it thorough.
 pub fn scan(roots: &[PathBuf], cache_dir: &Path, index: &Index) -> Scanned {
     let started = std::time::Instant::now();
-    let progress = progress::start();
+    let progress = progress::start(roots);
     let mut scanned = Scanned::default();
     let remembered = index.load();
 
     let mut files = Vec::new();
     let mut folders = Vec::new();
     let mut reached = Vec::new();
-    for root in roots {
+    for (index, root) in roots.iter().enumerate() {
+        let before = files.len() + folders.len();
         if root.is_dir() {
             reached.push(root.clone());
             walk(root, &remembered, &mut files, &mut folders, &progress);
         }
+        // a folder's count covers its files and its folders, as the scan's own does
+        progress.walked(index, files.len() + folders.len() - before);
     }
     let found = files.len();
     // Every folder is looked at again for an artist portrait, so the count covers both passes
@@ -171,7 +174,7 @@ fn read_tags(
                 fresh: true,
             }),
         };
-        progress.read();
+        progress.read(&found.path);
         reading
     })
 }
@@ -276,7 +279,7 @@ fn look_at_folders(
                         .flatten(),
                 ),
             };
-            progress.read();
+            progress.read(&folder.path);
             Look {
                 path: folder.path.clone(),
                 mtime: folder.mtime,
@@ -826,7 +829,7 @@ mod tests {
             &Remembered::default(),
             &mut found,
             &mut folders,
-            &crate::progress::start(),
+            &crate::progress::start(&[]),
         );
 
         let paths: Vec<PathBuf> = found.into_iter().map(|file| file.path).collect();

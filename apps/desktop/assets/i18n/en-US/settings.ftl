@@ -417,6 +417,7 @@ settings-folder-more = More for this folder
 settings-local-empty-title = Play music from this computer
 settings-local-empty = Add the folders you keep music in. Maple finds the songs and lists them in your library under On this computer.
 settings-scan-walking = Scanning…
+settings-folder-scanned = Scanned
 settings-scan-done = Done in { $seconds }s
 
 # A nightly's version followed by the shortened hash of the commit it was built from.

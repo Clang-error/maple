@@ -50,6 +50,7 @@ pub struct ArrowRing {
     color: Option<Hsla>,
     arrow: Option<Hsla>,
     backdrop: Option<Hsla>,
+    plain: bool,
 }
 
 impl ArrowRing {
@@ -61,6 +62,7 @@ impl ArrowRing {
             color: None,
             arrow: None,
             backdrop: None,
+            plain: false,
         }
     }
 
@@ -74,6 +76,12 @@ impl ArrowRing {
     /// The colour of the arrow alone.
     pub fn arrow(mut self, color: Hsla) -> Self {
         self.arrow = Some(color);
+        self
+    }
+
+    /// Leaves the arrow out, for a ring that only measures how far some work has got.
+    pub fn plain(mut self) -> Self {
+        self.plain = true;
         self
     }
 
@@ -91,7 +99,7 @@ impl RenderOnce for ArrowRing {
         let color = self.color.unwrap_or(theme.muted_foreground);
         let look = Look {
             ring: color,
-            arrow: self.arrow.unwrap_or(color),
+            arrow: (!self.plain).then(|| self.arrow.unwrap_or(color)),
             track: theme.muted_foreground.opacity(TRACK),
             backdrop: self.backdrop,
         };
@@ -114,7 +122,8 @@ impl RenderOnce for ArrowRing {
 #[derive(Clone, Copy)]
 struct Look {
     ring: Hsla,
-    arrow: Hsla,
+    /// The arrow's colour, or `None` for a plain ring.
+    arrow: Option<Hsla>,
     track: Hsla,
     backdrop: Option<Hsla>,
 }
@@ -308,11 +317,14 @@ fn paint(bounds: Bounds<Pixels>, arc: Arc, look: Look, window: &mut Window) {
     if sweep > 0. && look.ring.a > 0. {
         stroke_arc(&at, start, sweep, width, look.ring, window);
     }
-    stroke(&[at(12., 8.), at(12., 16.)], width, look.arrow, window);
+    let Some(arrow) = look.arrow else {
+        return;
+    };
+    stroke(&[at(12., 8.), at(12., 16.)], width, arrow, window);
     stroke(
         &[at(8., 12.), at(12., 16.), at(16., 12.)],
         width,
-        look.arrow,
+        arrow,
         window,
     );
 }
