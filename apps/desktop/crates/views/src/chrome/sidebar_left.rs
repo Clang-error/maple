@@ -129,6 +129,11 @@ pub(crate) struct SidebarLeft {
     lift: ui::HoverFade,
     /// Where `lift` stood at the last render, which keeps the sidebar raised while it shrinks.
     risen: f32,
+    /// How far a closed sidebar has come back as the rail, eased, so it grows in from the edge
+    /// and shrinks away again.
+    appear: ui::HoverFade,
+    /// Where `appear` stood at the last render.
+    shown: f32,
     pinned_open: bool,
     dropping: bool,
     drop_gap: Option<usize>,
@@ -207,6 +212,8 @@ impl SidebarLeft {
             peeking: None,
             lift: ui::HoverFade::new(ui::Motion::Base.span()),
             risen: 0.,
+            appear: ui::HoverFade::new(ui::Motion::Base.span()),
+            shown: 0.,
             pinned_open,
             dropping: false,
             drop_gap: None,
@@ -275,6 +282,11 @@ impl SidebarLeft {
         self.glimpse && self.closed()
     }
 
+    /// Whether a closed sidebar is shown as the rail or still growing in or shrinking away.
+    fn present(&self) -> bool {
+        self.floating() || (self.closed() && self.shown > 0.)
+    }
+
     /// Whether a hover can lift the sidebar: it stands as the rail, or is closed and comes back
     /// as one first.
     fn reachable(&self) -> bool {
@@ -298,7 +310,7 @@ impl SidebarLeft {
     /// or shrinking, or a closed one brought back as the rail. The workspace then draws it after
     /// the page, under the player bar, and keeps the rail's width free for it.
     pub fn raised(&self) -> bool {
-        self.growing() || self.floating()
+        self.growing() || self.present()
     }
 
     /// How opaque the rows' labels are: they fade in as a raised sidebar grows and out as it
@@ -521,6 +533,8 @@ impl SidebarLeft {
             self.held = false;
             self.peeking = None;
             self.lift = ui::HoverFade::new(ui::Motion::Base.span());
+            self.appear = ui::HoverFade::new(ui::Motion::Base.span());
+            self.shown = 0.;
             self.risen = 0.;
         }
         self.grabbed.get_or_insert((self.width, self.rail));
@@ -1008,6 +1022,8 @@ impl Render for SidebarLeft {
         let was_raised = self.raised();
         self.lift.set(self.lifted());
         self.risen = self.lift.level(window, cx);
+        self.appear.set(self.floating());
+        self.shown = self.appear.level(window, cx);
         let lifted = self.raised();
         // The workspace places a raised sidebar apart from the column, so it redraws on a flip.
         if lifted != was_raised {
@@ -1015,7 +1031,14 @@ impl Render for SidebarLeft {
         }
         // The edge drags past the rail to zero, so a drag can close the sidebar.
         let breadth = match lifted {
-            true => self.rail_width + (self.width - self.rail_width) * self.risen,
+            true => {
+                // a closed sidebar first grows from the edge to the rail
+                let rail = match self.closed() {
+                    true => self.rail_width * self.shown,
+                    false => self.rail_width,
+                };
+                rail + (self.width - self.rail_width) * self.risen
+            }
             false => self.breadth(),
         };
         let panel = Panel::new("sidebar-left", Side::Left, breadth)
@@ -1052,7 +1075,8 @@ impl Render for SidebarLeft {
                 }
                 cx.notify();
             }))
-            .when(!self.is_open() && !self.floating(), |this| this.hidden())
+            .when(!self.is_open() && !self.present(), |this| this.hidden())
+            .when(self.closed(), |this| this.opacity(self.shown))
             // Over the expanded player the rail sits bare on the cover's wash, with no edge;
             // lifted over it, the full sidebar is glass so the player shows through.
             .map(|this| match (self.player, lifted) {
@@ -1071,7 +1095,7 @@ impl Render for SidebarLeft {
             .when(lifted, |this| this.occlude().h_full().shadow_lg())
             // Resting on the rail lifts the full sidebar, and a click on its empty space keeps
             // it there or lowers it again.
-            .when(folded || self.floating(), |this| {
+            .when(folded || self.present(), |this| {
                 this.on_hover(
                     cx.listener(|this, hovered: &bool, _, cx| this.point(false, *hovered, cx)),
                 )
@@ -1140,7 +1164,7 @@ impl Render for SidebarLeft {
             .children(self.menu(cx));
 
         // A closed sidebar leaves only a strip along the window's edge, which brings it back.
-        if self.closed() && !self.floating() {
+        if self.closed() && !self.present() {
             return div()
                 .id("sidebar-left-reach")
                 .h_full()
