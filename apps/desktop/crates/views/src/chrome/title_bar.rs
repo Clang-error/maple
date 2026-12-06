@@ -140,6 +140,13 @@ impl TitleBar {
             .detach();
         cx.observe(&Maple::global(cx).session.clone(), |_, _, cx| cx.notify())
             .detach();
+        // the notice chips beside the account follow the update and the system requirements
+        cx.observe(&Maple::global(cx).updates.clone(), |_, _, cx| cx.notify())
+            .detach();
+        cx.observe(&Maple::global(cx).requirements.clone(), |_, _, cx| {
+            cx.notify()
+        })
+        .detach();
         // The "Playing from" label follows the queue, not the playback clock, which ticks.
         cx.observe(&Maple::global(cx).queue.clone(), |_, _, cx| cx.notify())
             .detach();
@@ -297,7 +304,9 @@ impl TitleBar {
             .flex_none()
             .items_center()
             .occlude()
+            .gap_1()
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .children(super::notice::chips(&self.popovers, cx))
             .child(self.account_menu.picker(&self.popovers, cx))
     }
 

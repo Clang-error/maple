@@ -26,7 +26,6 @@ pub(crate) use expanded::{
     Expanded, ExpandedPlayer, ExpandedTab, ExpandedWash, shown as expanded_shown,
 };
 pub(crate) use members::Members;
-pub(crate) use notice::AppNotice;
 pub(crate) use output_picker::OutputPicker;
 pub(crate) use player_bar::PlayerBar;
 pub(crate) use session::{SessionCode, SessionJoin};

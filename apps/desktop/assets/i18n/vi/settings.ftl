@@ -383,13 +383,10 @@ pace-quick = Nhanh
 saver-off = Tắt
 
 update-available = Đã có Maple { $version }
-update-detail = Bạn đang dùng { $running }. Xem những thay đổi hoặc cập nhật ngay.
-update-detail-notes = Bạn đang dùng { $running }. Xem những thay đổi, rồi cập nhật Maple theo cách bạn đã cài đặt.
 update-notes = Có gì mới
 update-now = Cập nhật
 update-working = Đang tải xuống bản cập nhật…
 update-failed = Không thể cài đặt bản cập nhật. Hãy thử lại từ trang phát hành.
-update-never = Không kiểm tra cập nhật
 notice-never = Không hiển thị lại
 requirement-audio-bridge-title = Maple không thể kết nối với máy chủ âm thanh
 requirement-audio-bridge = { $server ->

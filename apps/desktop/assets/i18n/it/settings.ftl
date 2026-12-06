@@ -313,13 +313,10 @@ pace-quick = Veloce
 saver-off = Disattivato
 
 update-available = Maple { $version } disponibile
-update-detail = Stai usando { $running }. Leggi cosa è cambiato, o aggiorna ora.
-update-detail-notes = Stai usando { $running }. Leggi cosa è cambiato, poi aggiorna Maple come l'hai installata.
 update-notes = Novità
 update-now = Aggiorna
 update-working = Scaricamento aggiornamento in corso…
 update-failed = Impossibile installare l'aggiornamento. Riprova dalla pagina delle release.
-update-never = Non cercare aggiornamenti
 notice-never = Non mostrare più
 requirement-audio-bridge-title = Maple non riesce a raggiungere il server audio
 requirement-audio-bridge = { $server ->

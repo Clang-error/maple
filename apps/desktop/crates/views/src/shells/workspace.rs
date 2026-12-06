@@ -12,8 +12,8 @@ use ui::{
 };
 
 use crate::chrome::{
-    AppNotice, Chrome, Expanded, ExpandedPlayer, PlayerBar, SettingsRail, SidebarLeft,
-    SidebarRight, SwipeCue, TitleBarOptions,
+    Chrome, Expanded, ExpandedPlayer, PlayerBar, SettingsRail, SidebarLeft, SidebarRight, SwipeCue,
+    TitleBarOptions,
 };
 use crate::shared::menus::CardMenu;
 use crate::shells::Shell;
@@ -38,7 +38,6 @@ pub(crate) struct Workspace {
     /// The expanded player, drawn over the content area while it is open.
     expanded: Entity<ExpandedPlayer>,
     card_menu: Entity<CardMenu>,
-    notice: Entity<AppNotice>,
     swipe_cue: Entity<SwipeCue>,
     content: AnyView,
     /// A screen's own header, floated over the top of the page and outside its transition.
@@ -78,7 +77,6 @@ impl Workspace {
             sidebar_right,
             expanded,
             card_menu: CardMenu::entity(cx),
-            notice: cx.new(AppNotice::new),
             swipe_cue: cx.new(SwipeCue::new),
             content,
             header: None,
@@ -583,10 +581,7 @@ impl Render for Workspace {
                             .cached(StyleRefinement::default().w_full().h(bar_height)),
                     ),
             )
-            // Deferred so the cards sit above the sidebars' resize grips. The root draws the
-            // dialogs after the shell, so those still cover them.
             .children(dialog)
-            .child(deferred(self.notice.clone()))
             .child(self.card_menu.clone())
     }
 }

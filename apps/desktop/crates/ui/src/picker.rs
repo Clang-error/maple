@@ -35,6 +35,7 @@ pub struct Picker {
     /// Draws a labelled trigger without its outline, like the icon buttons around it.
     ghost: bool,
     filled: bool,
+    chip: bool,
     width: Pixels,
     left: bool,
     sticky: bool,
@@ -68,6 +69,7 @@ impl Picker {
             small: true,
             ghost: false,
             filled: false,
+            chip: false,
             width: Self::REGULAR,
             left: false,
             sticky: false,
@@ -150,6 +152,13 @@ impl Picker {
     }
 
     /// Drops the outline of a labelled trigger, for one that sits among ghost buttons.
+    /// A full-round tonal trigger, for a status that opens a panel, such as the title bar's
+    /// update chip.
+    pub fn chip(mut self) -> Self {
+        self.chip = true;
+        self
+    }
+
     pub fn ghost(mut self) -> Self {
         self.ghost = true;
         self
@@ -237,6 +246,7 @@ impl RenderOnce for Picker {
             small,
             ghost,
             filled,
+            chip,
             width,
             left,
             sticky,
@@ -276,6 +286,7 @@ impl RenderOnce for Picker {
             .when(small, Button::small)
             .when(ghost, Button::ghost)
             .when(filled, |button| button.tonal().rounded(theme.radius))
+            .when(chip, Button::tonal)
             .when_some(name.clone(), Button::name)
             .when_some(leading, Button::leading)
             .when_some(tooltip, |button, key| match above {

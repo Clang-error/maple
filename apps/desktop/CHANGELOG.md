@@ -31,6 +31,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The YouTube Music player bar's play button takes the colour of the cover; in the Material 3 layout it rounds into a circle while a song plays.
 - The like and dislike buttons in the YouTube Music player bar now sit beside the playback controls as a connected pair, and pop when you rate a song.
 - The Account page shows your profile, your other accounts and Add account as one group, and each music folder as its own tile with Open, Rescan and Remove in its menu.
+- A new version shows as an Update chip in the title bar instead of a card over the sidebar; it opens the offer with one action and Later, shows the download, then Restart to update. Missing system requirements show there too.
 - The haze under the see-through title bar fades evenly into the page instead of reading as a band.
 
 ### Fixed

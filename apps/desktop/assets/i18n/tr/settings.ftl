@@ -312,13 +312,10 @@ pace-quick = Hızlı
 saver-off = Kapalı
 
 update-available = Maple { $version } çıktı
-update-detail = { $running } sürümünü kullanıyorsun. Nelerin değiştiğini oku ya da şimdi güncelle.
-update-detail-notes = { $running } sürümünü kullanıyorsun. Nelerin değiştiğini oku, sonra Maple'yı kurduğun yoldan güncelle.
 update-notes = Yenilikler
 update-now = Güncelle
 update-working = Güncelleme indiriliyor…
 update-failed = Güncelleme kurulamadı. Yayınlar sayfasından yeniden dene.
-update-never = Güncellemeleri denetleme
 notice-never = Bir daha gösterme
 requirement-audio-bridge-title = Maple ses sunucuna ulaşamıyor
 requirement-audio-bridge = { $server ->
