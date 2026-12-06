@@ -19,7 +19,7 @@ Your library, your playlists and the music on your disk, in one fast app.
 
 <br>
 
-<img src=".github/screenshots/player.png" alt="Maple's expanded player, with the cover, Up next and lyrics" width="100%">
+<img src=".github/screenshots/home.png" alt="Maple's Home page, with quick picks, your library and the player bar" width="100%">
 
 </div>
 
@@ -59,11 +59,6 @@ Your library, your playlists and the music on your disk, in one fast app.
 </table>
 
 <br>
-
-<div align="center">
-  <img src=".github/screenshots/home.png" alt="Home, with mixes and recommendations" width="49%">
-  <img src=".github/screenshots/library.png" alt="The library with playlists and local files" width="49%">
-</div>
 
 ## Install
 
