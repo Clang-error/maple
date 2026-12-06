@@ -902,7 +902,8 @@ impl Render for SidebarLeft {
 
         // Settings take over the sidebar: the music navigation and the pins give way to the
         // settings rail until the listener goes back to the music.
-        let in_settings = self.trail.read(cx).current().in_settings();
+        // over the expanded player the rail stays the music's, even with settings behind it
+        let in_settings = self.trail.read(cx).current().in_settings() && !self.player;
         let rows = match in_settings {
             true => self.settings_rail(cx),
             false => {

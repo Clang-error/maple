@@ -11,9 +11,9 @@ use ui::TrafficLightControls;
 use ui::WindowControls;
 use ui::{ActiveTheme as _, Button, Popovers, Spinner, Text};
 
+use crate::chrome::SidebarRight;
 use crate::chrome::account_menu::AccountMenu;
 use crate::chrome::downloads::DownloadsButton;
-use crate::chrome::{Expanded, SidebarRight};
 use crate::shared::powerbar::Powerbar;
 use i18n::t;
 use input::{Refresh, TogglePowerbar};
@@ -336,7 +336,7 @@ impl TitleBar {
 
 impl TitleBar {
     /// The start of the bar for `mode`: the history buttons at the sidebar's edge, the way out
-    /// of settings, or the player's close button and where its music comes from.
+    /// of settings, or where the player's music comes from.
     fn lead(&mut self, mode: Mode, narrow: bool, cx: &mut Context<Self>) -> AnyElement {
         let theme = *cx.theme();
         let lead = div().flex().flex_none().items_center().gap_1();
@@ -365,30 +365,22 @@ impl TitleBar {
                     .shown_queue(cx)
                     .origin(cx)
                     .and_then(|origin| origin.name);
-                lead.min_w_0()
-                    .child(stopping(
-                        Button::new("player-close")
-                            .ghost()
-                            .small()
-                            .icon("icons/chevron-down.svg")
-                            .tooltip("player-collapse")
-                            .on_click(|_, _, cx| Expanded::close(cx)),
-                    ))
-                    .child(
-                        div()
-                            .min_w_0()
-                            .max_w(match narrow {
-                                true => FROM_MAX_NARROW,
-                                false => FROM_MAX,
-                            })
-                            .truncate()
-                            .text_size(theme.text(Text::Small))
-                            .text_color(theme.muted_foreground)
-                            .child(match from {
-                                Some(name) => format!("{} {name}", t!("player-playing-from")),
-                                None => t!("player-playing-from-queue").to_string(),
-                            }),
-                    )
+                // the player bar's own toggle closes the player, so the bar needs no close here
+                lead.min_w_0().px_2().child(
+                    div()
+                        .min_w_0()
+                        .max_w(match narrow {
+                            true => FROM_MAX_NARROW,
+                            false => FROM_MAX,
+                        })
+                        .truncate()
+                        .text_size(theme.text(Text::Small))
+                        .text_color(theme.muted_foreground)
+                        .child(match from {
+                            Some(name) => format!("{} {name}", t!("player-playing-from")),
+                            None => t!("player-playing-from-queue").to_string(),
+                        }),
+                )
             }
         };
         lead.into_any_element()

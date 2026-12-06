@@ -14,12 +14,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- A see-through player bar is darker, so it reads over bright pages too.
 - The expanded player's Up next, Lyrics and Related tabs sit at the top of its side column, the sidebar shows as icons over it (Ctrl+B hides it), and the player bar is darker there so it reads over bright covers.
 - The title bar changes with what you are doing: the sidebar runs to the top of the window, the open player puts its tabs and a close button in the bar, and Settings show a Done button and their own search.
 - The like and dislike buttons in the YouTube Music player bar now sit beside the playback controls as a connected pair, and pop when you rate a song.
 
 ### Fixed
 
+- Opening search no longer blurs the player bar, and the empty search shows what you can search for.
+- The sidebar over the expanded player keeps the music pages, even with settings open behind it.
 - Escape closes the expanded player even when a song list is open behind it.
 - A song whose download breaks halfway is picked up again from where it stopped, instead of being skipped.
 - Playback waits for the network and carries on when it comes back, instead of stopping at the next song.
