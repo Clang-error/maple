@@ -39,6 +39,8 @@ jobs:
             os: windows-latest
             arch: x64compatible
             setup: Maple-Setup
+          - target: x86_64-unknown-linux-gnu
+            os: ubuntu-22.04
     steps:
       - uses: actions/checkout@v7
 
@@ -64,6 +66,18 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force -Path "$env:DEV_DRIVE/target" | Out-Null
           New-Item -ItemType Junction -Path target -Target "$env:DEV_DRIVE/target" | Out-Null
+
+      # ubuntu-22.04 is the oldest runner, so the AppImage runs on distributions with an older glibc.
+      - name: system dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential pkg-config cmake mold patchelf file desktop-file-utils \
+            libasound2-dev libfontconfig1-dev libfreetype-dev \
+            libx11-dev libxcb1-dev libxcursor-dev libxi-dev \
+            libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev \
+            libvulkan-dev libdbus-1-dev
 
       - name: rust toolchain
         shell: bash
@@ -140,6 +154,60 @@ jobs:
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "scripts/windows/maple.iss"
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed with exit code $LASTEXITCODE" }
           Copy-Item "target/${{ matrix.target }}/release/maple.exe" "dist/maple-$env:TAG-windows-x64.exe"
+
+      # The updater replaces a running AppImage with the release's maple-vX.Y.Z-x86_64.AppImage.
+      - name: build the AppImage
+        if: runner.os == 'Linux'
+        shell: bash
+        env:
+          # The runner images carry no libfuse2, so every AppImage tool has to unpack itself.
+          APPIMAGE_EXTRACT_AND_RUN: 1
+          ARCH: x86_64
+        run: |
+          set -euo pipefail
+          number="${TAG#v}"
+          base=https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous
+          curl -fsSL -o "$RUNNER_TEMP/linuxdeploy" "$base/linuxdeploy-$ARCH.AppImage"
+          base=https://github.com/AppImage/appimagetool/releases/download/continuous
+          curl -fsSL -o "$RUNNER_TEMP/appimagetool" "$base/appimagetool-$ARCH.AppImage"
+          chmod +x "$RUNNER_TEMP/linuxdeploy" "$RUNNER_TEMP/appimagetool"
+
+          mkdir -p AppDir/usr/bin AppDir/usr/share/icons dist "$RUNNER_TEMP/desktop"
+          cp target/${{ matrix.target }}/release/maple AppDir/usr/bin/maple
+          jq -n --arg version "$number" --arg commit "$GITHUB_SHA" \
+            '{version: $version, channel: "stable", commit: $commit}' > AppDir/usr/bin/maple-build.json
+          cp -R assets/linux/icons/hicolor AppDir/usr/share/icons/
+
+          entry="$RUNNER_TEMP/desktop/maple.desktop"
+          cp assets/linux/maple.desktop "$entry"
+          printf 'X-AppImage-Name=Maple\nX-AppImage-Arch=%s\nX-AppImage-Version=%s\n' "$ARCH" "$number" >> "$entry"
+          desktop-file-validate "$entry"
+          "$RUNNER_TEMP/linuxdeploy" --appdir AppDir --executable AppDir/usr/bin/maple \
+            --desktop-file "$entry" --icon-file assets/linux/maple.svg
+          # appimagetool takes the image's icon only from a PNG at the top of the AppDir.
+          cp assets/linux/icons/hicolor/256x256/apps/maple.png AppDir/maple.png
+          # The Vulkan loader must be the host's, the one that finds the host's driver.
+          rm -f AppDir/usr/lib/libvulkan.so.1*
+
+          doc=AppDir/usr/share/doc/maple
+          mkdir -p "$doc/icons"
+          cp COPYING "$doc/LICENSE"
+          cp THIRD-PARTY.md "$doc/"
+          cp assets/fonts/LICENSE.txt "$doc/LICENSE.Inter"
+          cp assets/icons/LICENSE "$doc/icons/LICENSE"
+          for licence in assets/icons/*/LICENSE; do
+            cp "$licence" "$doc/icons/LICENSE.$(basename "$(dirname "$licence")")"
+          done
+
+          image="maple-$TAG-$ARCH.AppImage"
+          # appimagetool would copy a VERSION from the environment over the desktop file's number.
+          env -u VERSION "$RUNNER_TEMP/appimagetool" AppDir "dist/$image"
+          # check the image unpacks with the app inside and no Vulkan loader of its own
+          check="$RUNNER_TEMP/check"
+          mkdir -p "$check"
+          (cd "$check" && "$OLDPWD/dist/$image" --appimage-extract > /dev/null)
+          test -x "$check/squashfs-root/usr/bin/maple"
+          test ! -e "$check/squashfs-root/usr/lib/libvulkan.so.1"
 
       - uses: actions/upload-artifact@v7
         with:
