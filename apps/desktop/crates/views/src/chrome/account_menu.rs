@@ -29,6 +29,10 @@ const ROW_PAD: Pixels = px(12.);
 /// A tile's height, padding and the gap between tiles.
 const TILE: Pixels = px(84.);
 const TILE_PAD: Pixels = px(12.);
+/// The chevron a quick tile shows under the pointer, and how far it reaches into the tile's
+/// padding so it sits in the corner.
+const TILE_OPEN: Pixels = px(24.);
+const TILE_OPEN_PULL: Pixels = px(4.);
 const TILE_GAP: Pixels = px(8.);
 /// The profile pictures: yours in the card at the top, another account's in its row.
 const AVATAR: Pixels = px(40.);
@@ -258,6 +262,7 @@ impl AccountMenu {
                     },
                     t!("settings-player-style"),
                     false,
+                    leave(|cx| navigate(Destination::Settings(SettingsPage::PlayerBar), cx)),
                     &theme,
                 )
                 .on_click(move |_, _, cx| {
@@ -278,6 +283,7 @@ impl AccountMenu {
                     current_theme,
                     t!("account-theme"),
                     false,
+                    leave(|cx| navigate(Destination::Settings(SettingsPage::Appearance), cx)),
                     &theme,
                 )
                 .on_click(leave(|cx| {
@@ -291,6 +297,7 @@ impl AccountMenu {
                     t!("settings-equalizer"),
                     on_off(equalizer),
                     equalizer,
+                    leave(|cx| navigate(Destination::Equalizer, cx)),
                     &theme,
                 )
                 .on_click(move |_, _, cx| {
@@ -309,6 +316,7 @@ impl AccountMenu {
                     t!("player-tab-lyrics"),
                     on_off(lyrics),
                     lyrics,
+                    leave(|cx| navigate(Destination::Settings(SettingsPage::Lyrics), cx)),
                     &theme,
                 )
                 .on_click(move |_, _, cx| {
@@ -325,6 +333,7 @@ impl AccountMenu {
                     output,
                     t!("settings-output-device"),
                     false,
+                    leave(|cx| navigate(Destination::Settings(SettingsPage::Sound), cx)),
                     &theme,
                 )
                 .on_click(leave(|cx| {
@@ -338,6 +347,7 @@ impl AccountMenu {
                     t!("player-sessions"),
                     t!("account-listen-together"),
                     false,
+                    leave(|cx| navigate(Destination::Settings(SettingsPage::Sessions), cx)),
                     &theme,
                 )
                 .on_click(move |_, window, cx| {
@@ -435,14 +445,16 @@ fn page_row(
         .child(div().truncate().child(label))
 }
 
-/// A quick-settings tile: its icon above its value and what it sets. A tile that is `on` takes
-/// the accent.
+/// A quick-settings tile: its icon above its value and what it sets, taking the accent while it
+/// is `on`. Under the pointer it shows a chevron that `open`s the tile's own page of Settings,
+/// while a click anywhere else on it acts.
 fn tile(
     id: &'static str,
     icon: &'static str,
     value: SharedString,
     detail: SharedString,
     on: bool,
+    open: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     theme: &Theme,
 ) -> Stateful<Div> {
     let fill = match on {
@@ -467,7 +479,33 @@ fn tile(
         .bg(fill)
         .cursor_pointer()
         .hover(move |this| this.bg(hover))
-        .child(glyph(icon, theme.popover_foreground, theme))
+        .group(id)
+        .child(
+            div()
+                .flex()
+                .items_start()
+                .justify_between()
+                .child(glyph(icon, theme.popover_foreground, theme))
+                .child(
+                    div()
+                        .opacity(0.)
+                        .group_hover(id, |this| this.opacity(1.))
+                        // the tile's own click waits for a press that started on it
+                        .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                        .child(
+                            ui::Button::new(SharedString::from(format!("{id}-open")))
+                                .ghost()
+                                .small()
+                                .icon("icons/chevron-right.svg")
+                                .tooltip("account-open-settings")
+                                .size(TILE_OPEN)
+                                .px_0()
+                                .mt(-TILE_OPEN_PULL)
+                                .mr(-TILE_OPEN_PULL)
+                                .on_click(open),
+                        ),
+                ),
+        )
         .child(
             div()
                 .flex()

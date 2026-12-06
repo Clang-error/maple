@@ -256,5 +256,6 @@ account-off = Off
 account-listen-together = Listen together
 account-all-settings = All settings
 account-theme = Theme
+account-open-settings = Open in Settings
 confirm-sign-out-title = Sign out?
 confirm-sign-out = You will need to sign in again to see your library and recommendations.

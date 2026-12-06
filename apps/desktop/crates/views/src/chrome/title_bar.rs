@@ -25,6 +25,8 @@ const SYSTEM_ZOOMS: bool = cfg!(target_os = "windows");
 const SEGMENT_RULE: Pixels = px(1.);
 /// How far the bar's controls fade while Settings hold them.
 const LOCKED: f32 = 0.4;
+/// The bar's haze fades evenly from the window's edge to the page, a gradient rather than a band.
+const HAZE_CURVE: f32 = 1.;
 /// The least room either half of the bar's middle keeps beside the search field, so centring
 /// the field never squeezes the history buttons or the page controls.
 const MIN_SIDE: Pixels = px(120.);
@@ -490,12 +492,13 @@ impl Render for TitleBar {
             .when(
                 floating && mode != Mode::Player && (ui::effects() || !theme.transparent),
                 |this| {
-                    this.relative().child(ui::veil(
+                    this.relative().child(ui::veil_curved(
                         ui::VeilEdge::Top,
                         height,
                         ui::BAR_BLUR,
                         theme.background,
                         radius,
+                        HAZE_CURVE,
                         window,
                     ))
                 },
