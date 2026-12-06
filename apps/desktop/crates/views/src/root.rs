@@ -331,10 +331,6 @@ impl Root {
         let wash = cx.new(|cx| ExpandedWash::new(playback.clone(), cx));
         let stage = cx.new(|cx| VideoPicture::new(true, cx));
         cx.subscribe(&title_bar, |this, _, event, cx| match event {
-            TitleBarEvent::ToggleSidebar => this
-                .shells
-                .workspace
-                .update(cx, |workspace, cx| workspace.toggle_sidebar(cx)),
             TitleBarEvent::ToggleSidebarRight => match Expanded::is_open(cx) {
                 true => Expanded::toggle_fold(cx),
                 false => this

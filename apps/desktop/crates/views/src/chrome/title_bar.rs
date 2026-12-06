@@ -63,7 +63,6 @@ const TRAFFIC_LIGHTS_SPAN: f32 = 65.;
 #[derive(Clone, PartialEq)]
 pub(crate) struct TitleBarOptions {
     pub navigation: bool,
-    pub sidebar_open: bool,
     /// The width the left sidebar occupies, which the history buttons right-align within.
     pub sidebar_width: Pixels,
     /// Whether the full sidebar stands beside the content, so the bar's left segment continues
@@ -80,7 +79,6 @@ impl Default for TitleBarOptions {
     fn default() -> Self {
         Self {
             navigation: false,
-            sidebar_open: false,
             sidebar_width: Pixels::ZERO,
             sidebar_column: false,
             sidebar_right: None,
@@ -101,7 +99,6 @@ enum Mode {
 }
 
 pub(crate) enum TitleBarEvent {
-    ToggleSidebar,
     ToggleSidebarRight,
 }
 
@@ -342,35 +339,6 @@ impl TitleBar {
             .mx_1()
             .bg(theme.border)
     }
-
-    /// The sidebar toggle. Over the rail it takes a rail row's width and centres in it, so it
-    /// stands on the line through the rail's icons.
-    fn toggle(&self, on_rail: bool, cx: &mut Context<Self>) -> impl IntoElement {
-        let icon = match self.options.sidebar_open {
-            true => "icons/panel-left-close.svg",
-            false => "icons/panel-left-open.svg",
-        };
-
-        div()
-            .flex()
-            .flex_none()
-            .items_center()
-            .when(on_rail, |this| {
-                this.w(cx.theme().metrics.list_row).justify_center()
-            })
-            .occlude()
-            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-            .child(
-                Button::new("sidebar-toggle")
-                    .ghost()
-                    .flex()
-                    .small()
-                    .icon(icon)
-                    .tooltip("nav-sidebar")
-                    .aria_expanded(self.options.sidebar_open)
-                    .on_click(cx.listener(|_, _, _, cx| cx.emit(TitleBarEvent::ToggleSidebar))),
-            )
-    }
 }
 
 impl TitleBar {
@@ -484,9 +452,6 @@ impl Render for TitleBar {
         #[cfg(not(any(target_os = "linux", target_os = "freebsd")))]
         let radius: Option<Pixels> = None;
         let floating = super::Chrome::top(cx) > Pixels::ZERO;
-        // The rail shows below and the bar starts at the rail's own padding, so the toggle can
-        // line up with the rail's icons.
-        let on_rail = !column && sidebar_width > Pixels::ZERO && !leading && inset.is_none();
 
         div()
             .id("title-bar")
@@ -589,11 +554,6 @@ impl Render for TitleBar {
                     .gap_1()
                     .when(leading, |this| {
                         this.child(window_controls(true, traffic_light, locked))
-                    })
-                    // The toggle only brings back a sidebar that is closed, folded or pushed
-                    // out by a narrow window; the full one is closed by dragging its edge.
-                    .when(navigation && !column, |this| {
-                        this.child(self.toggle(on_rail, cx))
                     })
                     // The history buttons sit at the sidebar's right edge on macOS and at the
                     // left elsewhere, right after the toggle when the sidebar is closed or

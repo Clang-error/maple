@@ -337,7 +337,6 @@ impl Shell for Workspace {
         };
         TitleBarOptions {
             navigation: true,
-            sidebar_open: self.sidebar.read(cx).toggled_open(cx),
             sidebar_width: self.sidebar.read(cx).occupied_width(),
             sidebar_column: self.sidebar.read(cx).column(),
             sidebar_right: Some(sidebar_right),

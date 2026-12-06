@@ -64,7 +64,6 @@ nav-local = Musik Lokal
 nav-back = Kembali
 nav-forward = Maju
 nav-trail = Riwayat navigasi
-nav-sidebar = Buka/tutup bilah sisi
 nav-sidebar-right = Tampilkan atau sembunyikan lirik dan antrean
 nav-pinned = Disematkan
 nav-unpin = Lepas sematan

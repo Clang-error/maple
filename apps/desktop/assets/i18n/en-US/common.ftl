@@ -67,7 +67,6 @@ nav-local = On this computer
 nav-back = Back
 nav-forward = Forward
 nav-trail = Navigation history
-nav-sidebar = Toggle sidebar
 nav-sidebar-right = Show or hide lyrics and queue
 nav-pinned = Pinned
 nav-unpin = Unpin

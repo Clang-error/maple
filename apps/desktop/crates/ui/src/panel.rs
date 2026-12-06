@@ -2,8 +2,8 @@ use std::cell::Cell;
 
 use gpui::prelude::*;
 use gpui::{
-    AnyElement, App, Div, DragMoveEvent, ElementId, Empty, Interactivity, Pixels, Stateful,
-    StyleRefinement, Window, deferred, div, px,
+    AnyElement, App, Div, DragMoveEvent, ElementId, Empty, Interactivity, MouseButton, Pixels,
+    Stateful, StyleRefinement, Window, deferred, div, px,
 };
 
 use crate::metrics::snapped;
@@ -168,6 +168,8 @@ fn grip(
         .top_0()
         .w(GRIP)
         .cursor_col_resize()
+        // a press on the edge is the panel's resize, never a click on the panel itself
+        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .map(|handle| match side {
             Side::Left => handle.right(GRIP_INSET),
             Side::Right => handle.left(GRIP_INSET),

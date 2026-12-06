@@ -1293,7 +1293,6 @@ impl Shell for FullscreenView {
     fn title_bar(&self, _content: Option<AnyView>, cx: &App) -> TitleBarOptions {
         TitleBarOptions {
             navigation: false,
-            sidebar_open: false,
             sidebar_width: gpui::Pixels::ZERO,
             sidebar_column: false,
             sidebar_right: None,
