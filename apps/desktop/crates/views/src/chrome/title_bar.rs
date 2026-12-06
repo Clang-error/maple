@@ -501,6 +501,16 @@ impl Render for TitleBar {
                     window.start_window_move();
                 }
             }))
+            // the same dark layer as the player bar's, under the frost or over the player's wash
+            .when(floating || mode == Mode::Player, |this| {
+                this.relative().child(
+                    div()
+                        .absolute()
+                        .inset_0()
+                        .when_some(radius, |this, radius| this.rounded_t(radius))
+                        .bg(theme.overlay.opacity(super::SHADE)),
+                )
+            })
             .child(
                 div()
                     .flex()

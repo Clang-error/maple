@@ -31,9 +31,6 @@ use crate::shared::transport::{
 use crate::shared::volume::{RisingVolume, VolumeHost, rising_volume, turn_volume};
 use ytm::{guard, guarded, is_youtube};
 
-/// How much of the theme's overlay a see-through bar lays under its glass: a little over half
-/// of the dark theme's 55% black, so about 30%.
-const SHADE: f32 = 0.55;
 /// How dark the YouTube Music cover goes under the pointer, and how long that takes.
 const COVER_SCRIM: f32 = 0.45;
 const COVER_FADE: std::time::Duration = std::time::Duration::from_millis(140);
@@ -748,7 +745,7 @@ impl Render for PlayerBar {
                         .absolute()
                         .inset_0()
                         .when_some(radius, |this, radius| this.rounded_b(radius))
-                        .bg(theme.overlay.opacity(SHADE)),
+                        .bg(theme.overlay.opacity(super::SHADE)),
                 )
             })
             .border_t_1()

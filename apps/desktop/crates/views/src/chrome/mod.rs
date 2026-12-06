@@ -92,6 +92,10 @@ fn page_fit(content: Pixels, page: Pixels, width: PageWidth) -> Pixels {
     }
 }
 
+/// How much of the theme's overlay see-through chrome lays under its glass: a little over half
+/// of the dark theme's 55% black, so about 30%.
+pub(crate) const SHADE: f32 = 0.55;
+
 #[derive(Clone, Copy, Default, PartialEq)]
 pub(crate) struct Chrome {
     sidebar_left: Pixels,

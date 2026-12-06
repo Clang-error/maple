@@ -219,6 +219,17 @@ impl Render for Workspace {
         });
         let hidden = self.hidden(window, cx);
         let player = crate::chrome::expanded_shown(cx);
+        // Escape is bound in the workspace's context, which nothing holds before a first click,
+        // as right after a start, so the open player takes the focus to answer it.
+        if player && window.focused(cx).is_none() {
+            let focus = self.focus.clone();
+            window.defer(cx, move |window, cx| window.focus(&focus, cx));
+        }
+        // A closed player still sinks away over the page for a moment.
+        let leaving = Expanded::leaving(cx);
+        if leaving {
+            window.request_animation_frame();
+        }
         // The scrim is what fades the outgoing page: it is the page's own colour at
         // full strength, so covering the content with it costs no layout and the
         // content view keeps its cache. A see-through window has no such colour. The
@@ -380,7 +391,9 @@ impl Render for Workspace {
                                                 .child(header),
                                         )
                                     })
-                                    .when(player, |this| this.child(self.expanded.clone())),
+                                    .when(player || leaving, |this| {
+                                        this.child(self.expanded.clone())
+                                    }),
                             )
                             .child(self.swipe_cue.clone()),
                     )

@@ -52,6 +52,8 @@ pub(crate) enum ExpandedTab {
 pub(crate) struct Expanded {
     open: bool,
     tab: ExpandedTab,
+    /// When the player last closed, so it can sink away over the page for one motion span.
+    closed: Option<std::time::Instant>,
 }
 
 impl Global for Expanded {}
@@ -60,6 +62,16 @@ impl Expanded {
     pub(crate) fn is_open(cx: &App) -> bool {
         cx.try_global::<Self>()
             .is_some_and(|expanded| expanded.open)
+    }
+
+    /// Whether the closed player is still sinking away over the page, which the workspace keeps
+    /// drawing it for.
+    pub(crate) fn leaving(cx: &App) -> bool {
+        !Self::is_open(cx)
+            && !cx.reduce_motion()
+            && Self::get(cx)
+                .closed
+                .is_some_and(|closed| closed.elapsed() < Motion::Base.span())
     }
 
     pub(crate) fn tab(cx: &App) -> ExpandedTab {
@@ -72,33 +84,37 @@ impl Expanded {
     /// click on the bar.
     pub(crate) fn toggle(cx: &mut App) {
         let now = Self::get(cx);
-        cx.set_global(Self {
-            open: !now.open,
-            ..now
-        });
+        Self::set(!now.open, now.tab, cx);
     }
 
     /// Opens the player on `tab`, or closes it when it already shows that tab.
     pub(crate) fn show(tab: ExpandedTab, cx: &mut App) {
         let now = Self::get(cx);
         Self::set_folded(false, cx);
-        cx.set_global(Self {
-            open: !(now.open && now.tab == tab),
-            tab,
-        });
+        Self::set(!(now.open && now.tab == tab), tab, cx);
     }
 
     pub(crate) fn close(cx: &mut App) {
         let now = Self::get(cx);
         if now.open {
-            cx.set_global(Self { open: false, ..now });
+            Self::set(false, now.tab, cx);
         }
     }
 
     /// Opens the player on `tab` and leaves it open when it already shows it.
     pub(crate) fn reveal(tab: ExpandedTab, cx: &mut App) {
         Self::set_folded(false, cx);
-        cx.set_global(Self { open: true, tab });
+        Self::set(true, tab, cx);
+    }
+
+    /// Sets the player open or closed on `tab`, noting when an open one closes.
+    fn set(open: bool, tab: ExpandedTab, cx: &mut App) {
+        let now = Self::get(cx);
+        let closed = match (now.open, open) {
+            (true, false) => Some(std::time::Instant::now()),
+            _ => now.closed,
+        };
+        cx.set_global(Self { open, tab, closed });
     }
 
     /// Whether the tabs column is folded away, leaving the cover alone. It is remembered across
@@ -369,12 +385,14 @@ impl Render for ExpandedPlayer {
             .then(|| ((content - pad * 2.).max(cover), fits.max(cover)));
         let bottom = Chrome::bottom(cx);
         let top = Chrome::top(cx);
+        let leaving = Expanded::leaving(cx);
         let player = div()
             .id("expanded-player")
             .role(Role::Group)
             .aria_label(t!("player-expanded"))
             .absolute()
-            .occlude()
+            // a player sinking away lets the page under it take the pointer at once
+            .when(!leaving, |this| this.occlude())
             .top(top)
             .left_0()
             .right_0()
@@ -408,21 +426,32 @@ impl Render for ExpandedPlayer {
                 )
             });
 
-        match cx.reduce_motion() {
-            true => player.into_any_element(),
-            false => {
-                let rise = window.viewport_size().height * RISE;
-                player
-                    .with_animation(
-                        "expanded-rise",
-                        Animation::new(Motion::Base.span()).with_easing(ease_out_cubic),
-                        move |this, progress| {
-                            let off = rise * (1. - progress);
-                            this.top(top + off).bottom(bottom - off).opacity(progress)
-                        },
-                    )
-                    .into_any_element()
-            }
+        let rise = window.viewport_size().height * RISE;
+        match (cx.reduce_motion(), leaving) {
+            (true, _) => player.into_any_element(),
+            // Closing runs the opening backwards: the player sinks and fades over the page.
+            (false, true) => player
+                .with_animation(
+                    "expanded-sink",
+                    Animation::new(Motion::Base.span()).with_easing(ease_out_cubic),
+                    move |this, progress| {
+                        let off = rise * progress;
+                        this.top(top + off)
+                            .bottom(bottom - off)
+                            .opacity(1. - progress)
+                    },
+                )
+                .into_any_element(),
+            (false, false) => player
+                .with_animation(
+                    "expanded-rise",
+                    Animation::new(Motion::Base.span()).with_easing(ease_out_cubic),
+                    move |this, progress| {
+                        let off = rise * (1. - progress);
+                        this.top(top + off).bottom(bottom - off).opacity(progress)
+                    },
+                )
+                .into_any_element(),
         }
     }
 }
@@ -492,7 +521,7 @@ pub(crate) fn cover_edge(side: gpui::Pixels, scale: f32) -> u32 {
     }
 }
 
-/// The player's tabs at the head of its side column: plain labels, the shown one bold over a
+/// The player's tabs at the head of its side column: plain labels, the shown one bright over a
 /// short line, so nothing boxed sits over the cover's wash.
 fn tabs(cx: &App) -> impl IntoElement {
     let current = shown_tab(cx);
@@ -529,7 +558,8 @@ fn tabs(cx: &App) -> impl IntoElement {
                                     true => theme.foreground,
                                     false => theme.muted_foreground,
                                 })
-                                .when(on, |button| button.font_weight(gpui::FontWeight::SEMIBOLD))
+                                // one weight for all, so the current tab never changes width
+                                .font_weight(gpui::FontWeight::SEMIBOLD)
                                 .on_click(move |_, _, cx| Expanded::reveal(tab, cx)),
                         )
                         .child(

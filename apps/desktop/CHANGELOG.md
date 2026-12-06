@@ -14,6 +14,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- The expanded player sinks away when it closes, and the title bar is shaded like the player bar.
 - With the see-through player bar on, pages also scroll up under a frosted title bar.
 - A see-through player bar is darker, so it reads over bright pages too.
 - The expanded player's Up next, Lyrics and Related tabs sit at the top of its side column, the sidebar shows as icons over it (Ctrl+B hides it), and the player bar is darker there so it reads over bright covers.
@@ -22,6 +23,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Escape closes the expanded player right after Maple starts, and its tabs no longer shift when you switch them.
 - Opening search no longer blurs the player bar, and the empty search shows what you can search for.
 - The sidebar over the expanded player keeps the music pages, even with settings open behind it.
 - Escape closes the expanded player even when a song list is open behind it.
