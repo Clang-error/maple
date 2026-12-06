@@ -1,3 +1,4 @@
+mod advanced;
 mod arrow_ring;
 mod artwork;
 mod brand;
@@ -70,6 +71,7 @@ mod view;
 mod visualizer;
 mod waves;
 
+pub use advanced::Advanced;
 pub use arrow_ring::ArrowRing;
 pub use artwork::{
     Artwork, Avatar, PREFETCH_REACH, Prefetch, artwork_usage, cover_palette, prefetch, prefetching,

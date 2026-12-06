@@ -140,6 +140,9 @@ impl TitleBar {
         cx.observe(&settings, |_, _, cx| cx.notify()).detach();
         let chrome = super::Chrome::entity(cx);
         cx.observe(&chrome, |_, _, cx| cx.notify()).detach();
+        // refresh is an advanced action, shown while Shift is held
+        cx.observe_global::<ui::Advanced>(|_, cx| cx.notify())
+            .detach();
         cx.observe_global::<crate::chrome::Expanded>(|_, cx| cx.notify())
             .detach();
         cx.observe(&Maple::global(cx).session.clone(), |_, _, cx| cx.notify())
@@ -203,7 +206,8 @@ impl TitleBar {
         cx.notify();
     }
 
-    fn history(&mut self, cx: &mut Context<Self>) -> impl IntoElement {
+    /// Back and forward, and refresh as an advanced action while `advanced`.
+    fn history(&mut self, advanced: bool, cx: &mut Context<Self>) -> impl IntoElement {
         if self.busy.as_ref().is_some_and(|busy| !busy(cx)) {
             self.busy = None;
         }
@@ -264,7 +268,7 @@ impl TitleBar {
                         forward.update(cx, |navigation, cx| navigation.forward(cx))
                     }),
             ))
-            .when(refreshes, |history| {
+            .when(refreshes && advanced, |history| {
                 history
                     .when(LEADS, |history| history.child(div().flex_1()))
                     .child(stopping(
@@ -280,6 +284,8 @@ impl TitleBar {
                             .hover(move |style| style.bg(hover))
                             .active(move |style| style.bg(hover))
                             .quiet()
+                            // with the segment's own inset it ends where the sidebar's items do
+                            .when(LEADS, |button| button.mr_3())
                             .on_click(|_, window, cx| {
                                 window.dispatch_action(Box::new(Refresh), cx)
                             }),
@@ -365,7 +371,13 @@ impl TitleBar {
 impl TitleBar {
     /// The start of the bar for `mode`: the history buttons at the sidebar's edge, the way out
     /// of settings, or where the player's music comes from.
-    fn lead(&mut self, mode: Mode, narrow: bool, cx: &mut Context<Self>) -> AnyElement {
+    fn lead(
+        &mut self,
+        mode: Mode,
+        narrow: bool,
+        advanced: bool,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let theme = *cx.theme();
         let lead = div().flex().flex_none().items_center().gap_1();
         let lead = match mode {
@@ -376,7 +388,7 @@ impl TitleBar {
                     true => lead.flex_1(),
                     false => lead.ml_auto(),
                 })
-                .child(self.history(cx)),
+                .child(self.history(advanced, cx)),
             Mode::Player => {
                 let from = Maple::global(cx)
                     .playback
@@ -434,6 +446,7 @@ impl Render for TitleBar {
         };
         let sidebar_width = self.options.sidebar_width;
         let narrow = !super::Chrome::window_room(window).fits(ui::Room::Roomy);
+        let advanced = ui::Advanced::shown(window);
         // Settings open as a dialog whose backdrop covers the bar; only the window controls stay
         // above it until it closes.
         let locked = navigation && self.navigation.read(cx).current().in_settings();
@@ -578,7 +591,7 @@ impl Render for TitleBar {
                     .when(navigation, |this| {
                         this.min_w(sidebar_width)
                             .when(!(locked && mode == Mode::Browse), |this| {
-                                this.child(self.lead(mode, narrow, cx))
+                                this.child(self.lead(mode, narrow, advanced, cx))
                             })
                     }),
             )

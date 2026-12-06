@@ -22,6 +22,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Refresh in the title bar shows only while Shift is held, and lines up with the sidebar's items.
 - Each music folder in Settings shows its own scan progress, a percent and a ring, and a check once it is done.
 - The Settings backdrop covers the title bar too; the window controls stay above it, and the bar still drags the window.
 - Back and forward sit at the left of the title bar on Windows and Linux with refresh at the sidebar's edge, stay muted until hovered, and step aside while Settings are open.

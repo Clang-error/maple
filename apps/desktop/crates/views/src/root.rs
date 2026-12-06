@@ -1611,6 +1611,9 @@ impl Render for Root {
                 MouseButton::Navigate(NavigationDirection::Forward),
                 |_, _, cx| forward(cx),
             )
+            // Shift shows the advanced actions wherever the focus is, and every change of the
+            // modifiers passes the root on its way
+            .on_modifiers_changed(|event, _, cx| ui::Advanced::follow(event, cx))
             .on_action(cx.listener(|_, _: &NavigateBack, _, cx| back(cx)))
             .on_action(cx.listener(|_, _: &NavigateForward, _, cx| forward(cx)))
             .on_action(cx.listener(|this, _: &OpenFilter, window, cx| this.open_filter(window, cx)))
