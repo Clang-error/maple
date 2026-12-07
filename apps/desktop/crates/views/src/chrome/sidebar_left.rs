@@ -7,11 +7,12 @@ use ui::{
     drop_into, drop_marker,
 };
 
+use gpui::DispatchPhase;
 use gpui::accesskit::Role;
 use gpui::prelude::*;
 use gpui::{
     AnyElement, App, Context, DragMoveEvent, Entity, FontWeight, Hsla, MouseButton, MouseDownEvent,
-    MouseMoveEvent, Pixels, Point, Render, ScrollHandle, SharedString, Task, svg,
+    MouseMoveEvent, Pixels, Point, Render, ScrollHandle, SharedString, Task, canvas, svg,
 };
 use gpui::{Window, div, px};
 use music::Shape;
@@ -77,6 +78,9 @@ const ICON: Pixels = px(16.);
 const PEEK_OPEN: Duration = Duration::from_millis(150);
 /// How far in from the window's left edge the pointer brings a closed sidebar back as the rail.
 const REACH: Pixels = px(16.);
+/// How far past the sidebar's edge the pointer can stray, over the resize grip, before the
+/// sidebar counts as left.
+const SLACK: Pixels = px(8.);
 /// How long a lifted sidebar stays after the pointer leaves it.
 const PEEK_CLOSE: Duration = Duration::from_millis(300);
 /// How much of the sidebar colour the sidebar lifted over the expanded player keeps over the
@@ -400,6 +404,39 @@ impl SidebarLeft {
         if over != self.hovered {
             self.hover(over, cx);
         }
+    }
+
+    /// Watches the pointer across the window while the sidebar counts as hovered, and lets it go
+    /// once the pointer is past the sidebar's edge. A hover listener reports leaving only while
+    /// the element that saw the pointer arrive is still drawn, so a grip or rail that goes away
+    /// under the pointer would otherwise keep the sidebar lifted.
+    fn leave_watch(&self, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
+        self.hovered.then(|| {
+            let sidebar = cx.entity().downgrade();
+            canvas(
+                |_, _, _| {},
+                move |bounds, _, window, _| {
+                    window.on_mouse_event(move |event: &MouseMoveEvent, phase, _, cx| {
+                        if phase == DispatchPhase::Capture
+                            && event.position.x > bounds.right() + SLACK
+                        {
+                            sidebar.update(cx, |this, cx| this.leave(cx)).ok();
+                        }
+                    });
+                },
+            )
+            .absolute()
+            .inset_0()
+        })
+    }
+
+    /// Lets go of a hover the listeners did not end: the pointer is past the sidebar's edge.
+    fn leave(&mut self, cx: &mut Context<Self>) {
+        if !self.hovered {
+            return;
+        }
+        self.over = (false, false);
+        self.hover(false, cx);
     }
 
     /// Keeps the lifted sidebar where it is, or lowers a held one back to the rail, for a click
@@ -1167,17 +1204,20 @@ impl Render for SidebarLeft {
                         }),
                     ),
             )
-            .children(self.menu(cx));
+            .children(self.menu(cx))
+            .children(self.leave_watch(cx));
 
         // A closed sidebar leaves only a strip along the window's edge, which brings it back.
         if self.closed() && !self.present() {
             return div()
                 .id("sidebar-left-reach")
                 .h_full()
+                .relative()
                 .w(REACH)
                 .on_hover(
                     cx.listener(|this, hovered: &bool, _, cx| this.point(false, *hovered, cx)),
                 )
+                .children(self.leave_watch(cx))
                 .into_any_element();
         }
         match overlaid {
