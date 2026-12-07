@@ -154,6 +154,9 @@ impl PlayerBar {
             YouTubeBarLayout::Material => SHEET_RADIUS,
             _ => gpui::Pixels::ZERO,
         };
+        // Without that inset the line runs into the window's edges, so its ends are square.
+        let flush = inset == gpui::Pixels::ZERO;
+        self.edge.update(cx, |line, cx| line.set_flush(flush, cx));
 
         base.items_center()
             .gap_4()

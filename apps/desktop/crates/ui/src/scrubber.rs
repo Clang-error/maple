@@ -177,6 +177,9 @@ pub struct Scrubber {
     knob: bool,
     /// Whether the line sits flush with the top of the hit area, for a line on a bar's edge.
     edge: bool,
+    /// Whether the line's two outer ends are cut square, for a line that meets the window's
+    /// edges.
+    flush: bool,
     vertical: bool,
     look: SeekStyle,
     /// Whether the music plays, which sets a wavy track's wave travelling.
@@ -205,6 +208,7 @@ impl Scrubber {
             enabled: true,
             knob: true,
             edge: false,
+            flush: false,
             vertical: false,
             look: SeekStyle::default(),
             playing: false,
@@ -272,6 +276,13 @@ impl Scrubber {
     /// along a bar's edge with the generous hit area below it.
     pub fn edge(mut self) -> Self {
         self.edge = true;
+        self
+    }
+
+    /// Cuts the line's two outer ends square while `flush`, for a line whose ends meet the
+    /// window's edges rather than a rounded bar's.
+    pub fn flush(mut self, flush: bool) -> Self {
+        self.flush = flush;
         self
     }
 
@@ -350,6 +361,7 @@ impl RenderOnce for Scrubber {
             enabled,
             knob,
             edge,
+            flush,
             vertical,
             look,
             playing,
@@ -495,6 +507,7 @@ impl RenderOnce for Scrubber {
             empty,
             thumb,
             vertical,
+            flush,
         };
         let bar = match vertical {
             true if expressive => {
@@ -660,7 +673,7 @@ impl RenderOnce for Scrubber {
                 .relative()
                 .w_full()
                 .h(line)
-                .rounded_full()
+                .when(!flush, |this| this.rounded_full())
                 .bg(empty)
                 .child(
                     div()
@@ -676,7 +689,10 @@ impl RenderOnce for Scrubber {
                                 .bottom_0()
                                 .left(Pixels::ZERO - inset)
                                 .right(relative(1. - fraction))
-                                .rounded_full()
+                                .map(|this| match flush {
+                                    true => this.rounded_r(line),
+                                    false => this.rounded_full(),
+                                })
                                 .bg(filled),
                         )
                         .children(ranges.into_iter().map(|(start, end, color)| {
@@ -807,6 +823,8 @@ struct Track {
     empty: Hsla,
     thumb: Hsla,
     vertical: bool,
+    /// Whether the outer ends are square, for a track that meets the window's edges.
+    flush: bool,
 }
 
 /// The M3 expressive slider: a thick active track and a thick inactive one ending in a stop dot,
@@ -824,10 +842,14 @@ fn expressive_track(track: Track, ranges: Vec<(f32, f32, Hsla)>) -> Div {
         empty,
         thumb,
         vertical,
+        flush,
     } = track;
     let tall = thick * HANDLE_TALL;
     let cut = (CUT + HANDLE / 2.) * grow;
-    let end = thick / 2.;
+    let end = match flush {
+        true => Pixels::ZERO,
+        false => thick / 2.,
+    };
     let off = (thick - STOP) / 2.;
     // `start` is where the value grows from (left, or bottom), `stop` the far end; `across`
     // pins a part to both sides of the track's thickness.

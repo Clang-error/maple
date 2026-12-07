@@ -44,6 +44,8 @@ pub(crate) struct Timeline {
     scale: f32,
     /// What the last render drew, so a report that changes none of it draws nothing.
     drawn: Option<Drawn>,
+    /// Whether the seek line's ends meet the window's edges, which cuts them square.
+    flush: bool,
 }
 
 /// What a position report can change on the timeline: the seconds both clocks read, and how
@@ -61,6 +63,14 @@ struct Drawn {
 }
 
 impl Timeline {
+    /// Cuts the seek line's ends square while they meet the window's edges.
+    pub(crate) fn set_flush(&mut self, flush: bool, cx: &mut Context<Self>) {
+        if self.flush != flush {
+            self.flush = flush;
+            cx.notify();
+        }
+    }
+
     pub fn new(playback: Entity<Playback>, part: Part, cx: &mut Context<Self>) -> Self {
         let settings = Maple::global(cx).settings.clone();
         let ticks = playback.read(cx).ticks().clone();
@@ -80,6 +90,7 @@ impl Timeline {
             over: None,
             scale: 1.,
             drawn: None,
+            flush: false,
         }
     }
 
@@ -198,6 +209,7 @@ impl Render for Timeline {
                             .look(look)
                             .playing(playing)
                             .edge()
+                            .flush(self.flush)
                             .knob(self.over.or(self.pending).is_some())
                             .when_some(bubble, |this, (at, text)| this.bubble(at, text))
                             .on_move(cx.listener(|this, fraction: &f32, _, cx| {
