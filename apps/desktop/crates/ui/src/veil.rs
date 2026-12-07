@@ -1,5 +1,8 @@
 use gpui::prelude::*;
-use gpui::{Div, Hsla, Pixels, Window, div, px};
+use gpui::{
+    AnyElement, App, Bounds, Div, Element, ElementId, GlobalElementId, Hsla, InspectorElementId,
+    LayoutId, Pixels, Window, div, px,
+};
 
 use crate::snapped;
 
@@ -47,9 +50,9 @@ pub fn effects() -> bool {
 /// parent. It anchors itself to `edge` of its parent, which has to be `height` deep and
 /// `relative`, and runs out past the parent's other side.
 ///
-/// The renderer blurs a run of backdrops that do not overlap once, by the widest radius among
-/// them, and honours each one's opacity, so each blur is one run of strips and a pass of its own:
-/// a band costs one blur pass per layer. A backdrop
+/// The renderer blurs a run of backdrops of one radius that do not overlap once, and honours
+/// each one's opacity, so each blur is one run of strips and a pass of its own: a band costs one
+/// blur pass per layer, more where something under it splits the run. A backdrop
 /// inside a layer that carries a paint filter is dropped, so the band only blurs while nothing
 /// above it scales or fades. With effects off there is no blur to fade and the parent's depth is
 /// the plain colour instead. The Blur UI setting never reaches it: a band is there to keep what
@@ -61,6 +64,94 @@ pub fn effects() -> bool {
 ///
 /// `corner` rounds the two corners along `edge`, for a band flush with a rounded window.
 pub fn veil(
+    edge: VeilEdge,
+    height: Pixels,
+    blur: Pixels,
+    background: Hsla,
+    corner: Option<Pixels>,
+    window: &Window,
+) -> impl IntoElement {
+    Stacked {
+        edge,
+        child: bands(edge, height, blur, background, corner, window).into_any_element(),
+    }
+}
+
+/// Paints a band as one stacking layer, so every blur in it is ordered by the band alone and not
+/// by whatever lies under each strip. Without it, a strip over something drawn late, such as a
+/// card's glass button showing on hover, is drawn in a later pass and blurs strips already
+/// blurred, and the band changes as the content under it does.
+struct Stacked {
+    edge: VeilEdge,
+    child: AnyElement,
+}
+
+impl Element for Stacked {
+    type RequestLayoutState = ();
+    type PrepaintState = ();
+
+    fn id(&self) -> Option<ElementId> {
+        None
+    }
+
+    fn source_location(&self) -> Option<&'static core::panic::Location<'static>> {
+        None
+    }
+
+    fn request_layout(
+        &mut self,
+        _id: Option<&GlobalElementId>,
+        _inspector_id: Option<&InspectorElementId>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> (LayoutId, ()) {
+        (self.child.request_layout(window, cx), ())
+    }
+
+    fn prepaint(
+        &mut self,
+        _id: Option<&GlobalElementId>,
+        _inspector_id: Option<&InspectorElementId>,
+        _bounds: Bounds<Pixels>,
+        _request_layout: &mut (),
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        self.child.prepaint(window, cx);
+    }
+
+    fn paint(
+        &mut self,
+        _id: Option<&GlobalElementId>,
+        _inspector_id: Option<&InspectorElementId>,
+        bounds: Bounds<Pixels>,
+        _request_layout: &mut (),
+        _prepaint: &mut (),
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        // The band runs `RUN` past its parent, so the layer does too.
+        let run = px(RUN);
+        let mut layer = bounds;
+        layer.size.height += run;
+        if self.edge == VeilEdge::Bottom {
+            layer.origin.y -= run;
+        }
+        let child = &mut self.child;
+        window.paint_layer(layer, |window| child.paint(window, cx));
+    }
+}
+
+impl IntoElement for Stacked {
+    type Element = Self;
+
+    fn into_element(self) -> Self::Element {
+        self
+    }
+}
+
+/// The band's blurs and its scrim, or its flat colour with effects off.
+fn bands(
     edge: VeilEdge,
     height: Pixels,
     blur: Pixels,

@@ -765,12 +765,12 @@ mod layer_filter_tests {
     }
 
     #[test]
-    fn overlapping_backdrops_never_share_a_batch() {
+    fn overlapping_or_unlike_backdrops_never_share_a_batch() {
         let mut scene = Scene::default();
-        let backdrop = |bounds| Backdrop {
+        let backdrop = |bounds, blur| Backdrop {
             order: 0,
             corner_smoothing: 0.,
-            blur: 4.,
+            blur,
             opacity: 1.,
             bounds,
             content_mask: ContentMask {
@@ -778,10 +778,11 @@ mod layer_filter_tests {
             },
             corner_radii: Corners::default(),
         };
-        // Two strips side by side, then one stacked over both.
-        scene.insert_primitive(backdrop(rect(0.0, 0.0, 100.0, 10.0)));
-        scene.insert_primitive(backdrop(rect(0.0, 10.0, 100.0, 10.0)));
-        scene.insert_primitive(backdrop(rect(0.0, 0.0, 100.0, 20.0)));
+        // Two strips side by side, one stacked over both, and one of another radius beside it.
+        scene.insert_primitive(backdrop(rect(0.0, 0.0, 100.0, 10.0), 4.));
+        scene.insert_primitive(backdrop(rect(0.0, 10.0, 100.0, 10.0), 4.));
+        scene.insert_primitive(backdrop(rect(0.0, 0.0, 100.0, 20.0), 4.));
+        scene.insert_primitive(backdrop(rect(0.0, 20.0, 100.0, 10.0), 8.));
         scene.finish();
         let batches = scene
             .batches()
@@ -790,7 +791,7 @@ mod layer_filter_tests {
                 _ => 0,
             })
             .collect::<Vec<_>>();
-        assert_eq!(batches, [2, 1]);
+        assert_eq!(batches, [2, 1, 1]);
     }
 
     #[test]
@@ -1123,14 +1124,18 @@ impl<'a> Iterator for BatchIterator<'a> {
                 let mut backdrops_end = backdrops_start + 1;
                 self.backdrops_iter.next();
                 let all = self.backdrops;
+                let blur = all[backdrops_start].blur;
                 // A batch clears what its backdrops cover and then adds their blurred copy, each
                 // as one draw over all of them, so two that overlap in one batch would clear the
                 // same pixels twice and add the copy twice. One that overlaps the batch starts the
-                // next, which blurs the frame with this one already drawn into it.
+                // next, which blurs the frame with this one already drawn into it. The batch is
+                // blurred once, so one of another radius starts the next too, or it would take
+                // the batch's radius, and which radius it got would hang on what lies under it.
                 while self
                     .backdrops_iter
                     .next_if(|backdrop| {
                         (backdrop.order, batch_kind) < max_order_and_kind
+                            && backdrop.blur == blur
                             && !all[backdrops_start..backdrops_end]
                                 .iter()
                                 .any(|drawn| drawn.bounds.intersects(&backdrop.bounds))
