@@ -1,7 +1,9 @@
 use std::rc::Rc;
 
 use gpui::prelude::*;
-use gpui::{App, ClickEvent, ClipboardItem, Entity, Pixels, SharedString, Window, div, px};
+use gpui::{
+    App, ClickEvent, ClipboardItem, Entity, FontWeight, Pixels, SharedString, Window, div, px,
+};
 use i18n::t;
 use music::{Album, GenreItem, MediaKind, Playlist, SavedArtist, Track};
 use router::{Destination, navigate};
@@ -10,8 +12,8 @@ use state::{
     QueuePlacement, Shelf, Toasts,
 };
 use ui::{
-    ActiveTheme as _, ArrowRing, Button, Menu, MenuItem, MenuSearch, Pin, PinKind, Scrollbar,
-    SubmenuState,
+    ActiveTheme as _, ArrowRing, Artwork, Button, Menu, MenuItem, MenuSearch, Pin, PinKind,
+    Scrollbar, SubmenuState, Text,
 };
 
 use crate::shared::confirm::Confirm;
@@ -26,8 +28,12 @@ use crate::shared::tag_editor::TagEditor;
 /// English. A locale with longer labels widens the menu to fit them.
 const ITEM_MENU_WIDTH: Pixels = px(196.);
 
-/// How narrow a menu over several selected tracks can get, since its labels carry the count.
+/// How narrow the menu of a song or a selection of songs can get: its header holds a cover beside
+/// the title, and a selection's labels carry the count.
 const SELECTION_MENU_WIDTH: Pixels = px(248.);
+
+/// The side of the cover in a song menu's header.
+const HEADER_COVER: Pixels = px(40.);
 
 /// Something a context menu can open on, wherever it was clicked.
 #[derive(Clone)]
@@ -514,16 +520,35 @@ impl ItemMenu {
         };
         let tiles = track_tiles(tracks, &ids, imported, pinnable, cx);
 
+        let head = TrackHead {
+            cover: track.cover.clone(),
+            title: match many {
+                true => t!("menu-selection-title", count = count),
+                false => track.name.clone().into(),
+            },
+            subtitle: (!many).then(|| SharedString::from(track.artists.clone())),
+        };
+        let menu = Menu::new("track-context-menu")
+            .min_w(SELECTION_MENU_WIDTH)
+            .header(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap_1()
+                    .child(head)
+                    .when(!tiles.is_empty(), |this| this.child(Tiles(tiles))),
+            )
+            .relative();
+
         sections(
-            item_shell("track-context-menu", tiles)
-                .relative()
-                .when(many, |menu| menu.min_w(SELECTION_MENU_WIDTH)),
+            menu,
             vec![
-                add_to_playlist.into_iter().chain(library_action).collect(),
                 vec![next, queue, last],
-                album.into_iter().chain(artist).chain(radio).collect(),
-                details
+                add_to_playlist.into_iter().chain(radio).collect(),
+                album.into_iter().chain(artist).collect(),
+                library_action
                     .into_iter()
+                    .chain(details)
                     .chain(edit)
                     .chain(copy)
                     .chain(delete_files)
@@ -531,6 +556,57 @@ impl ItemMenu {
                 trailing.into_iter().collect(),
             ],
         )
+    }
+}
+
+/// The song a menu is about, drawn on top of it: its cover beside the title and the artists, or
+/// a count of songs over the first cover for a selection.
+#[derive(IntoElement)]
+struct TrackHead {
+    cover: Option<String>,
+    title: SharedString,
+    subtitle: Option<SharedString>,
+}
+
+impl RenderOnce for TrackHead {
+    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+        let theme = *cx.theme();
+        div()
+            .flex()
+            .flex_row()
+            .items_center()
+            .gap_2()
+            .w_full()
+            .child(
+                Artwork::new(self.cover)
+                    .size(HEADER_COVER)
+                    .corner_radius(Artwork::rounding(cx))
+                    .flex_none(),
+            )
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .flex_1()
+                    .min_w_0()
+                    .child(
+                        div()
+                            .truncate()
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_size(theme.text(Text::Small))
+                            .text_color(theme.popover_foreground)
+                            .child(self.title),
+                    )
+                    .when_some(self.subtitle, |this, subtitle| {
+                        this.child(
+                            div()
+                                .truncate()
+                                .text_size(theme.text(Text::Small))
+                                .text_color(theme.muted_foreground)
+                                .child(subtitle),
+                        )
+                    }),
+            )
     }
 }
 

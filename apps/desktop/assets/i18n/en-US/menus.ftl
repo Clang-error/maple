@@ -34,6 +34,10 @@ menu-play-artist = Play artist
 # playlist editor
 menu-copy-link-none = This has no link to share
 menu-copy-link-local = Local artists and playlists have no link
+menu-selection-title = { $count ->
+    [one] { $count } song
+   *[other] { $count } songs
+}
 menu-play-next = { $count ->
     [1] Play next
     [one] Play { $count } track next
