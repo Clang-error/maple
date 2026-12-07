@@ -4,13 +4,15 @@ use i18n::t;
 use state::{Maple, Network, Outcome, Toasts};
 use ui::{ActiveTheme as _, Button};
 
-use super::rows::outward;
+use super::rows::{Row, outward};
 use super::{Group, SettingsView, Slot};
 use crate::shared::confirm::{Confirm, Kind};
 
 /// The bytes in a gigabyte, the unit the cache limit is set in.
 const GIGABYTE: u64 = 1 << 30;
 const MEGABYTE: u64 = 1 << 20;
+/// The most characters of the cache folder the Location row shows before it cuts the middle.
+const PATH_CHARS: usize = 56;
 
 impl SettingsView {
     /// The storage section: the cache of played tracks with what it takes and a way to empty
@@ -25,6 +27,7 @@ impl SettingsView {
             cache.push(Slot::KeepTracks);
             if self.playback.read(cx).keep_tracks() {
                 cache.push(Slot::CacheSize);
+                cache.push(Slot::CacheLocation);
             }
         }
         cache.push(Slot::CacheUsage);
@@ -60,6 +63,23 @@ impl SettingsView {
                     })),
             );
         self.row(t!("settings-space-used"), control.into_any_element())
+    }
+
+    /// Where played tracks are kept, the folder as the muted detail, with a button that opens
+    /// the dialog to move them.
+    pub(super) fn cache_location_row(&self, cx: &mut Context<Self>) -> AnyElement {
+        let playback = self.playback.read(cx);
+        let folder = shortened(&playback.cache_folder().display().to_string());
+        let control = Button::new("cache-location-change")
+            .label(t!("settings-cache-change"))
+            .icon("icons/folder-open.svg")
+            .small()
+            .tonal()
+            .disabled(playback.moving_cache())
+            .on_click(cx.listener(|this, _, _, cx| this.open_cache_place(cx)));
+        Row::new(t!("settings-cache-location"), control.into_any_element())
+            .detail(folder.into())
+            .into_any_element()
     }
 
     /// Offline mode, which keeps Maple to what was downloaded until it is turned off again.
@@ -133,9 +153,22 @@ impl SettingsView {
     }
 }
 
+/// `path` cut in the middle to [`PATH_CHARS`] characters, so its drive and last folders show.
+fn shortened(path: &str) -> String {
+    let count = path.chars().count();
+    if count <= PATH_CHARS {
+        return path.to_owned();
+    }
+    let head = PATH_CHARS / 3;
+    let tail = PATH_CHARS - head - 1;
+    let start = path.chars().take(head).collect::<String>();
+    let end = path.chars().skip(count - tail).collect::<String>();
+    format!("{start}…{end}")
+}
+
 /// A size in bytes as a short label: gigabytes to one decimal from a gigabyte up, whole
 /// megabytes below. Nothing measured yet reads as measuring.
-fn size(bytes: Option<u64>) -> SharedString {
+pub(super) fn size(bytes: Option<u64>) -> SharedString {
     let Some(bytes) = bytes else {
         return t!("settings-size-measuring");
     };

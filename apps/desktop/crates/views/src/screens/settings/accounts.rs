@@ -762,7 +762,7 @@ impl SettingsView {
     /// prompt a sign-in raised takes the sign-in down with it. Returns false when no dialog
     /// was up.
     pub(super) fn close_dialog(&mut self, cx: &mut Context<Self>) -> bool {
-        if self.close_wizard(cx) {
+        if self.close_wizard(cx) || self.close_cache_place(cx) {
             return true;
         }
         if self.deleting_theme.is_some() {

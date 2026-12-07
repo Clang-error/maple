@@ -4,6 +4,7 @@ mod control;
 mod cover;
 mod detail;
 mod discord;
+pub mod drives;
 mod downloads;
 mod equalizer;
 mod explore;

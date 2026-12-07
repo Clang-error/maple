@@ -84,6 +84,8 @@ const ECHO_WINDOW: Duration = Duration::from_secs(2);
 /// How many loads in a row may fail before the queue stops moving on by itself and waits for
 /// play.
 const FAILURE_LIMIT: u8 = 3;
+/// How often the toast of a cache move shows how far it got.
+const MOVE_TICK: Duration = Duration::from_millis(250);
 /// The wait before a track the provider turned down for now is asked for again. Each refusal in
 /// a row doubles it, up to `THROTTLE_CAP`.
 const THROTTLE_WAIT: Duration = Duration::from_secs(2);
@@ -553,6 +555,8 @@ pub struct Playback {
     usage: Option<(u64, u64)>,
     /// Measures the vault, or clears its cache and then measures it.
     measuring: Option<Task<()>>,
+    /// Moves the cache to another folder, while it runs.
+    moving: Option<Task<()>>,
     /// The `state::Equalizer`'s reader, shared with every engine started here, so a change
     /// reaches the output without a restart.
     equalizer: music::Equalizer,
@@ -725,7 +729,8 @@ impl Playback {
         let quality = settings.read(cx).quality();
         let keep_tracks = settings.read(cx).keep_tracks();
         let cache_gb = settings.read(cx).cache_gb();
-        let vault = Arc::new(Vault::standard(crate::vault::bytes(cache_gb)));
+        let folder = settings.read(cx).cache_folder();
+        let vault = Arc::new(Vault::standard(folder, crate::vault::bytes(cache_gb)));
         vault.set_caching(keep_tracks);
         let unlock = crate::vault::unlock(vault.clone(), cx);
         let (equalizer, meter) = (equalizer.read(cx).reader(), equalizer.read(cx).meter());
@@ -756,6 +761,7 @@ impl Playback {
             resize: None,
             usage: None,
             measuring: None,
+            moving: None,
             equalizer,
             meter,
             analyzer: Analyzer::default(),
@@ -2730,6 +2736,83 @@ impl Playback {
             vault.forget();
             vault.usage()
         });
+    }
+
+    /// The folder played tracks are kept in now.
+    pub fn cache_folder(&self) -> PathBuf {
+        self.vault.root()
+    }
+
+    /// Whether the cache is being moved to another folder.
+    pub fn moving_cache(&self) -> bool {
+        self.moving.is_some()
+    }
+
+    /// Moves the cached tracks to `to` in the background, with a toast that shows how far it
+    /// got and can cancel it. The setting follows once every track is across, and a failed or
+    /// cancelled move leaves the old folder in use. A track playing from the cache plays on.
+    pub fn move_cache(&mut self, to: PathBuf, cx: &mut Context<Self>) {
+        if self.moving.is_some() {
+            return;
+        }
+        let vault = self.vault.clone();
+        let cancel = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let progress = music::Fraction::default();
+        let toast = Toasts::post(
+            Toast::new(Outcome::Loading, "toast-cache-moving")
+                .progress(0.)
+                .cancel("common-cancel", {
+                    let cancel = cancel.clone();
+                    move |_| cancel.store(true, std::sync::atomic::Ordering::Relaxed)
+                }),
+            cx,
+        );
+        let mut work = cx.background_spawn({
+            let (to, cancel, progress) = (to.clone(), cancel.clone(), progress.clone());
+            async move { vault.move_cache(&to, &cancel, |done| progress.set(done)) }
+        });
+        self.moving = Some(cx.spawn(async move |this, cx| {
+            let moved = loop {
+                let tick = cx.background_executor().timer(MOVE_TICK);
+                match futures::future::select(work, tick).await {
+                    futures::future::Either::Left((moved, _)) => break moved,
+                    futures::future::Either::Right(((), rest)) => {
+                        work = rest;
+                        let done = progress.get().unwrap_or(0.);
+                        cx.update(|cx| Toasts::progress(toast, done, cx));
+                    }
+                }
+            };
+            this.update(cx, |this, cx| {
+                this.moving = None;
+                Toasts::close(toast, cx);
+                match moved {
+                    Ok(()) => {
+                        let folder = (to != Vault::default_cache()).then_some(to);
+                        this.settings
+                            .update(cx, |settings, cx| settings.set_cache_folder(folder, cx));
+                        Toasts::show(Outcome::Done, "toast-cache-moved", cx);
+                    }
+                    Err(_) if cancel.load(std::sync::atomic::Ordering::Relaxed) => {
+                        Toasts::show(Outcome::Info, "toast-cache-move-cancelled", cx);
+                    }
+                    Err(error) => {
+                        log::warn!("playback: cannot move the cache: {error:#}");
+                        Toasts::with_detail(
+                            Outcome::Failed,
+                            "toast-cache-move-failed",
+                            None,
+                            format!("{error:#}"),
+                            cx,
+                        );
+                    }
+                }
+                this.measure_storage(cx);
+                cx.notify();
+            })
+            .ok();
+        }));
+        cx.notify();
     }
 
     /// Runs `work` off the main thread and keeps the usage it answers.

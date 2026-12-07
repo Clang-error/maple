@@ -364,6 +364,9 @@ struct Values {
     keep_tracks: bool,
     /// How many gigabytes the cache of played tracks may take. Downloads do not count.
     cache_gb: u32,
+    /// The folder played tracks are kept in, or `None` for Maple's own cache folder.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    cache_folder: Option<PathBuf>,
     /// Whether the listener put Maple offline, so it shows and plays only what was downloaded
     /// until they go online again.
     offline_mode: bool,
@@ -755,6 +758,7 @@ impl Default for Values {
             keep_tracks: true,
             offline_mode: false,
             cache_gb: crate::vault::CACHE_GB,
+            cache_folder: None,
             equalizer: false,
             equalizer_profiles: Vec::new(),
             equalizer_profile: 0,
@@ -1851,6 +1855,16 @@ impl AppSettings {
 
     pub fn set_cache_gb(&mut self, cache_gb: u32, cx: &mut Context<Self>) {
         self.values.cache_gb = cache_gb;
+        self.schedule_save(cx);
+    }
+
+    /// The folder played tracks are kept in, or `None` for Maple's own cache folder.
+    pub fn cache_folder(&self) -> Option<PathBuf> {
+        self.values.cache_folder.clone()
+    }
+
+    pub fn set_cache_folder(&mut self, folder: Option<PathBuf>, cx: &mut Context<Self>) {
+        self.values.cache_folder = folder;
         self.schedule_save(cx);
     }
 

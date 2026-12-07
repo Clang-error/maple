@@ -28,6 +28,7 @@ use crate::shared::text;
 mod about;
 mod accounts;
 mod appearance;
+mod cache_place;
 mod discord;
 mod folder_wizard;
 mod general;
@@ -111,6 +112,7 @@ enum Slot {
     VideoMetered,
     KeepTracks,
     CacheSize,
+    CacheLocation,
     CacheUsage,
     DownloadsUsage,
     OfflineMode,
@@ -307,6 +309,8 @@ pub struct SettingsView {
     account_keys: RefCell<HashMap<String, &'static str>>,
     /// The add-folder dialog, from the folder the system picker returned until Add or Back.
     wizard: Option<folder_wizard::FolderWizard>,
+    /// The dialog that chooses where played tracks are kept, while it is up.
+    cache_place: Option<cache_place::CachePlace>,
     /// Holds the key focus while a dialog is up, so escape reaches the page and closes it,
     /// and is where the language and typeface pickers put it back when they close.
     focus: FocusHandle,
@@ -469,6 +473,7 @@ impl SettingsView {
             sign_in_for: None,
             account_keys: RefCell::default(),
             wizard: None,
+            cache_place: None,
             focus,
             grabbed: false,
             sign_in_running: false,
@@ -910,6 +915,10 @@ impl SettingsView {
                 t!("settings-keep-tracks-detail"),
             ),
             Slot::CacheSize => (t!("settings-cache-size"), t!("settings-cache-size-detail")),
+            Slot::CacheLocation => (
+                t!("settings-cache-location"),
+                t!("settings-cache-location-detail"),
+            ),
             Slot::CacheUsage => (t!("settings-space-used"), t!("settings-cache-used-detail")),
             Slot::DownloadsUsage => (
                 t!("settings-space-used"),
@@ -1094,6 +1103,7 @@ impl SettingsView {
             Slot::VideoMetered => self.video_metered_row(cx),
             Slot::KeepTracks => self.keep_tracks_row(cx),
             Slot::CacheSize => self.cache_size_row(cx),
+            Slot::CacheLocation => self.cache_location_row(cx),
             Slot::CacheUsage => self.cache_usage_row(cx),
             Slot::DownloadsUsage => self.downloads_usage_row(cx),
             Slot::OfflineMode => self.offline_mode_row(cx),
@@ -1539,10 +1549,12 @@ impl Render for SettingsView {
         // a dialog takes the key focus, since escape only reaches the page from inside it
         let theme_delete = self.theme_delete_modal(cx);
         let wizard = self.wizard_modal(cx);
+        let cache_place = self.cache_place_modal(window, cx);
         let dialog = taken
             || sign_in_for.is_some()
             || self.scrobble_prompt.is_some()
             || wizard.is_some()
+            || cache_place.is_some()
             || theme_delete.is_some();
         match (dialog, self.grabbed) {
             (true, false) => {
@@ -1600,6 +1612,7 @@ impl Render for SettingsView {
         })
         .when_some(theme_delete, |this, modal| this.child(modal))
         .when_some(wizard, |this, modal| this.child(modal))
+        .when_some(cache_place, |this, modal| this.child(modal))
     }
 }
 

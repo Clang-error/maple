@@ -13,6 +13,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Song shelves such as Quick picks have a Play all button.
 - The Player bar settings page shows a live miniature of the bar that follows your choices.
+- Settings > Storage can move your played tracks to another drive or folder, showing the free space on each drive.
 
 ### Changed
 

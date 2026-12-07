@@ -31,7 +31,7 @@ use std::fs::{self, File, FileTimes, OpenOptions};
 use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock, RwLock};
 use std::time::{Duration, SystemTime};
 
 use anyhow::{Context as _, Result, anyhow, bail};
@@ -107,7 +107,8 @@ enum Block {
 /// [`stay_locked`](Self::stay_locked) runs, nothing is kept, and a lookup from an engine waits up
 /// to [`UNLOCK_WAIT`] for the key rather than missing a track that is there.
 pub struct Vault {
-    root: PathBuf,
+    /// Where the cache lives. [`move_cache`](Self::move_cache) changes it while tracks play.
+    root: RwLock<PathBuf>,
     /// Where downloads live.
     pinned: PathBuf,
     /// The most the cache may hold, in bytes.
@@ -127,7 +128,7 @@ pub struct Vault {
 impl fmt::Debug for Vault {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Vault")
-            .field("root", &self.root)
+            .field("root", &self.root())
             .field("pinned", &self.pinned)
             .field("limit", &self.limit())
             .field("unlocked", &self.keys.get().is_some())
@@ -139,7 +140,7 @@ impl Vault {
     /// A vault that caches at most `limit` bytes in `root` and keeps downloads in `pinned`.
     pub fn new(root: PathBuf, pinned: PathBuf, limit: u64) -> Self {
         Self {
-            root,
+            root: RwLock::new(root),
             pinned,
             limit: AtomicU64::new(limit),
             caching: AtomicBool::new(true),
@@ -150,10 +151,78 @@ impl Vault {
         }
     }
 
-    /// A vault in Maple's folders: the cache in `$XDG_CACHE_HOME/maple/vault` and downloads in
-    /// `$XDG_DATA_HOME/maple/downloads`.
-    pub fn standard(limit: u64) -> Self {
-        Self::new(standard_root(), pinned_root(), limit)
+    /// A vault in Maple's folders: the cache in `cache`, or `$XDG_CACHE_HOME/maple/vault` when
+    /// none is set, and downloads in `$XDG_DATA_HOME/maple/downloads`.
+    pub fn standard(cache: Option<PathBuf>, limit: u64) -> Self {
+        Self::new(cache.unwrap_or_else(standard_root), pinned_root(), limit)
+    }
+
+    /// Where the cache lives when the listener has not moved it.
+    pub fn default_cache() -> PathBuf {
+        standard_root()
+    }
+
+    /// Where the cache goes on the drive reached at `mount`, when the listener picks a drive
+    /// rather than a folder.
+    pub fn cache_on(mount: &Path) -> PathBuf {
+        mount.join(storage::app_dir_name()).join("cache")
+    }
+
+    /// Where the cache lives now.
+    pub fn root(&self) -> PathBuf {
+        self.root
+            .read()
+            .unwrap_or_else(|held| held.into_inner())
+            .clone()
+    }
+
+    /// Moves the cache to `to`: copies every entry there, switches the vault over and then
+    /// removes the old files. `to` has to be empty, missing or another Maple cache, and the
+    /// same folder does nothing. `progress` hears the share copied so far, from 0 to 1.
+    ///
+    /// A track playing from the cache keeps the file it opened, which the old folder only
+    /// loses once it is closed, so playback goes on. A failed or `cancel`led copy removes what
+    /// it wrote and leaves the old cache in use. It walks and copies the whole cache, so call
+    /// it off the main thread.
+    pub fn move_cache(&self, to: &Path, cancel: &AtomicBool, progress: impl Fn(f32)) -> Result<()> {
+        let from = self.root();
+        let (old, new) = (canonical(&from), canonical(to));
+        if old == new {
+            return Ok(());
+        }
+        if new.starts_with(&old) || old.starts_with(&new) {
+            bail!("the new folder cannot hold the old one or sit inside it");
+        }
+        if !cache_or_nothing(to) {
+            bail!("{} holds other files", to.display());
+        }
+        let total = footprint(&from).max(1);
+        let mut copied = Vec::new();
+        let mut done = 0;
+        let mut tick = |size: u64| {
+            done += size;
+            progress((done as f64 / total as f64) as f32);
+        };
+        if let Err(error) = copy_tree(&from, to, &mut copied, cancel, &mut tick) {
+            for path in copied.iter().rev() {
+                fs::remove_file(path).ok();
+            }
+            return Err(error);
+        }
+        *self.root.write().unwrap_or_else(|held| held.into_inner()) = to.to_owned();
+        *self.used.lock().unwrap_or_else(|held| held.into_inner()) = None;
+        // entries kept while the copy ran are carried over too, then the old files go
+        copy_tree(
+            &from,
+            to,
+            &mut Vec::new(),
+            &AtomicBool::new(false),
+            &mut |_| {},
+        )
+        .ok();
+        empty(&from);
+        log::info!("vault: moved the cache to {}", to.display());
+        Ok(())
     }
 
     /// Tells a player that keeps its own files whether to keep them and how much the whole
@@ -247,7 +316,7 @@ impl Vault {
     pub fn forget(&self) {
         let players = PLAYERS.lock().unwrap_or_else(|held| held.into_inner());
         let mut failed = false;
-        for item in fs::read_dir(&self.root).into_iter().flatten().flatten() {
+        for item in fs::read_dir(self.root()).into_iter().flatten().flatten() {
             let path = item.path();
             let removed = match item.file_name() == FOREIGN {
                 true => forget_players(&path, &players),
@@ -277,7 +346,7 @@ impl Vault {
     /// What the cache and the downloads take on disk, in bytes, the cache counting the files
     /// players keep for themselves. It walks both folders, so call it off the main thread.
     pub fn usage(&self) -> (u64, u64) {
-        (footprint(&self.root), footprint(&self.pinned))
+        (footprint(&self.root()), footprint(&self.pinned))
     }
 
     /// Whether any sealed download is on disk, whatever key it was sealed under. Plain downloads
@@ -306,10 +375,10 @@ impl Vault {
         }
     }
 
-    fn base(&self, place: Place) -> &Path {
+    fn base(&self, place: Place) -> PathBuf {
         match place {
-            Place::Cache => &self.root,
-            Place::Pinned => &self.pinned,
+            Place::Cache => self.root(),
+            Place::Pinned => self.pinned.clone(),
         }
     }
 
@@ -324,7 +393,7 @@ impl Vault {
             let mut used = self.used.lock().unwrap_or_else(|held| held.into_inner());
             *used = used.map(|used| used.saturating_add(size));
             used.is_none_or(|used| {
-                used.saturating_add(footprint(&self.root.join(FOREIGN))) > self.limit()
+                used.saturating_add(footprint(&self.root().join(FOREIGN))) > self.limit()
             })
         };
         if over {
@@ -338,8 +407,9 @@ impl Vault {
     fn sweep(&self) {
         let limit = self.limit();
         abandoned(&self.pinned);
-        let room = limit.saturating_sub(footprint(&self.root.join(FOREIGN)));
-        let own = evict(&self.root, room);
+        let root = self.root();
+        let room = limit.saturating_sub(footprint(&root.join(FOREIGN)));
+        let own = evict(&root, room);
         *self.used.lock().unwrap_or_else(|held| held.into_inner()) = Some(own);
     }
 }
@@ -735,7 +805,7 @@ impl Shelf {
             .context("cannot name the entry")?;
         let base = self.vault.base(place);
         let folder = self.folder(place);
-        create_private(base)?;
+        create_private(&base)?;
         create_private(&folder)?;
         let mut salt = [0; SALT];
         SystemRandom::new()
@@ -774,7 +844,7 @@ impl Shelf {
     fn begin_plain(&self, id: &str, facts: Describe) -> Result<Pending> {
         let index = self.index_path(id);
         let folder = self.folder(Place::Pinned);
-        create_private(self.vault.base(Place::Pinned))?;
+        create_private(&self.vault.base(Place::Pinned))?;
         create_private(&folder)?;
         create_private(&folder.join(INDEX))?;
         let name = index
@@ -1057,6 +1127,11 @@ impl Pending {
         self.file.write_all(&sealed.to_le_bytes())?;
         self.file.flush()?;
         let size = self.file.metadata()?.len();
+        if let Some(vault) = &self.cache
+            && !self.path.starts_with(vault.root())
+        {
+            bail!("the cache moved while the track was kept");
+        }
         fs::rename(&self.temporary, &self.path).context("cannot move the entry into place")?;
         log::debug!(
             "vault: kept a track, {:.1} MiB",
@@ -1357,6 +1432,107 @@ fn pinned_root() -> PathBuf {
         .join("downloads")
 }
 
+/// `path` with every link and `..` resolved as far as it exists, so two spellings of one
+/// folder compare equal even before the last parts of it are made.
+fn canonical(path: &Path) -> PathBuf {
+    if let Ok(real) = fs::canonicalize(path) {
+        return real;
+    }
+    match (path.parent(), path.file_name()) {
+        (Some(parent), Some(name)) => canonical(parent).join(name),
+        _ => path.to_owned(),
+    }
+}
+
+/// Whether `path` is missing, empty or laid out like a Maple cache, which is all a move may
+/// write into: one folder per provider holding sealed entries, and the players' folder.
+fn cache_or_nothing(path: &Path) -> bool {
+    let Ok(items) = fs::read_dir(path) else {
+        return !path.exists();
+    };
+    items.flatten().all(|shelf| {
+        shelf.file_type().is_ok_and(|kind| kind.is_dir())
+            && (shelf.file_name() == FOREIGN
+                || fs::read_dir(shelf.path())
+                    .into_iter()
+                    .flatten()
+                    .flatten()
+                    .all(|item| {
+                        let name = item.file_name().to_string_lossy().into_owned();
+                        sealed_name(&name) || name.starts_with('.')
+                    }))
+    })
+}
+
+/// Copies every whole file under `from` to the same place under `to`, and notes each file it
+/// writes in `copied`. Half-written files and any already at `to` with the same size are
+/// skipped, and a file evicted before its turn is no loss. `tick` hears the size of each file
+/// done.
+fn copy_tree(
+    from: &Path,
+    to: &Path,
+    copied: &mut Vec<PathBuf>,
+    cancel: &AtomicBool,
+    tick: &mut dyn FnMut(u64),
+) -> Result<()> {
+    let items = match fs::read_dir(from) {
+        Ok(items) => items,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
+        Err(error) => return Err(error).context("cannot list the cache"),
+    };
+    create_private(to)?;
+    for item in items {
+        if cancel.load(Ordering::Relaxed) {
+            bail!("the move was cancelled");
+        }
+        let item = item.context("cannot list the cache")?;
+        let (source, target) = (item.path(), to.join(item.file_name()));
+        if item.file_type().is_ok_and(|kind| kind.is_dir()) {
+            copy_tree(&source, &target, copied, cancel, tick)?;
+            continue;
+        }
+        if item.file_name().to_string_lossy().starts_with('.') {
+            continue;
+        }
+        let Ok(size) = item.metadata().map(|metadata| metadata.len()) else {
+            continue;
+        };
+        if fs::metadata(&target).is_ok_and(|metadata| metadata.len() == size) {
+            tick(size);
+            continue;
+        }
+        copied.push(target.clone());
+        match fs::copy(&source, &target) {
+            Ok(_) => tick(size),
+            Err(error) if error.kind() == io::ErrorKind::NotFound && !source.exists() => {
+                fs::remove_file(&target).ok();
+                copied.pop();
+            }
+            Err(error) => {
+                return Err(error).with_context(|| format!("cannot copy to {}", target.display()));
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Removes every whole file under `path`, then every folder left empty, `path` included. A
+/// half-written file stays for the write that owns it, and a file still open on a system that
+/// will not remove it stays too.
+fn empty(path: &Path) {
+    for item in fs::read_dir(path).into_iter().flatten().flatten() {
+        let inner = item.path();
+        if item.file_type().is_ok_and(|kind| kind.is_dir()) {
+            empty(&inner);
+        } else if !item.file_name().to_string_lossy().starts_with('.')
+            && let Err(error) = fs::remove_file(&inner)
+        {
+            log::debug!("vault: cannot remove an old cache file: {error}");
+        }
+    }
+    fs::remove_dir(path).ok();
+}
+
 /// Removes what a crash left half-written under `root` a while ago, and answers every whole
 /// entry there with when it last played and its size. The folder of players keeping their own
 /// files is left alone.
@@ -1386,4 +1562,113 @@ fn abandoned(root: &Path) -> Vec<(PathBuf, SystemTime, u64)> {
         }
     }
     entries
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A fake sealed entry name, which is all a move looks at.
+    const ENTRY: &str = "0123456789abcdef0123456789abcdef";
+    const OTHER: &str = "fedcba9876543210fedcba9876543210";
+
+    /// A vault whose cache in `root` holds two entries of the provider `yt`.
+    fn filled(root: &Path) -> Vault {
+        let shelf = root.join("yt");
+        fs::create_dir_all(&shelf).unwrap();
+        fs::write(shelf.join(ENTRY), b"first").unwrap();
+        fs::write(shelf.join(OTHER), b"second").unwrap();
+        Vault::new(root.to_owned(), root.join("..").join("pinned"), u64::MAX)
+    }
+
+    #[test]
+    fn a_move_copies_switches_and_removes_the_old_files() {
+        let dir = tempfile::tempdir().unwrap();
+        let (from, to) = (dir.path().join("old"), dir.path().join("new").join("cache"));
+        let vault = filled(&from);
+        let seen = std::cell::Cell::new(0.0f32);
+        vault
+            .move_cache(&to, &AtomicBool::new(false), |done| seen.set(done))
+            .unwrap();
+        assert_eq!(vault.root(), to);
+        assert_eq!(fs::read(to.join("yt").join(ENTRY)).unwrap(), b"first");
+        assert_eq!(fs::read(to.join("yt").join(OTHER)).unwrap(), b"second");
+        assert!(!from.exists(), "the old folder is emptied and removed");
+        assert_eq!(seen.get(), 1.0);
+    }
+
+    #[test]
+    fn the_same_folder_is_no_move() {
+        let dir = tempfile::tempdir().unwrap();
+        let vault = filled(dir.path());
+        let same = dir.path().join("yt").join("..");
+        vault
+            .move_cache(&same, &AtomicBool::new(false), |_| {})
+            .unwrap();
+        assert_eq!(vault.root(), dir.path());
+        assert!(dir.path().join("yt").join(ENTRY).exists());
+    }
+
+    #[test]
+    fn a_folder_with_other_files_is_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        let (from, to) = (dir.path().join("old"), dir.path().join("music"));
+        let vault = filled(&from);
+        fs::create_dir_all(&to).unwrap();
+        fs::write(to.join("song.mp3"), b"mine").unwrap();
+        assert!(
+            vault
+                .move_cache(&to, &AtomicBool::new(false), |_| {})
+                .is_err()
+        );
+        assert!(
+            vault
+                .move_cache(&from.join("inside"), &AtomicBool::new(false), |_| {})
+                .is_err()
+        );
+        assert_eq!(vault.root(), from);
+        assert!(from.join("yt").join(ENTRY).exists());
+        assert_eq!(fs::read(to.join("song.mp3")).unwrap(), b"mine");
+    }
+
+    #[test]
+    fn another_maple_cache_is_taken() {
+        let dir = tempfile::tempdir().unwrap();
+        let (from, to) = (dir.path().join("old"), dir.path().join("new"));
+        let vault = filled(&from);
+        fs::create_dir_all(to.join("yt")).unwrap();
+        fs::write(
+            to.join("yt").join("00000000000000000000000000000000"),
+            b"kept",
+        )
+        .unwrap();
+        vault
+            .move_cache(&to, &AtomicBool::new(false), |_| {})
+            .unwrap();
+        assert_eq!(vault.root(), to);
+        assert!(to.join("yt").join(ENTRY).exists());
+        assert!(
+            to.join("yt")
+                .join("00000000000000000000000000000000")
+                .exists()
+        );
+    }
+
+    #[test]
+    fn a_cancelled_move_leaves_the_old_cache_in_use_and_whole() {
+        let dir = tempfile::tempdir().unwrap();
+        let (from, to) = (dir.path().join("old"), dir.path().join("new"));
+        let vault = filled(&from);
+        let cancel = AtomicBool::new(false);
+        // cancels once the first file is across, so the second never is
+        let moved = vault.move_cache(&to, &cancel, |_| cancel.store(true, Ordering::Relaxed));
+        assert!(moved.is_err());
+        assert_eq!(vault.root(), from);
+        assert!(from.join("yt").join(ENTRY).exists());
+        assert!(from.join("yt").join(OTHER).exists());
+        assert!(
+            !to.join("yt").join(ENTRY).exists() && !to.join("yt").join(OTHER).exists(),
+            "what was copied is removed again"
+        );
+    }
 }
