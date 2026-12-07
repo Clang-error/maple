@@ -1,15 +1,16 @@
 use gpui::prelude::*;
-use gpui::{Div, Hsla, Pixels, Window, div};
+use gpui::{Div, Hsla, Pixels, Window, div, px};
 
 use crate::snapped;
 
-/// How many strips the blur fades in through. They cost nothing beyond a quad each, so more of
-/// them only make the crossfade smoother.
+/// How many strips the blur fades out through. They cost nothing beyond a quad each, so more of
+/// them only make the fade smoother.
 const STRIPS: usize = 64;
-/// The curve of the crossfade: the exponent on a strip's distance from the solid edge. One is
-/// linear, above one starts slower, below one starts faster. Kept well below one so the haze
-/// reaches working strength quickly and only the far edge reads as clear.
-const HAZE: f32 = 0.4;
+/// How far past its parent a band runs while its blur eases out to nothing, so the blur ends on
+/// the content beyond the chrome rather than in a line along the chrome's edge.
+const RUN: f32 = 40.;
+/// How much of the parent's depth, from `edge`, holds the full blur before it starts to ease.
+const HOLD: f32 = 0.75;
 
 /// Which side of a veil holds the full blur. The other one is clear.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -25,17 +26,19 @@ pub fn effects() -> bool {
     *ON.get_or_init(|| std::env::var("MAPLE_BLUR").as_deref() != Ok("0"))
 }
 
-/// A band that blurs what passes under it, at full strength along `edge` and fading to nothing
-/// across `height`, so chrome floating over content stays readable without a hard line where
-/// the treatment stops. It fills its parent, which has to be `height` tall and `relative`.
+/// A band that blurs what passes under it, at full strength along `edge` and across most of its
+/// parent, then easing out along an S-curve that reaches nothing `RUN` past the parent, so chrome
+/// floating over content stays readable and the blur melts into the content with no edge. It
+/// anchors itself to `edge` of its parent, which has to be `height` deep and `relative`, and
+/// runs out past the parent's other side.
 ///
 /// The renderer blurs a run of consecutive backdrops once, by the widest radius among them, and
 /// honours each one's opacity, so the strips cost one blur pass a frame. Interleaving anything
 /// between them splits that into a pass each, which lags. A backdrop inside a layer that carries
 /// a paint filter is dropped, so the band only blurs while nothing above it scales or fades. With
-/// effects off there is no blur to fade and the band is the plain colour instead. The Blur UI
-/// setting never reaches it: a band is there to keep what floats over it readable, not for the
-/// look of it.
+/// effects off there is no blur to fade and the parent's depth is the plain colour instead. The
+/// Blur UI setting never reaches it: a band is there to keep what floats over it readable, not
+/// for the look of it.
 ///
 /// `corner` rounds the two corners along `edge`, for a band flush with a rounded window.
 pub fn veil(
@@ -46,76 +49,57 @@ pub fn veil(
     corner: Option<Pixels>,
     window: &Window,
 ) -> Div {
-    veil_curved(edge, height, blur, background, corner, HAZE, window)
-}
-
-/// [`veil`] with its own crossfade `curve`, the exponent on a strip's distance from the clear
-/// edge: one fades evenly across the band, for a haze that should read as a gradient rather
-/// than a bar.
-pub fn veil_curved(
-    edge: VeilEdge,
-    height: Pixels,
-    blur: Pixels,
-    background: Hsla,
-    corner: Option<Pixels>,
-    curve: f32,
-    window: &Window,
-) -> Div {
     let round = move |strip: Div, radius: Pixels| match edge {
         VeilEdge::Top => strip.rounded_t(radius),
         VeilEdge::Bottom => strip.rounded_b(radius),
     };
-    let mut edges: Vec<Pixels> = (0..=STRIPS)
-        .map(|slice| snapped(height * (slice as f32 / STRIPS as f32), window))
+    let depth = height + px(RUN);
+    let held = height * HOLD;
+    // How strong the blur is `at` this far from `edge`: whole across the held depth, then an
+    // S-curve down to nothing at the band's far end.
+    let strength = move |at: Pixels| {
+        let t = ((at - held) / (depth - held)).clamp(0., 1.);
+        1. - t * t * (3. - 2. * t)
+    };
+    let mut cuts: Vec<Pixels> = (0..=STRIPS)
+        .map(|slice| snapped(depth * (slice as f32 / STRIPS as f32), window))
         .collect();
     // A strip clamps its radius to half its own height, so the strips along the edge merge
     // into one tall enough to carry the corner.
     if let Some(radius) = corner {
-        let end = edges[STRIPS];
-        let merged = snapped(radius * 2., window).min(end);
-        match edge {
-            VeilEdge::Top => {
-                edges.retain(|at| *at == Pixels::ZERO || *at >= merged);
-                edges.insert(1, merged);
-            }
-            VeilEdge::Bottom => {
-                edges.retain(|at| *at <= end - merged || *at == end);
-                edges.insert(edges.len() - 1, end - merged);
-            }
-        }
+        let merged = snapped(radius * 2., window).min(depth);
+        cuts.retain(|at| *at == Pixels::ZERO || *at >= merged);
+        cuts.insert(1, merged);
     }
-    let rounded = match edge {
-        VeilEdge::Top => 0,
-        VeilEdge::Bottom => edges.len() - 2,
-    };
-    let strips = edges
+    let strips = cuts
         .windows(2)
         .enumerate()
         .filter_map(move |(slice, span)| {
             let cut = span[1] - span[0];
-            let across = (span[0] + cut / 2.) / height;
-            let held = match edge {
-                VeilEdge::Top => 1. - across,
-                VeilEdge::Bottom => across,
-            };
             (cut > Pixels::ZERO).then(|| {
                 div()
                     .flex_none()
                     .w_full()
                     .h(cut)
-                    .when_some(corner.filter(|_| slice == rounded), round)
-                    .opacity(held.powf(curve))
+                    .when_some(corner.filter(|_| slice == 0), round)
+                    .opacity(strength(span[0] + cut / 2.))
                     .backdrop_blur(blur)
             })
         })
         .collect::<Vec<_>>();
+    let anchored = move |band: Div| match edge {
+        VeilEdge::Top => band.top_0(),
+        VeilEdge::Bottom => band.bottom_0(),
+    };
 
     match effects() {
-        true => div()
-            .absolute()
-            .inset_0()
+        // Strips run from `edge` outward, so along the bottom they stack upward.
+        true => anchored(div().absolute().left_0().right_0().h(depth))
             .flex()
-            .flex_col()
+            .map(|band| match edge {
+                VeilEdge::Top => band.flex_col(),
+                VeilEdge::Bottom => band.flex_col_reverse(),
+            })
             .children(strips),
         false => div()
             .absolute()
