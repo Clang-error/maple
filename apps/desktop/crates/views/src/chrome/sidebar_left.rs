@@ -118,8 +118,6 @@ impl SidebarLeft {
         cx.observe(&playback, |_, _, cx| cx.notify()).detach();
         let chrome = super::Chrome::entity(cx);
         cx.observe(&chrome, |_, _, cx| cx.notify()).detach();
-        let wash = super::PageWash::entity(cx);
-        cx.observe(&wash, |_, _, cx| cx.notify()).detach();
         let me = cx.entity_id();
         let playlist_scrollbar = cx.new(|_| ui::Scrollbar::inset().watching(me));
         let scrollbar = cx.new(|_| {
@@ -826,15 +824,12 @@ impl Render for SidebarLeft {
                 cx.notify();
             }))
             .when(!self.is_open(), |this| this.hidden())
-            // Over the expanded player the rail sits bare on the cover's wash, with no edge. Its
-            // fill and edge fade with an album or playlist page's wash.
+            // Over the expanded player the rail sits bare on the cover's wash, with no edge.
             .map(|this| match self.player {
                 true => this.border_color(gpui::transparent_black()),
                 false => this
-                    .when(!theme.transparent, |this| {
-                        this.bg(sidebar_bg.opacity(super::PageWash::fill(cx)))
-                    })
-                    .border_color(sidebar_border.opacity(super::PageWash::edge(cx))),
+                    .when(!theme.transparent, |this| this.bg(sidebar_bg))
+                    .border_color(sidebar_border),
             })
             // A sidebar dragged shut keeps only its edge until the drag lets go.
             .when(closing, |this| this.border_r_0())

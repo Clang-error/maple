@@ -3,8 +3,9 @@ use std::rc::Rc;
 use gpui::accesskit::Role;
 use gpui::prelude::*;
 use gpui::{
-    AnyElement, App, ClickEvent, Context, Div, ElementId, Entity, FontWeight, MouseButton,
-    MouseDownEvent, Pixels, Rems, SharedString, Stateful, Window, div, px, relative, rems,
+    AnyElement, App, ClickEvent, Context, Div, ElementId, Entity, FontWeight, Hsla, MouseButton,
+    MouseDownEvent, Pixels, Rems, SharedString, Stateful, Window, div, linear_color_stop,
+    linear_gradient, px, relative, rems,
 };
 use i18n::t;
 use music::{Album, Track};
@@ -25,8 +26,8 @@ const ACTION_SKELETON: Pixels = px(96.);
 const COVER_GAP: Rems = rems(1.25);
 /// The space between the buttons in a row of hero actions.
 pub(crate) const ACTION_GAP: Rems = rems(0.5);
-/// The room a hero leaves under its cover and its text.
-const FOOT: Rems = rems(1.5);
+/// How strongly the cover's colour washes in at the top of a hero, before it fades out downwards.
+const WASH: f32 = 0.34;
 /// How the cover of a large hero grows with the room, as multiples of the base cover size.
 const COVER_TIGHT: f32 = 1.;
 const COVER_SNUG: f32 = 1.2;
@@ -388,6 +389,7 @@ pub(crate) struct PageHero {
     pin: Option<Pin>,
     pending: bool,
     size: Option<Pixels>,
+    wash: Option<Hsla>,
 }
 
 impl PageHero {
@@ -409,6 +411,7 @@ impl PageHero {
             pin: None,
             pending: false,
             size: None,
+            wash: None,
         }
     }
 
@@ -429,9 +432,10 @@ impl PageHero {
         self
     }
 
-    /// How tall a hero with an `art` cover stands: the cover and the room under it.
-    pub(crate) fn depth(art: Pixels, window: &Window) -> Pixels {
-        art + FOOT.to_pixels(window.rem_size())
+    /// Washes the page edge to edge behind the hero in `color`, fading out downwards.
+    pub(crate) fn wash(mut self, color: Option<Hsla>) -> Self {
+        self.wash = color;
+        self
     }
 
     /// The width a hero `width` wide leaves beside its cover for the title and the actions.
@@ -583,7 +587,23 @@ impl RenderOnce for PageHero {
             .flex_none()
             .items_end()
             .gap(COVER_GAP)
-            .pb(FOOT)
+            .pb_6()
+            .when_some(self.wash, |this, color| {
+                // gpui measures the angle from the top, clockwise: 180 runs the colour down.
+                this.child(
+                    div()
+                        .absolute()
+                        .top(-theme.metrics.inset)
+                        .bottom_0()
+                        .left(-theme.metrics.inset)
+                        .right(-theme.metrics.inset)
+                        .bg(linear_gradient(
+                            180.,
+                            linear_color_stop(color.opacity(WASH), 0.),
+                            linear_color_stop(color.opacity(0.), 1.),
+                        )),
+                )
+            })
             .child({
                 let artwork = Artwork::new(self.cover)
                     .size(art)

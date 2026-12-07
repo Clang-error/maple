@@ -158,7 +158,7 @@ pub struct Root {
     io: Io,
     login: Entity<LoginView>,
     title_bar: Entity<TitleBar>,
-    /// The expanded player's or an album or playlist page's cover wash, drawn behind the whole window.
+    /// The expanded player's cover tint, drawn behind the whole window while it is open.
     wash: Entity<ExpandedWash>,
     /// The music video over the whole window, drawn only while the stage is on.
     stage: Entity<VideoPicture>,
@@ -520,7 +520,6 @@ impl Root {
                 cx,
             )
         });
-        crate::chrome::PageWash::watch(detail.clone(), cx);
         self.screens.album = Some(view.clone());
         self.screens.album_detail = Some(detail.clone());
         (view, detail)
@@ -549,7 +548,6 @@ impl Root {
                 cx,
             )
         });
-        crate::chrome::PageWash::watch(detail.clone(), cx);
         self.screens.playlist = Some(view.clone());
         self.screens.playlist_detail = Some(detail.clone());
         (view, detail)
@@ -1685,7 +1683,7 @@ impl Render for Root {
                     this.reveal_side(SideTab::Members, cx);
                 }
             }))
-            // The cover wash reaches the title bar and the chrome too, which sit over it.
+            // The expanded player's tint reaches the title bar and the chrome too, which frost over it.
             .when(
                 matches!(self.view, RootView::Workspace) && !show_sign_in,
                 |this| this.child(div().absolute().inset_0().child(self.wash.clone())),

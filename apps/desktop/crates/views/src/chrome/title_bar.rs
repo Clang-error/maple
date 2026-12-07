@@ -140,8 +140,6 @@ impl TitleBar {
         cx.observe(&settings, |_, _, cx| cx.notify()).detach();
         let chrome = super::Chrome::entity(cx);
         cx.observe(&chrome, |_, _, cx| cx.notify()).detach();
-        let wash = super::PageWash::entity(cx);
-        cx.observe(&wash, |_, _, cx| cx.notify()).detach();
         // refresh is an advanced action, shown while Shift is held
         cx.observe_global::<ui::Advanced>(|_, cx| cx.notify())
             .detach();
@@ -476,11 +474,6 @@ impl Render for TitleBar {
         #[cfg(not(any(target_os = "linux", target_os = "freebsd")))]
         let radius: Option<Pixels> = None;
         let floating = super::Chrome::top(cx) > Pixels::ZERO;
-        // The bar's fill and the sidebar segment's fade with an album or playlist page's wash.
-        let (fill, edge) = match navigation {
-            true => (super::PageWash::fill(cx), super::PageWash::edge(cx)),
-            false => (1., 1.),
-        };
 
         div()
             .id("title-bar")
@@ -497,7 +490,7 @@ impl Render for TitleBar {
                 (true, _) | (false, true) => this,
                 (false, false) => this
                     .when(!self.options.transparent && !theme.transparent, |this| {
-                        this.bg(theme.background.opacity(fill))
+                        this.bg(theme.background)
                     }),
             })
             // The height is a border box, so a bar that drops its border centres its controls
@@ -573,16 +566,13 @@ impl Render for TitleBar {
                     // the window instead, with the sidebar running up under it.
                     .when(column && !floating, |this| {
                         this.border_r_1()
+                            .border_color(theme.sidebar_border)
                             .when_some(radius, |this, radius| this.rounded_tl(radius))
                             .map(|this| match mode == Mode::Player {
-                                true => {
-                                    ui::backdrop_glass(this, cx).border_color(theme.sidebar_border)
+                                true => ui::backdrop_glass(this, cx),
+                                false => {
+                                    this.when(!theme.transparent, |this| this.bg(theme.sidebar))
                                 }
-                                false => this
-                                    .when(!theme.transparent, |this| {
-                                        this.bg(theme.sidebar.opacity(fill))
-                                    })
-                                    .border_color(theme.sidebar_border.opacity(edge)),
                             })
                     })
                     .map(|this| match (leading, inset) {

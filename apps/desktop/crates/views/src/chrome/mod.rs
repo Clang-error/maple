@@ -6,7 +6,6 @@ mod jam;
 mod members;
 mod notice;
 mod output_picker;
-mod page_wash;
 mod player_bar;
 mod related;
 mod session;
@@ -28,7 +27,6 @@ pub(crate) use expanded::{
 };
 pub(crate) use members::Members;
 pub(crate) use output_picker::OutputPicker;
-pub(crate) use page_wash::PageWash;
 pub(crate) use player_bar::PlayerBar;
 pub(crate) use session::{SessionCode, SessionJoin};
 pub(crate) use sidebar_left::{SettingsForm, SettingsRail, SidebarLeft};

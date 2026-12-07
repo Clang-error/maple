@@ -20,7 +20,7 @@ use ui::{
 };
 use ui::{
     ColumnSpec, FilterChange, Listing as _, MIN_CONTENT, Pending, Pin, PinKind, Scrollbar,
-    Scroller, TableDelegate, TableEvent, TableState, Text, runtime, table,
+    Scroller, TableDelegate, TableEvent, TableState, Text, cover_palette, runtime, table,
 };
 
 use crate::shared::menus::{album_menu, playlist_menu};
@@ -567,6 +567,11 @@ impl DetailView {
             Pin::new(kind, id, title.clone()).cover(cover.clone())
         });
 
+        let wash = cover
+            .as_deref()
+            .and_then(|cover| cover_palette(cover, cx))
+            .and_then(|palette| palette.primary)
+            .map(|hue| theme.primary_of(hue));
         let view = self.me.clone();
         let view_cover = cover.clone().map(|cover| {
             let view = self.me.clone();
@@ -585,6 +590,7 @@ impl DetailView {
             .cover_away(self.cover_viewer.read(cx).is_open())
             .when_some(view_cover, |hero, on_cover| hero.on_cover_click(on_cover))
             .sized(art)
+            .wash(wash)
             .meta(div().flex().flex_col().gap_1().child(strip).child(counts))
             .actions(actions)
             .drag_start(move |event, window, cx| {

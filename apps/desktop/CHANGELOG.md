@@ -19,7 +19,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Settings fit any window size: on a narrower window the section list turns into icons, and on a narrow one settings fill the window with a list and a Back button.
 - Shelves show only whole columns, and their arrows turn one full page at a time.
 - Song lists drop their border and lines: rows are rounded, a hovered row shows play and a more button, and the playing row takes the cover's colour.
-- Album and playlist pages open with a larger cover, the type, owner and year, and Play and Shuffle buttons, over a wash in the cover's colour that spans the whole window, title bar and sidebars included.
+- Album and playlist pages open with a larger cover, the type, owner and year, and Play and Shuffle buttons, over a wash in the cover's colour.
 - A song's right-click menu shows the song it acts on at the top, with its actions in short groups.
 - The account menu is one column of even, slimmer rows: each quick setting shows its current value, then the account links.
 - Toasts about a song show its cover, and toast cards are lightly frosted.
