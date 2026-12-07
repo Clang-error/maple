@@ -1039,6 +1039,7 @@ impl Render for SidebarLeft {
         let theme = *cx.theme();
         let sidebar_bg = theme.sidebar;
         let sidebar_border = theme.sidebar_border;
+        let washed = super::Chrome::wash(cx).is_some();
 
         self.adapt(super::Chrome::reserved_right(cx), window, cx);
 
@@ -1121,9 +1122,13 @@ impl Render for SidebarLeft {
             .when(!self.is_open() && !self.present(), |this| this.hidden())
             .when(self.closed(), |this| this.opacity(self.shown))
             // Over the expanded player the rail sits bare on the cover's wash, with no edge;
-            // lifted over it, the full sidebar is glass so the player shows through.
+            // lifted over it, the full sidebar is glass so the player shows through. Over an
+            // album or playlist page's wash it sits bare too, keeping a faint edge.
             .map(|this| match (self.player, lifted) {
                 (true, false) => this.border_color(gpui::transparent_black()),
+                (false, false) if washed => {
+                    this.border_color(sidebar_border.opacity(super::WASHED_EDGE))
+                }
                 (_, true) => match ui::blurring(cx) {
                     true => this
                         .bg(sidebar_bg.opacity(LIFT_FILL))

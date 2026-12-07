@@ -42,7 +42,8 @@ pub(crate) use toolbar::{Searchable, Toolbar, Tooled};
 
 use gpui::accesskit::Role;
 use gpui::prelude::*;
-use gpui::{App, Div, Entity, Global, Pixels, SharedString, Window, div};
+use gpui::{App, Div, Entity, Global, Hsla, Pixels, SharedString, Window, div};
+use router::Destination;
 #[cfg(any(target_os = "linux", target_os = "freebsd"))]
 use state::AppSettings;
 use state::{Maple, PageWidth};
@@ -94,6 +95,9 @@ fn page_fit(content: Pixels, page: Pixels, width: PageWidth) -> Pixels {
 /// How much of the theme's overlay see-through chrome lays under its glass: 60% of the dark
 /// theme's 55% black, so about 33%.
 pub(crate) const SHADE: f32 = 0.6;
+/// How much of its edge colour the chrome keeps where it sits bare over an album or playlist
+/// page's wash, enough to still part the areas.
+pub(crate) const WASHED_EDGE: f32 = 0.5;
 
 #[derive(Clone, Copy, Default, PartialEq)]
 pub(crate) struct Chrome {
@@ -106,6 +110,9 @@ pub(crate) struct Chrome {
     player_bottom: Pixels,
     /// The part of a page covered by the see-through title bar, which the page runs up under.
     title_top: Pixels,
+    /// The cover colour the last album or playlist page drawn washes the window in, and how far
+    /// down from the window's top the wash fades out.
+    page_wash: Option<(Hsla, Pixels)>,
 }
 
 struct Installed(Entity<Chrome>);
@@ -128,6 +135,7 @@ impl Chrome {
             reserved_right,
             player_bottom: Self::get(cx).player_bottom,
             title_top: Self::get(cx).title_top,
+            page_wash: Self::get(cx).page_wash,
         };
         let chrome = Self::entity(cx);
         chrome.update(cx, |chrome, cx| {
@@ -177,6 +185,29 @@ impl Chrome {
                 chrome.player_bottom = bottom;
                 cx.notify();
                 cx.refresh_windows();
+            }
+        });
+    }
+
+    /// The cover colour an album or a playlist page washes the whole window in, title bar and
+    /// sidebars included, and how far down from the window's top it fades out. `None` on every
+    /// other page and while the expanded player covers the page.
+    pub(crate) fn wash(cx: &App) -> Option<(Hsla, Pixels)> {
+        let page = matches!(
+            router::trail(cx).read(cx).current(),
+            Destination::Album(_) | Destination::Playlist(_)
+        );
+        Self::get(cx)
+            .page_wash
+            .filter(|_| page && !expanded_shown(cx))
+    }
+
+    /// Publishes the wash of the album or playlist page being drawn, from its view.
+    pub(crate) fn set_wash(wash: Option<(Hsla, Pixels)>, cx: &mut App) {
+        Self::entity(cx).update(cx, |chrome, cx| {
+            if chrome.page_wash != wash {
+                chrome.page_wash = wash;
+                cx.notify();
             }
         });
     }

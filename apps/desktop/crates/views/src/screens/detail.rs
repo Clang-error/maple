@@ -567,11 +567,6 @@ impl DetailView {
             Pin::new(kind, id, title.clone()).cover(cover.clone())
         });
 
-        let wash = cover
-            .as_deref()
-            .and_then(|cover| cover_palette(cover, cx))
-            .and_then(|palette| palette.primary)
-            .map(|hue| theme.primary_of(hue));
         let view = self.me.clone();
         let view_cover = cover.clone().map(|cover| {
             let view = self.me.clone();
@@ -590,7 +585,6 @@ impl DetailView {
             .cover_away(self.cover_viewer.read(cx).is_open())
             .when_some(view_cover, |hero, on_cover| hero.on_cover_click(on_cover))
             .sized(art)
-            .wash(wash)
             .meta(div().flex().flex_col().gap_1().child(strip).child(counts))
             .actions(actions)
             .drag_start(move |event, window, cx| {
@@ -914,7 +908,20 @@ impl Render for DetailView {
         self.cover_viewer.update(cx, |viewer, cx| {
             viewer.close_if_stale(owner.as_deref(), cover.as_deref(), window, cx)
         });
-        if let Some(failure) = self.failure(cx) {
+        let failure = self.failure(cx);
+        // The cover's colour washes the whole window from its top down to the hero's foot.
+        let theme = cx.theme();
+        let reach = ui::snapped(theme.metrics.title_bar, window)
+            + theme.metrics.inset
+            + PageHero::depth(PageHero::large(Chrome::room(window, cx), theme), window);
+        let wash = cover
+            .as_deref()
+            .and_then(|cover| cover_palette(cover, cx))
+            .and_then(|palette| palette.primary)
+            .map(|hue| (theme.primary_of(hue), reach))
+            .filter(|_| failure.is_none());
+        Chrome::set_wash(wash, cx);
+        if let Some(failure) = failure {
             return div()
                 .id("detail-failure")
                 .role(Role::Alert)

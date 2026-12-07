@@ -158,7 +158,7 @@ pub struct Root {
     io: Io,
     login: Entity<LoginView>,
     title_bar: Entity<TitleBar>,
-    /// The expanded player's cover tint, drawn behind the whole window while it is open.
+    /// The expanded player's or an album or playlist page's cover wash, drawn behind the whole window.
     wash: Entity<ExpandedWash>,
     /// The music video over the whole window, drawn only while the stage is on.
     stage: Entity<VideoPicture>,
@@ -1683,7 +1683,7 @@ impl Render for Root {
                     this.reveal_side(SideTab::Members, cx);
                 }
             }))
-            // The expanded player's tint reaches the title bar and the chrome too, which frost over it.
+            // The cover wash reaches the title bar and the chrome too, which sit over it.
             .when(
                 matches!(self.view, RootView::Workspace) && !show_sign_in,
                 |this| this.child(div().absolute().inset_0().child(self.wash.clone())),

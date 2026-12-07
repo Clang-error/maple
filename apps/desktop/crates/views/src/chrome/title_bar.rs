@@ -452,6 +452,7 @@ impl Render for TitleBar {
         #[cfg(not(any(target_os = "linux", target_os = "freebsd")))]
         let radius: Option<Pixels> = None;
         let floating = super::Chrome::top(cx) > Pixels::ZERO;
+        let washed = navigation && super::Chrome::wash(cx).is_some();
 
         div()
             .id("title-bar")
@@ -462,9 +463,10 @@ impl Render for TitleBar {
             .h(height)
             .flex_none()
             .when_some(radius, |this, radius| this.rounded_t(radius))
-            // Over the expanded player the bar is see-through, so the player's wash runs to the top.
-            // Over a page that runs up under it the bar is hazed like the settings header.
-            .map(|this| match (mode == Mode::Player, floating) {
+            // Over the expanded player or an album or playlist page's wash the bar is see-through,
+            // so the wash runs to the top. Over a page that runs up under it the bar is hazed like
+            // the settings header.
+            .map(|this| match (mode == Mode::Player || washed, floating) {
                 (true, _) | (false, true) => this,
                 (false, false) => this
                     .when(!self.options.transparent && !theme.transparent, |this| {
@@ -544,13 +546,16 @@ impl Render for TitleBar {
                     // the window instead, with the sidebar running up under it.
                     .when(column && !floating, |this| {
                         this.border_r_1()
-                            .border_color(theme.sidebar_border)
                             .when_some(radius, |this, radius| this.rounded_tl(radius))
-                            .map(|this| match mode == Mode::Player {
-                                true => ui::backdrop_glass(this, cx),
-                                false => {
-                                    this.when(!theme.transparent, |this| this.bg(theme.sidebar))
+                            .map(|this| match (mode == Mode::Player, washed) {
+                                (true, _) => {
+                                    ui::backdrop_glass(this, cx).border_color(theme.sidebar_border)
                                 }
+                                (false, true) => this
+                                    .border_color(theme.sidebar_border.opacity(super::WASHED_EDGE)),
+                                (false, false) => this
+                                    .when(!theme.transparent, |this| this.bg(theme.sidebar))
+                                    .border_color(theme.sidebar_border),
                             })
                     })
                     .map(|this| match (leading, inset) {

@@ -176,8 +176,13 @@ impl Render for SidebarRight {
                 this.persist(cx);
                 cx.notify();
             }))
-            .when(!theme.transparent, |this| this.bg(theme.background))
-            .border_color(theme.border)
+            // Over an album or playlist page's wash the panel sits bare, keeping a faint edge.
+            .map(|this| match super::Chrome::wash(cx).is_some() {
+                true => this.border_color(theme.border.opacity(super::WASHED_EDGE)),
+                false => this
+                    .when(!theme.transparent, |this| this.bg(theme.background))
+                    .border_color(theme.border),
+            })
             .child(match self.tab {
                 SideTab::Members => self.members.clone().into_any_element(),
                 _ => self

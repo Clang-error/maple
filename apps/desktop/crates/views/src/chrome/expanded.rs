@@ -1,23 +1,24 @@
 use gpui::accesskit::Role;
 use gpui::prelude::*;
 use gpui::{
-    Animation, AnimationExt as _, App, ClickEvent, Context, Entity, Global, Render, SharedString,
-    StyleRefinement, Window, div, linear_color_stop, linear_gradient, px, svg,
+    Animation, AnimationExt as _, App, ClickEvent, Context, Entity, Global, Hsla, Pixels, Render,
+    SharedString, StyleRefinement, Window, div, linear_color_stop, linear_gradient, px, svg,
 };
 use i18n::t;
 use input::ToggleFullscreen;
 use router::{Destination, navigate};
 use state::{Maple, Playback, Queue, SideTab};
 use ui::{
-    ActiveTheme as _, Artwork, Button, InlineLink, InlineLinks, Motion, Room, Text, ease_out_cubic,
-    snapped,
+    ActiveTheme as _, Artwork, Button, HoverFade, InlineLink, InlineLinks, Motion, Room, Text,
+    ease_out_cubic, snapped,
 };
 
 use crate::chrome::related::RelatedPane;
 use crate::chrome::video::{self, VideoPicture};
 use crate::chrome::{Aside, Chrome, PlayerBar};
 
-/// How much of the cover's colour the player's background takes at its brightest corner.
+/// How much of the cover's colour the player's background takes at its brightest corner, and an
+/// album or playlist page's wash at the window's top.
 const TINT: f32 = 0.34;
 /// The widest the cover and the queue column grow, and the gap between them, in logical pixels.
 /// The pair is centred in the content area, so what is left over splits evenly on both sides.
@@ -524,11 +525,15 @@ pub(crate) fn shown(cx: &App) -> bool {
     Expanded::is_open(cx)
 }
 
-/// The cover-tinted background of the open expanded player. The root draws it behind the whole
-/// window, so the title bar, the sidebar and the player bar frost over it, and the player's own
-/// view stays clear.
+/// The cover-tinted background behind the whole window: the open expanded player's, or the wash
+/// an album or playlist page fades in from the window's top. The root draws it under everything,
+/// so the title bar, the sidebars and the player bar sit over it, and the views stay clear.
 pub(crate) struct ExpandedWash {
     playback: Entity<Playback>,
+    /// How far the page's wash has faded in, so it eases in and out with the page.
+    page: HoverFade,
+    /// The page's colour and reach, kept while its wash fades out after the page has gone.
+    last: Option<(Hsla, Pixels)>,
 }
 
 impl ExpandedWash {
@@ -537,37 +542,66 @@ impl ExpandedWash {
         cx.observe(&Maple::global(cx).settings.clone(), |_, _, cx| cx.notify())
             .detach();
         cx.observe_global::<Expanded>(|_, cx| cx.notify()).detach();
-        Self { playback }
+        let chrome = Chrome::entity(cx);
+        cx.observe(&chrome, |_, _, cx| cx.notify()).detach();
+        cx.observe(&router::trail(cx), |_, _, cx| cx.notify())
+            .detach();
+        Self {
+            playback,
+            page: HoverFade::new(Motion::Base.span()),
+            last: None,
+        }
     }
 }
 
 impl Render for ExpandedWash {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let page = Chrome::wash(cx);
+        self.page.set(page.is_some());
+        if page.is_some() {
+            self.last = page;
+        }
+        let level = self.page.level(window, cx);
+        // gpui measures the angle from the top, clockwise: 180 runs the colour down.
+        let page = self.last.filter(|_| level > 0.).map(|(tint, reach)| {
+            div()
+                .absolute()
+                .top_0()
+                .left_0()
+                .right_0()
+                .h(reach)
+                .bg(linear_gradient(
+                    180.,
+                    linear_color_stop(tint.opacity(TINT * level), 0.),
+                    linear_color_stop(tint.opacity(0.), 1.),
+                ))
+        });
         let tint = self
             .playback
             .read(cx)
             .shown_track(cx)
             .and_then(|track| track.cover)
             .and_then(|cover| ui::cover_palette(&cover, cx))
-            .and_then(|palette| palette.primary);
-        let (Some(tint), true) = (tint, shown(cx)) else {
-            return div().into_any_element();
-        };
-        let wash = div().absolute().inset_0().bg(linear_gradient(
-            135.,
-            linear_color_stop(tint.opacity(TINT), 0.),
-            linear_color_stop(tint.opacity(0.), 0.75),
-        ));
-        match cx.reduce_motion() {
-            true => wash.into_any_element(),
-            false => wash
-                .with_animation(
-                    "expanded-wash",
-                    Animation::new(Motion::Base.span()).with_easing(ease_out_cubic),
-                    |this, progress| this.opacity(progress),
-                )
-                .into_any_element(),
-        }
+            .and_then(|palette| palette.primary)
+            .filter(|_| shown(cx));
+        let player = tint.map(|tint| {
+            let wash = div().absolute().inset_0().bg(linear_gradient(
+                135.,
+                linear_color_stop(tint.opacity(TINT), 0.),
+                linear_color_stop(tint.opacity(0.), 0.75),
+            ));
+            match cx.reduce_motion() {
+                true => wash.into_any_element(),
+                false => wash
+                    .with_animation(
+                        "expanded-wash",
+                        Animation::new(Motion::Base.span()).with_easing(ease_out_cubic),
+                        |this, progress| this.opacity(progress),
+                    )
+                    .into_any_element(),
+            }
+        });
+        div().absolute().inset_0().children(page).children(player)
     }
 }
 
