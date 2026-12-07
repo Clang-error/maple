@@ -43,6 +43,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Now playing's own layout with its Artwork, Lyrics and Queue switcher, and the visualizer's Show in setting.
 
 ### Fixed
+- Opening settings no longer closes the right sidebar.
 - Over the expanded player the sidebar's scrollbar can be grabbed, since its edge no longer resizes it there.
 - Closing the expanded player no longer shifts its layout before it sinks away.
 - "All settings" in the account menu sits by its icon instead of in the middle of the row.

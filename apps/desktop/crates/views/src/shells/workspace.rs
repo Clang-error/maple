@@ -464,10 +464,10 @@ impl Shell for Workspace {
 impl Render for Workspace {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let dialog = self.dialog(window, cx);
-        // The right sidebar is paused while the expanded player or settings are open: nothing is
-        // drawn or reserved for it, and its open state comes back when they close.
-        let paused =
-            crate::chrome::expanded_shown(cx) || router::trail(cx).read(cx).current().in_settings();
+        // The right sidebar is paused while the expanded player is open: nothing is drawn or
+        // reserved for it, and its open state comes back when it closes. Settings open in a
+        // dialog over the page, which keeps it.
+        let paused = crate::chrome::expanded_shown(cx);
         let right = match paused {
             true => gpui::Pixels::ZERO,
             false => self.sidebar_right.read(cx).occupied_width(window),
