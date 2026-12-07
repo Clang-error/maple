@@ -4,8 +4,8 @@ mod control;
 mod cover;
 mod detail;
 mod discord;
-pub mod drives;
 mod downloads;
+pub mod drives;
 mod equalizer;
 mod explore;
 mod genre;
@@ -93,8 +93,8 @@ pub use session::{
 pub use settings::{
     AppSettings, DiscordName, FilterValue, ImmersiveControlsAutohide, LYRICS_SOURCES, PageWidth,
     PlayerBarLayout, PlayerStyle, Reloaded, RomanizationScripts, SYSTEM_FONT, SideTab, ThemeFamily,
-    ThemeOffer, ThemeVariant, YouTubeBarLayout, equalizer_profile_label,
-    remember_window, window_placement,
+    ThemeOffer, ThemeVariant, YouTubeBarLayout, equalizer_profile_label, remember_window,
+    window_placement,
 };
 pub use signal::{Change, Equalizing, FLOAT_BITS, Following, Signal, SignalPath};
 pub use song::SongDetail;
