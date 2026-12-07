@@ -7,7 +7,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-## [1.2.3] - 2026-12-07
+## [1.2.4] - 2026-12-07
 
 ### Added
 - Immersive opens on the artwork alone; a switcher in its bottom right corner shows lyrics, up next or related beside it.
