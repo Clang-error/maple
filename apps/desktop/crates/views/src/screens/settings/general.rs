@@ -263,7 +263,8 @@ impl SettingsView {
     }
 
     /// The window's corners as one card per rounding, each showing a corner at that radius.
-    /// AppKit has no square window, so macOS offers only the corners it can draw.
+    /// AppKit has no square window and DWM nothing rounder than its normal corner, so each
+    /// platform offers only the corners it can draw.
     #[cfg(any(
         target_os = "windows",
         target_os = "linux",
@@ -278,7 +279,11 @@ impl SettingsView {
         let current = self.settings.read(cx).window_rounding();
         let offered = Rounding::ALL
             .into_iter()
-            .filter(|rounding| cfg!(not(target_os = "macos")) || *rounding != Rounding::Square)
+            .filter(|rounding| match rounding {
+                Rounding::Square => cfg!(not(target_os = "macos")),
+                Rounding::Round => cfg!(not(target_os = "windows")),
+                _ => true,
+            })
             .collect::<Vec<_>>();
 
         let cards = grid(offered.len() as u16, window, cx).children(

@@ -37,6 +37,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The quiet player's heart likes a song the same way the thumbs-up does: it takes back a dislike, and removing it only removes the like.
 - The settings window keeps its size and stays centred whatever the page width setting.
 - Settings opened from the account menu close on the first Escape.
+- On Windows, window corners offer only the shapes Windows can draw (Square, Subtle and Rounded), so every choice changes the window.
 - Opening settings over the expanded player keeps it open, and Escape closes settings first, then the player.
 - The Autoplay switch in the expanded player's Up next is the size of the other small controls.
 

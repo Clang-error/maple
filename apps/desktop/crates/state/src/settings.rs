@@ -685,7 +685,7 @@ struct Appearance {
     #[cfg(any(target_os = "linux", target_os = "freebsd"))]
     server_side_decorations: bool,
     /// The window's own corner rounding, independent of `rounding` (the UI element radius).
-    /// On Windows this maps onto DWM's two fixed presets and on macOS onto the toolbar styles
+    /// On Windows this maps onto DWM's square, small and normal corners (no `Round`) and on macOS onto the toolbar styles
     /// AppKit sizes its corners by. On Linux/FreeBSD it only has an effect with client-side
     /// decorations, since server-side ones are the compositor's call.
     #[cfg(any(
@@ -1674,7 +1674,12 @@ impl AppSettings {
         target_os = "macos"
     ))]
     pub fn window_rounding(&self) -> Rounding {
-        Rounding::from_id(&self.values.appearance.window_rounding)
+        match Rounding::from_id(&self.values.appearance.window_rounding) {
+            // DWM has nothing rounder than its normal corner, so Windows never offers `Round`.
+            #[cfg(target_os = "windows")]
+            Rounding::Round => Rounding::Rounded,
+            rounding => rounding,
+        }
     }
 
     pub fn window_controls(&self) -> bool {

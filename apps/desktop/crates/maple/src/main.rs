@@ -433,9 +433,9 @@ fn open_window(cx: &mut App) {
     .expect("failed to open window");
 }
 
-// DWM only offers two rounded presets (no arbitrary radius), so the four `Rounding` choices
-// collapse onto them: `Square` turns rounding off, `Subtle` gets the small radius, and
-// `Rounded`/`Round` both get the normal one, since DWM has nothing rounder than that.
+// DWM only offers two rounded presets (no arbitrary radius): `Square` turns rounding off,
+// `Subtle` gets the small radius and `Rounded` the normal one. Settings never offer `Round` on
+// Windows, since DWM has nothing rounder, so it takes the normal radius too.
 #[cfg(target_os = "windows")]
 fn set_corner_preference(window: &gpui::Window, rounding: ui::Rounding) {
     use raw_window_handle::{HasWindowHandle, RawWindowHandle};
