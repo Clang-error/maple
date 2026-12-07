@@ -43,6 +43,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Now playing's own layout with its Artwork, Lyrics and Queue switcher, and the visualizer's Show in setting.
 
 ### Fixed
+- Closing the expanded player no longer shifts its layout before it sinks away.
 - "All settings" in the account menu sits by its icon instead of in the middle of the row.
 
 - The quiet player's heart likes a song the same way the thumbs-up does: it takes back a dislike, and removing it only removes the like.

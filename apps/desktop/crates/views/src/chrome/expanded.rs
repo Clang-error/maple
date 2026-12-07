@@ -241,6 +241,20 @@ pub(crate) struct ExpandedPlayer {
     picture: Entity<VideoPicture>,
     /// When a click on the cover last played or paused, and whether it now plays.
     cue: Option<(std::time::Instant, bool)>,
+    /// What the open player last laid itself out by, which it keeps while it sinks away, so
+    /// the page's sidebars and bars coming back under it never move it on the way out.
+    held: Option<Held>,
+}
+
+/// What the expanded player lays itself out by.
+#[derive(Clone, Copy)]
+struct Held {
+    tab: ExpandedTab,
+    content: gpui::Pixels,
+    immersive: bool,
+    folded: bool,
+    top: gpui::Pixels,
+    bottom: gpui::Pixels,
 }
 
 impl ExpandedPlayer {
@@ -286,6 +300,7 @@ impl ExpandedPlayer {
             related,
             picture,
             cue: None,
+            held: None,
         }
     }
 
@@ -505,11 +520,34 @@ impl ExpandedPlayer {
 impl Render for ExpandedPlayer {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = *cx.theme();
-        let tab = shown_tab(cx);
-        let content = Chrome::content(window, cx);
-        let side_by_side = Chrome::room(window, cx).fits(Room::Roomy);
+        let leaving = Expanded::leaving(cx);
+        let held = match (leaving, self.held) {
+            (true, Some(held)) => held,
+            _ => Held {
+                tab: shown_tab(cx),
+                content: Chrome::content(window, cx),
+                immersive: Expanded::immersive(cx),
+                // Immersive keeps its own view, picked in its corner, and opens on the artwork
+                // alone.
+                folded: match Expanded::immersive(cx) {
+                    true => Expanded::view(cx).is_none(),
+                    false => Expanded::folded(cx),
+                },
+                top: Chrome::top(cx),
+                bottom: Chrome::bottom(cx),
+            },
+        };
+        self.held = Some(held);
+        let Held {
+            tab,
+            content,
+            immersive,
+            folded,
+            top,
+            bottom,
+        } = held;
+        let side_by_side = Room::of(content).fits(Room::Roomy);
         let pad = theme.metrics.inset;
-        let immersive = Expanded::immersive(cx);
         // What is left of the window under the title bar and above the bar, or the dock in
         // Immersive.
         let floor = match immersive {
@@ -517,11 +555,6 @@ impl Render for ExpandedPlayer {
             false => PlayerBar::height(window, cx),
         };
         let height = window.viewport_size().height - theme.metrics.title_bar - floor - pad * 2.;
-        // Immersive keeps its own view, picked in its corner, and opens on the artwork alone.
-        let folded = match immersive {
-            true => Expanded::view(cx).is_none(),
-            false => Expanded::folded(cx),
-        };
         // leave room under the cover for the title and artists
         let fits = height - theme.metrics.list_row * 2.;
         let cover = match (side_by_side, folded) {
@@ -541,9 +574,6 @@ impl Render for ExpandedPlayer {
         // Folded, a video takes everything the cover's column has, letterboxed to its shape.
         let enlarged = (folded && Maple::global(cx).video.read(cx).showing())
             .then(|| ((content - pad * 2.).max(cover), fits.max(cover)));
-        let bottom = Chrome::bottom(cx);
-        let top = Chrome::top(cx);
-        let leaving = Expanded::leaving(cx);
         let player = div()
             .id("expanded-player")
             .role(Role::Group)
