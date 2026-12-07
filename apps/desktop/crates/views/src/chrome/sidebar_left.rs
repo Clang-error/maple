@@ -796,7 +796,11 @@ impl Render for SidebarLeft {
             .limits(Pixels::ZERO, MAX_WIDTH)
             .reach(self.ceiling(window, cx))
             .grip_above(super::Chrome::bottom(cx))
-            .on_resize(cx.listener(|this, width: &Pixels, _, cx| this.resize(*width, cx)))
+            // Over the expanded player the rail stays as it is, so its edge leaves the
+            // scrollbar beside it to the pointer.
+            .when(!self.player, |this| {
+                this.on_resize(cx.listener(|this, width: &Pixels, _, cx| this.resize(*width, cx)))
+            })
             .on_drag_move(cx.listener(|this, _: &DragMoveEvent<DraggedPin>, _, cx| {
                 if this.dropping {
                     return;
