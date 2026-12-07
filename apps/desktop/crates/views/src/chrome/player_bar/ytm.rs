@@ -5,17 +5,22 @@
 //! right-clicking it opens the track menu.
 
 use gpui::prelude::*;
-use gpui::{App, ClickEvent, Context, Div, MouseButton, MouseDownEvent, Stateful, Window, div, px};
+use gpui::{
+    Animation, AnimationExt as _, App, ClickEvent, Context, Div, MouseButton, MouseDownEvent,
+    Stateful, Window, div, px,
+};
 use i18n::t;
 use input::ShowMembers;
 use router::{Destination, SettingsPage, navigate};
 use state::{Maple, PlayerStyle, Repeat, YouTubeBarLayout};
-use ui::{ActiveTheme as _, Button, Connected, Menu, MenuItem, Popup, Room};
+use ui::{
+    ActiveTheme as _, Button, Connected, Menu, MenuItem, Motion, Popup, Room, ease_out_cubic,
+};
 
 use super::{PlayerBar, VOLUME_WIDTH, Volume};
 use crate::chrome::expanded::ExpandedTab;
 use crate::chrome::{Chrome, Expanded};
-use crate::shared::transport::{next, previous, repeat, shuffle, toggle};
+use crate::shared::transport::{next, previous, repeat, shuffle, toggle, toggle_like};
 
 /// The width of the bar's top border, transparent here, which the seek line lies over.
 const BORDER: gpui::Pixels = px(1.);
@@ -23,6 +28,8 @@ const BORDER: gpui::Pixels = px(1.);
 /// How many controls tall the round play button is, and the share of the foreground it lifts to.
 const PLAY_SCALE: f32 = 1.3;
 const PLAY_HOVER: f32 = 0.85;
+/// How small a thumb's filled icon starts when it turns on, before it settles to full size.
+const GROW_FROM: f32 = 0.8;
 /// How many controls tall the Material transport group is: M3's small button, as tall as the
 /// other layouts' play button.
 const GROUP_SCALE: f32 = 1.25;
@@ -172,7 +179,8 @@ impl PlayerBar {
             )
     }
 
-    /// The like and dislike pair, joined; dislike only where the provider takes it.
+    /// Like and dislike, dislike only where the provider takes it: joined into an M3 connected
+    /// pair in the Material layout, and plain icons like the transport's in the others.
     fn rating(&self, cx: &Context<Self>) -> Div {
         let id = self
             .playback
@@ -188,6 +196,21 @@ impl PlayerBar {
         });
         let (up, liked) = self.thumbs_up(cx);
         let (down, disliked) = self.thumbs_down(cx);
+        if youtube_layout(cx) != YouTubeBarLayout::Material {
+            return guarded(
+                div()
+                    .id("track-rating")
+                    .role(gpui::accesskit::Role::Group)
+                    .aria_label(t!("player-rating"))
+                    .flex()
+                    .items_center()
+                    .gap_1()
+                    .when(dislikes, |this| {
+                        this.child(Thumb::new("toggle-disliked-track", down, disliked))
+                    })
+                    .child(Thumb::new("toggle-liked-track", up, liked)),
+            );
+        }
         guarded(
             Connected::new("track-rating")
                 .name(t!("player-rating"))
@@ -345,6 +368,10 @@ impl PlayerBar {
         let button = Button::new("toggle-liked-track")
             .ghost()
             .small()
+            .tint(match saved {
+                true => cx.theme().primary,
+                false => cx.theme().muted_foreground,
+            })
             .icon(match saved {
                 true => "icons/thumbs-up-filled.svg",
                 false => "icons/thumbs-up.svg",
@@ -354,15 +381,7 @@ impl PlayerBar {
                 false => "player-like",
             })
             .disabled(id.is_none())
-            .on_click(move |_, _, cx| {
-                let Some(track) = playback.read(cx).track().cloned() else {
-                    return;
-                };
-                if let Some(id) = track.id.clone().filter(|id| playback.read(cx).disliked(id)) {
-                    playback.update(cx, |playback, cx| playback.toggle_dislike(&id, cx));
-                }
-                library.update(cx, |library, cx| library.toggle(track, cx));
-            });
+            .on_click(move |_, _, cx| toggle_like(&playback, cx));
         (button, saved)
     }
 
@@ -379,6 +398,10 @@ impl PlayerBar {
         let button = Button::new("toggle-disliked-track")
             .ghost()
             .small()
+            .tint(match disliked {
+                true => cx.theme().primary,
+                false => cx.theme().muted_foreground,
+            })
             .icon(match disliked {
                 true => "icons/thumbs-down-filled.svg",
                 false => "icons/thumbs-down.svg",
@@ -402,6 +425,50 @@ impl PlayerBar {
                 playback.update(cx, |playback, cx| playback.toggle_dislike(&id, cx));
             });
         (button, disliked)
+    }
+}
+
+/// A thumb outside the Material layout. Turning on, its filled icon grows in from a little
+/// smaller and settles, with no overshoot.
+#[derive(IntoElement)]
+struct Thumb {
+    id: &'static str,
+    button: Button,
+    on: bool,
+}
+
+impl Thumb {
+    fn new(id: &'static str, button: Button, on: bool) -> Self {
+        Self { id, button, on }
+    }
+}
+
+impl RenderOnce for Thumb {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let Self { id, button, on } = self;
+        let key = gpui::ElementId::Name(format!("{id}-grow").into());
+        // how often it turned on, so each time starts the grow anew
+        let turns =
+            window
+                .use_keyed_state(key, cx, |_, _| (on, 0u64))
+                .update(cx, |(was, turns), _| {
+                    if on && !*was {
+                        *turns += 1;
+                    }
+                    *was = on;
+                    *turns
+                });
+        let thumb = div().flex_none().child(button);
+        match on && turns > 0 && !cx.reduce_motion() {
+            true => thumb
+                .with_animation(
+                    gpui::ElementId::NamedInteger(id.into(), turns),
+                    Animation::new(Motion::Base.span()).with_easing(ease_out_cubic),
+                    |thumb, t| thumb.layer_scale(GROW_FROM + (1. - GROW_FROM) * t),
+                )
+                .into_any_element(),
+            false => thumb.into_any_element(),
+        }
     }
 }
 

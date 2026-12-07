@@ -110,10 +110,9 @@ pub(crate) fn percent(fraction: f32) -> SharedString {
 /// which is the one shown, so callers only lend the track to read its state.
 pub(crate) fn like(track: Option<&music::Track>, playback: &Entity<Playback>, cx: &App) -> Button {
     let theme = *cx.theme();
-    let library = Maple::global(cx).library.clone();
     let playback = playback.clone();
     let id = track.and_then(|track| track.id.as_deref());
-    let saved = id.is_some_and(|id| library.read(cx).saved(id));
+    let saved = id.is_some_and(|id| Maple::global(cx).library.read(cx).saved(id));
 
     Button::new("toggle-liked-track")
         .ghost()
@@ -124,19 +123,30 @@ pub(crate) fn like(track: Option<&music::Track>, playback: &Entity<Playback>, cx
             false => "icons/heart.svg",
         })
         .tooltip_above(match saved {
-            true => "menu-remove-from-library",
-            false => "menu-add-to-library",
+            true => "player-unlike",
+            false => "player-like",
         })
         .tint(match saved {
             true => theme.primary,
             false => theme.muted_foreground,
         })
         .disabled(id.is_none())
-        .on_click(move |_, _, cx| {
-            if let Some(track) = playback.read(cx).track().cloned() {
-                library.update(cx, |library, cx| library.toggle(track, cx));
-            }
-        })
+        .on_click(move |_, _, cx| toggle_like(&playback, cx))
+}
+
+/// Likes the track `playback` holds, taking back a dislike first, or drops its like. Dropping
+/// a like never dislikes.
+pub(crate) fn toggle_like(playback: &Entity<Playback>, cx: &mut App) {
+    let Some(track) = playback.read(cx).track().cloned() else {
+        return;
+    };
+    if let Some(id) = track.id.clone().filter(|id| playback.read(cx).disliked(id)) {
+        playback.update(cx, |playback, cx| playback.toggle_dislike(&id, cx));
+    }
+    Maple::global(cx)
+        .library
+        .clone()
+        .update(cx, |library, cx| library.toggle(track, cx));
 }
 
 /// `big` is only true in fullscreen, where these buttons float over the ambient

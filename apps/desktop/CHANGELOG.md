@@ -7,6 +7,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- Outside the Material 3 bar, like and dislike are plain thumbs beside the controls, and a thumb you turn on grows in.
+
+### Fixed
+
+- The quiet player's heart likes a song the same way the thumbs-up does: it takes back a dislike, and removing it only removes the like.
+
 ## [1.2.2] - 2026-12-07
 
 ### Changed
