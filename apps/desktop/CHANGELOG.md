@@ -31,7 +31,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - The quiet player's heart likes a song the same way the thumbs-up does: it takes back a dislike, and removing it only removes the like.
 - A sidebar opened by hovering closes again when the pointer leaves, instead of sometimes staying open.
-- The settings window stays centred in the app window whatever the page width setting.
+- The settings window keeps its size and stays centred whatever the page width setting.
 - Settings opened from the account menu close on the first Escape.
 
 ## [1.2.2] - 2026-12-07

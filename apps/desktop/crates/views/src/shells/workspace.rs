@@ -5,7 +5,7 @@ use gpui::prelude::*;
 use gpui::{AnyView, App, Context, Div, Entity, FocusHandle, Pixels, Render, StyleRefinement};
 use gpui::{Window, deferred, div, px};
 use input::WORKSPACE_CONTEXT;
-use state::{AppSettings, Maple, PageWidth, Playback, Queue, SideTab};
+use state::{AppSettings, Maple, Playback, Queue, SideTab};
 use ui::{
     Activate, ActiveTheme as _, Deselect, Entrance, Fading as _, Remove, Rising as _, SelectNext,
     SelectPrevious, entering, shown_listing, veiled,
@@ -181,7 +181,8 @@ impl Workspace {
         let theme = *cx.theme();
         let viewport = window.viewport_size();
         // The dialog keeps the same gap above and below, never less than the title bar's height,
-        // so it stands centred in the window whichever page width is chosen.
+        // so it stands centred in the window. It ignores the page width setting: that widens
+        // pages, never settings.
         let form = SettingsForm::of(window);
         let narrow = form == SettingsForm::Narrow;
         let title_bar = theme.metrics.title_bar;
@@ -189,14 +190,14 @@ impl Workspace {
             viewport.width - DIALOG_WIDE_MARGIN * 2.,
             viewport.height - title_bar.max(DIALOG_WIDE_MARGIN) * 2.,
         );
-        let size = match (form, self.settings.read(cx).page_width()) {
+        let size = match form {
             // below the title bar, edge to edge
-            (SettingsForm::Narrow, _) => gpui::size(
+            SettingsForm::Narrow => gpui::size(
                 viewport.width,
                 (viewport.height - title_bar).max(Pixels::ZERO),
             ),
-            (SettingsForm::Icons, _) | (SettingsForm::Full, PageWidth::Wide) => wide,
-            (SettingsForm::Full, PageWidth::Centered) => gpui::size(
+            SettingsForm::Icons => wide,
+            SettingsForm::Full => gpui::size(
                 DIALOG_WIDTH.min(viewport.width - DIALOG_MARGIN * 2.),
                 DIALOG_HEIGHT.min(viewport.height - title_bar.max(DIALOG_MARGIN) * 2.),
             ),
