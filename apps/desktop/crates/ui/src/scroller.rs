@@ -1,7 +1,7 @@
 use gpui::prelude::*;
 use gpui::{
-    AnyElement, App, Axis, Div, ElementId, Entity, Interactivity, MouseButton, MouseMoveEvent,
-    Pixels, ScrollWheelEvent, StyleRefinement, Window, div, px,
+    AnyElement, App, Axis, Div, ElementId, Entity, Hsla, Interactivity, MouseButton,
+    MouseMoveEvent, Pixels, ScrollWheelEvent, StyleRefinement, Window, div, px,
 };
 
 use crate::button::Button;
@@ -29,6 +29,9 @@ pub struct Scroller {
     owns_scroll: bool,
     bottom_inset: Pixels,
     top_inset: Option<Pixels>,
+    /// The colour the haze under a see-through bar darkens towards, the surface the region sits
+    /// on. The theme's background when unset.
+    haze: Option<Hsla>,
     /// How tall the band along the top is where content fades out as it scrolls away.
     fade_top: Pixels,
     /// How tall the bands are where content fades at whichever end still has more to scroll to.
@@ -52,6 +55,7 @@ impl Scroller {
             owns_scroll: true,
             bottom_inset: Pixels::ZERO,
             top_inset: None,
+            haze: None,
             fade_top: Pixels::ZERO,
             fade_ends: Pixels::ZERO,
             hold: None,
@@ -116,6 +120,13 @@ impl Scroller {
         self
     }
 
+    /// Darkens the haze under the bar towards `color`, for a region that sits on something
+    /// other than the theme's background, such as the expanded player's wash.
+    pub fn haze(mut self, color: Hsla) -> Self {
+        self.haze = Some(color);
+        self
+    }
+
     /// Fades content out across a band of `height` along the top, so what scrolls up under a
     /// control above the region melts away instead of being cut off at a hard line. The content
     /// starts below the band, so nothing is faded while the region is at rest.
@@ -161,6 +172,7 @@ impl RenderOnce for Scroller {
             owns_scroll,
             bottom_inset,
             top_inset,
+            haze: haze_color,
             fade_top,
             fade_ends,
             hold,
@@ -294,7 +306,7 @@ impl RenderOnce for Scroller {
                             VeilEdge::Top,
                             top,
                             BAR_BLUR,
-                            gpui::transparent_black(),
+                            haze_color.unwrap_or_else(|| cx.theme().background),
                             None,
                             window,
                         )),

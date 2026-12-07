@@ -850,6 +850,10 @@ impl Render for SidebarLeft {
                         Scroller::new("sidebar-left-rows", &self.scrollbar)
                             .bottom_inset(super::Chrome::bottom(cx))
                             .top_inset(super::Chrome::top(cx))
+                            // Over the expanded player the rail sits on the cover's wash.
+                            .when(self.player, |this| {
+                                this.haze(super::expanded::wash_top(&self.playback, cx))
+                            })
                             .size_full()
                             .child(
                                 div()

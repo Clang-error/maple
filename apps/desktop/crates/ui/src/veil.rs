@@ -24,6 +24,11 @@ const HOLD: f32 = 0.55;
 /// The alpha of the quad that parts two blurs: above nothing, so it is painted, and far below
 /// anything a screen can show.
 const PARTING: f32 = 0.002;
+/// How much of `background` lies over the blur along `edge`, so bright content passing under
+/// the chrome cannot glow behind its controls. It eases out with the outermost blur.
+const SCRIM: f32 = 0.78;
+/// How many steps the scrim eases out through.
+const SCRIM_STEPS: usize = 32;
 
 /// Which side of a veil holds the full blur. The other one is clear.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -52,6 +57,10 @@ pub fn effects() -> bool {
 /// above it scales or fades. With effects off there is no blur to fade and the parent's depth is
 /// the plain colour instead. The Blur UI setting never reaches it: a band is there to keep what
 /// floats over it readable, not for the look of it.
+///
+/// Over the blurs lies a scrim of `background`, the surface the chrome floats over, strong along
+/// `edge` and easing out with the blur, so bright content never glows behind the chrome's
+/// controls.
 ///
 /// `corner` rounds the two corners along `edge`, for a band flush with a rounded window.
 pub fn veil(
@@ -130,8 +139,32 @@ pub fn veil(
         .flatten()
         .collect::<Vec<_>>();
 
+    // The scrim: the surface's own colour over the blurs, strong along `edge` and easing out
+    // along the same curve as the outermost blur, so the haze darkens towards the chrome and
+    // melts into the content.
+    let reach = height + px(RUN);
+    let held = reach * HOLD;
+    let scrim = (0..SCRIM_STEPS).map(|step| {
+        let from = snapped(reach * (step as f32 / SCRIM_STEPS as f32), window);
+        let to = snapped(reach * ((step + 1) as f32 / SCRIM_STEPS as f32), window);
+        let t = ((from + (to - from) / 2. - held) / (reach - held)).clamp(0., 1.);
+        div()
+            .flex_none()
+            .w_full()
+            .h(to - from)
+            .when_some(corner.filter(|_| step == 0), round)
+            .bg(background.opacity(SCRIM * (1. - t * t * (3. - 2. * t))))
+    });
+    let scrim = anchored(div().absolute().left_0().right_0().h(reach))
+        .flex()
+        .map(|band| match edge {
+            VeilEdge::Top => band.flex_col(),
+            VeilEdge::Bottom => band.flex_col_reverse(),
+        })
+        .children(scrim);
+
     match effects() {
-        true => div().absolute().inset_0().children(layers),
+        true => div().absolute().inset_0().children(layers).child(scrim),
         false => div()
             .absolute()
             .inset_0()

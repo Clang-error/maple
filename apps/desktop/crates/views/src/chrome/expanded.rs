@@ -673,15 +673,30 @@ impl ExpandedWash {
     }
 }
 
+/// The cover's tint the wash is drawn in, once the cover's palette is known.
+fn wash_tint(playback: &Entity<Playback>, cx: &App) -> Option<gpui::Hsla> {
+    playback
+        .read(cx)
+        .shown_track(cx)
+        .and_then(|track| track.cover)
+        .and_then(|cover| ui::cover_palette(&cover, cx))
+        .and_then(|palette| palette.primary)
+}
+
+/// The colour the open player's wash shows along the window's top left, where the sidebar runs
+/// under the title bar, for the haze there to darken towards. The theme's background while
+/// there is no wash.
+pub(crate) fn wash_top(playback: &Entity<Playback>, cx: &App) -> gpui::Hsla {
+    let background = cx.theme().background;
+    match wash_tint(playback, cx) {
+        Some(tint) => background.blend(tint.opacity(TINT)),
+        None => background,
+    }
+}
+
 impl Render for ExpandedWash {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let tint = self
-            .playback
-            .read(cx)
-            .shown_track(cx)
-            .and_then(|track| track.cover)
-            .and_then(|cover| ui::cover_palette(&cover, cx))
-            .and_then(|palette| palette.primary);
+        let tint = wash_tint(&self.playback, cx);
         let (Some(tint), true) = (tint, shown(cx)) else {
             return div().into_any_element();
         };
