@@ -26,6 +26,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The title bar's border is translucent, unless your theme sets its own colour.
 - The dark layer under a see-through player bar is a little darker, so the controls read better over bright covers.
 - Outside the Material 3 bar, like and dislike are plain thumbs beside the controls, and a thumb you turn on grows in.
+- In the expanded player, "Playing from" sits at the left of the title bar, above the sidebar.
 - The left sidebar no longer opens on hover: drag its edge to fold or hide it, and a button in the title bar brings a hidden sidebar back.
 
 ### Fixed

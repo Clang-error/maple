@@ -504,19 +504,6 @@ impl Render for TitleBar {
                 false => gpui::transparent_black(),
             })
             .window_control_area(gpui::WindowControlArea::Drag)
-            // Over the expanded player where the music comes from stands in the bar's middle,
-            // under the controls, which take the pointer before it.
-            .when(navigation && mode == Mode::Player, |this| {
-                this.relative().child(
-                    div()
-                        .absolute()
-                        .inset_0()
-                        .flex()
-                        .justify_center()
-                        .items_center()
-                        .child(self.lead(mode, narrow, advanced, cx)),
-                )
-            })
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(
@@ -589,13 +576,13 @@ impl Render for TitleBar {
                         this.child(window_controls(true, traffic_light, locked))
                     })
                     // The history buttons sit at the sidebar's right edge on macOS and at the
-                    // left elsewhere. Settings have no history of their own, so they leave until
-                    // closed, and over the player the bar's middle says where the music is from.
+                    // left elsewhere, and over the player this segment says where the music is
+                    // from instead. Settings have no history of their own, so they leave until
+                    // closed.
                     .when(navigation, |this| {
-                        this.min_w(sidebar_width)
-                            .when(mode == Mode::Browse && !locked, |this| {
-                                this.child(self.lead(mode, narrow, advanced, cx))
-                            })
+                        this.min_w(sidebar_width).when(!locked, |this| {
+                            this.child(self.lead(mode, narrow, advanced, cx))
+                        })
                     }),
             )
             .child(
