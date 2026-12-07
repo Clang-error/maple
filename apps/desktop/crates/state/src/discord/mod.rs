@@ -13,7 +13,10 @@ use crate::{AppSettings, Cover, DiscordName, Io, Playback, Session, Shelf, join}
 mod socket;
 
 #[cfg(not(unix))]
-use discord_rich_presence::DiscordIpcClient as Client;
+mod pipe;
+
+#[cfg(not(unix))]
+use pipe::Pipe as Client;
 #[cfg(unix)]
 use socket::Socket as Client;
 
@@ -24,6 +27,9 @@ const SWITCH_DEBOUNCE: Duration = Duration::from_secs(1);
 /// update past it would leave the old track up until the next change.
 const RATE_LIMIT: usize = 5;
 const RATE_WINDOW: Duration = Duration::from_secs(20);
+/// The largest frame accepted from Discord's socket or pipe. Discord answers in a few kilobytes,
+/// and the crate's own reader would allocate whatever length the header claims.
+const MAX_FRAME_BYTES: u32 = 1 << 20;
 const MAX_START_DRIFT_SECONDS: u64 = 2;
 const MAX_TEXT_UTF16_UNITS: usize = 128;
 const MAX_IMAGE_UTF16_UNITS: usize = 300;
@@ -494,17 +500,13 @@ async fn run(mut receiver: watch::Receiver<Shown>) {
     let mut sent: VecDeque<Instant> = VecDeque::with_capacity(RATE_LIMIT);
 
     while let Some(wanted) = next_presence(&mut receiver, &shown).await {
-        while sent.front().is_some_and(|at| at.elapsed() >= RATE_WINDOW) {
-            sent.pop_front();
-        }
-        // out of updates: wait for the oldest to leave the window, then send the newest wanted
-        if sent.len() >= RATE_LIMIT
-            && let Some(oldest) = sent.front()
-        {
-            tokio::time::sleep(RATE_WINDOW.saturating_sub(oldest.elapsed())).await;
+        // out of updates: wait for a free one, then send whatever is wanted by then
+        if let Some(wait) = wait_for_slot(&mut sent, Instant::now()) {
+            log::debug!("discord: holding the update {wait:?} for discord's rate limit");
+            tokio::time::sleep(wait).await;
             continue;
         }
-        sent.push_back(Instant::now());
+        let at = Instant::now();
 
         // the socket blocks on both halves of a round trip, so it gets a thread of its own
         let attempted = tokio::task::spawn_blocking(move || {
@@ -521,12 +523,14 @@ async fn run(mut receiver: watch::Receiver<Shown>) {
 
         match result {
             Ok(()) => {
+                sent.push_back(at);
                 shown = wanted;
                 reported = None;
             }
             // Offering the same refused payload again would only reconnect forever, so it
             // counts as shown and waits for the next change.
             Err(Failure::Refused(message)) => {
+                sent.push_back(at);
                 complain(&mut reported, message);
                 shown = wanted;
             }
@@ -543,6 +547,46 @@ async fn run(mut receiver: watch::Receiver<Shown>) {
             }
         }
     }
+}
+
+/// How long to wait before the next update fits Discord's rate limit, or `None` when it fits
+/// now. `sent` holds when the updates that reached Discord went out, and loses those older than
+/// the window.
+fn wait_for_slot(sent: &mut VecDeque<Instant>, now: Instant) -> Option<Duration> {
+    while sent
+        .front()
+        .is_some_and(|at| now.duration_since(*at) >= RATE_WINDOW)
+    {
+        sent.pop_front();
+    }
+    let oldest = sent.front().filter(|_| sent.len() >= RATE_LIMIT)?;
+    Some(RATE_WINDOW.saturating_sub(now.duration_since(*oldest)))
+}
+
+/// Reads one frame like the crate's own `recv`, but refuses a length over `MAX_FRAME_BYTES`
+/// before allocating for it and drops the connection.
+fn recv_bounded(
+    client: &mut impl DiscordIpc,
+) -> Result<(u32, serde_json::Value), discord_rich_presence::error::Error> {
+    use discord_rich_presence::error::Error;
+
+    let mut header = [0; 8];
+    client.read(&mut header)?;
+    let [o0, o1, o2, o3, l0, l1, l2, l3] = header;
+    let op = u32::from_le_bytes([o0, o1, o2, o3]);
+    let length = u32::from_le_bytes([l0, l1, l2, l3]);
+    if length > MAX_FRAME_BYTES {
+        let _ = client.close();
+        return Err(Error::ReadError(std::io::Error::new(
+            std::io::ErrorKind::InvalidData,
+            format!("discord sent a frame of {length} bytes"),
+        )));
+    }
+
+    let mut data = vec![0; length as usize];
+    client.read(&mut data)?;
+    let answer = serde_json::from_slice(&data).map_err(|_| Error::JsonParseResponse)?;
+    Ok((op, answer))
 }
 
 /// Returns the next useful presence. Replacements are debounced until the listener settles on a
@@ -792,6 +836,24 @@ mod tests {
             album_artist: album_artist.to_owned(),
             ..Default::default()
         }
+    }
+
+    #[test]
+    fn a_sixth_update_waits_for_the_oldest_to_leave_the_window() {
+        let start = Instant::now();
+        let mut sent = VecDeque::new();
+        for second in 0..RATE_LIMIT as u64 {
+            let now = start + Duration::from_secs(second);
+            assert_eq!(wait_for_slot(&mut sent, now), None);
+            sent.push_back(now);
+        }
+        let now = start + Duration::from_secs(5);
+        assert_eq!(
+            wait_for_slot(&mut sent, now),
+            Some(RATE_WINDOW - Duration::from_secs(5))
+        );
+        assert_eq!(wait_for_slot(&mut sent, start + RATE_WINDOW), None);
+        assert_eq!(sent.len(), RATE_LIMIT - 1);
     }
 
     #[test]

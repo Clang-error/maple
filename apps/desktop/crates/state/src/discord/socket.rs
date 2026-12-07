@@ -1,5 +1,5 @@
 use std::env;
-use std::io::{self, Read, Write};
+use std::io::{Read, Write};
 use std::os::fd::AsRawFd as _;
 use std::os::unix::net::UnixStream;
 use std::path::PathBuf;
@@ -28,9 +28,6 @@ const SOCKET_DIRS: [&str; 9] = [
 /// Discord numbers its socket from 0 and takes the first free slot, so a second running client
 /// such as Canary next to stable lands on 1.
 const SOCKET_SLOTS: u8 = 10;
-/// The largest frame accepted from the socket. Discord answers in a few kilobytes, and the
-/// crate's own reader would allocate whatever length the header claims.
-const MAX_FRAME_BYTES: u32 = 1 << 20;
 
 /// A connection to Discord's IPC socket on Unix. It replaces the crate's client, which stops at
 /// the first socket file it sees even when that file is stale, does not know the Flatpak Canary
@@ -70,26 +67,8 @@ impl DiscordIpc for Socket {
         stream.write_all(data).map_err(Error::WriteError)
     }
 
-    /// Reads one frame like the crate's own `recv`, but refuses a length over `MAX_FRAME_BYTES`
-    /// before allocating for it and drops the connection.
     fn recv(&mut self) -> Result<(u32, serde_json::Value), Error> {
-        let mut header = [0; 8];
-        self.read(&mut header)?;
-        let [o0, o1, o2, o3, l0, l1, l2, l3] = header;
-        let op = u32::from_le_bytes([o0, o1, o2, o3]);
-        let length = u32::from_le_bytes([l0, l1, l2, l3]);
-        if length > MAX_FRAME_BYTES {
-            self.stream = None;
-            return Err(Error::ReadError(io::Error::new(
-                io::ErrorKind::InvalidData,
-                format!("the socket sent a frame of {length} bytes"),
-            )));
-        }
-
-        let mut data = vec![0; length as usize];
-        self.read(&mut data)?;
-        let answer = serde_json::from_slice(&data).map_err(|_| Error::JsonParseResponse)?;
-        Ok((op, answer))
+        super::recv_bounded(self)
     }
 
     fn read(&mut self, buffer: &mut [u8]) -> Result<(), Error> {
