@@ -7,6 +7,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.2.2] - 2026-12-07
+
+### Changed
+
+- The Material 3 player bar joins shuffle, previous, play, next and repeat into one Material 3 button group: a pressed button widens while its neighbours make room, and play, shuffle and repeat round into a pill while on.
+
 ### Fixed
 
 - The Discord status shows the new song when you skip through several quickly, instead of keeping the old one until you pause.
