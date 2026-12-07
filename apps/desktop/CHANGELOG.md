@@ -7,6 +7,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- Settings opened from the account menu close on the first Escape.
+
 ## [1.2.3] - 2026-12-07
 
 ### Added

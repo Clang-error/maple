@@ -1,5 +1,5 @@
 use std::cell::{Cell, RefCell};
-use std::rc::Rc;
+use std::rc::{Rc, Weak};
 use std::time::Duration;
 
 use gpui::prelude::*;
@@ -47,12 +47,15 @@ const NEAR: usize = Near::InnerBar as usize + 1;
 
 type Close = Rc<dyn Fn(&(), &mut Window, &mut App) + 'static>;
 type Action = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App) + 'static>;
+/// The open menu's close handler, and a token its drawn panel holds: once a frame is drawn
+/// without the panel the token is gone, so a menu its owner closed directly is no longer armed.
+type Armed = (Close, Weak<()>);
 
 /// The close handler of the open menu, and the submenu drilled into over it, which Escape and the
 /// Left arrow leave before they close the menu.
 #[derive(Default)]
 struct Escape(
-    Rc<RefCell<Option<Close>>>,
+    Rc<RefCell<Option<Armed>>>,
     Rc<RefCell<Option<SubmenuState>>>,
 );
 
@@ -1452,8 +1455,9 @@ impl RenderOnce for Menu {
             })
             .occlude()
             .child(body);
+        let shown = Rc::new(());
         if let Some(dismiss) = dismiss.clone().filter(|_| shielded) {
-            arm(dismiss, cx);
+            arm(dismiss, Rc::downgrade(&shown), cx);
         }
 
         let rising = panel_looks.rising("menu-rise");
@@ -1516,6 +1520,8 @@ impl RenderOnce for Menu {
                                 .is_some_and(|trigger| trigger.contains(position, Pixels::ZERO))
                 };
                 this.on_mouse_down_out(move |event, window, cx| {
+                    // holds the token for as long as the frame showing this panel lives
+                    let _ = &shown;
                     if !blocked(event.position) {
                         dismiss(&(), window, cx);
                     }
@@ -1548,7 +1554,7 @@ impl RenderOnce for Menu {
 pub fn close_menu(window: &mut Window, cx: &mut App) {
     let close = cx
         .try_global::<Escape>()
-        .and_then(|escape| escape.0.borrow_mut().take());
+        .and_then(|escape| shown(escape.0.borrow_mut().take()));
     if let Some(close) = close {
         close(&(), window, cx);
     }
@@ -1561,9 +1567,14 @@ fn disarm(cx: &App) {
     }
 }
 
-fn arm(close: Close, cx: &mut App) {
+/// The close handler of `armed`, when its menu is still on screen.
+fn shown(armed: Option<Armed>) -> Option<Close> {
+    armed.and_then(|(close, shown)| (shown.strong_count() > 0).then_some(close))
+}
+
+fn arm(close: Close, shown: Weak<()>, cx: &mut App) {
     if cx.try_global::<Escape>().is_none() {
-        let armed: Rc<RefCell<Option<Close>>> = Rc::default();
+        let armed: Rc<RefCell<Option<Armed>>> = Rc::default();
         let watched = armed.clone();
         let drilled: Rc<RefCell<Option<SubmenuState>>> = Rc::default();
         let drills = drilled.clone();
@@ -1583,7 +1594,7 @@ fn arm(close: Close, cx: &mut App) {
             if key != ESCAPE_KEY {
                 return;
             }
-            let Some(close) = watched.borrow_mut().take() else {
+            let Some(close) = self::shown(watched.borrow_mut().take()) else {
                 return;
             };
             close(&(), window, cx);
@@ -1594,7 +1605,7 @@ fn arm(close: Close, cx: &mut App) {
     }
 
     let armed = cx.global::<Escape>().0.clone();
-    *armed.borrow_mut() = Some(close);
+    *armed.borrow_mut() = Some((close, shown));
 }
 
 /// Picks the side a submenu of `width` opens on: the right when it fits, else the left when
@@ -1715,6 +1726,46 @@ fn step(
 /// Whether a menu is open and waiting for escape to close it, so a dialog under it leaves that
 /// escape to the menu.
 pub fn menu_open(cx: &App) -> bool {
-    cx.try_global::<Escape>()
-        .is_some_and(|escape| escape.0.borrow().is_some())
+    cx.try_global::<Escape>().is_some_and(|escape| {
+        escape
+            .0
+            .borrow()
+            .as_ref()
+            .is_some_and(|(_, shown)| shown.strong_count() > 0)
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::popover::{Popover, Popovers};
+    use gpui::TestAppContext;
+
+    /// A popover menu, open or not as the group says.
+    struct Host(Popovers);
+
+    impl Render for Host {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div().size_full().child(
+                Popover::new("menu", self.0.clone())
+                    .menu(Menu::new("menu").item(MenuItem::new("row", "Row"))),
+            )
+        }
+    }
+
+    #[gpui::test]
+    fn a_menu_its_owner_closed_leaves_escape_alone(cx: &mut TestAppContext) {
+        cx.update(|cx| cx.set_global(crate::Theme::dark()));
+        let group = Popovers::default();
+        group.open("menu");
+        let (host, cx) = cx.add_window_view(|_, _| Host(group.clone()));
+        cx.run_until_parked();
+        assert!(cx.update(|_, cx| menu_open(cx)));
+
+        // as a row that leaves the menu does, without going through its dismiss
+        group.close();
+        host.update(cx, |_, cx| cx.notify());
+        cx.run_until_parked();
+        assert!(!cx.update(|_, cx| menu_open(cx)));
+    }
 }
