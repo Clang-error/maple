@@ -574,8 +574,7 @@ impl Root {
     fn open_filter(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let current = router::trail(cx).read(cx).current();
         if current.in_settings() {
-            let search = self.screens.settings.read(cx).search();
-            search.update(cx, |search, cx| search.focus(window, cx));
+            crate::chrome::SettingsRail::focus_search(window, cx);
             return;
         }
         let Some(toolbar) = self.toolbar.clone() else {

@@ -1281,6 +1281,11 @@ impl SettingsForm {
     }
 }
 
+/// The rail the workspace drew last, so a shortcut can bring its search into view.
+struct InstalledRail(Entity<SettingsRail>);
+
+impl gpui::Global for InstalledRail {}
+
 /// The settings groups down the side of the settings dialog, each opening its pages.
 pub(crate) struct SettingsRail {
     trail: Entity<Navigation>,
@@ -1306,6 +1311,7 @@ impl SettingsRail {
                 .passive()
                 .watching(me)
         });
+        cx.set_global(InstalledRail(cx.entity()));
         Self {
             trail,
             search: None,
@@ -1331,6 +1337,29 @@ impl SettingsRail {
             self.listing = listing;
             cx.notify();
         }
+    }
+
+    /// Puts the cursor in the settings search, first bringing the field into view: opened above
+    /// the page on the icon rail, and the section list on the narrow dialog.
+    pub(crate) fn focus_search(window: &mut Window, cx: &mut App) {
+        let Some(rail) = cx.try_global::<InstalledRail>().map(|rail| rail.0.clone()) else {
+            return;
+        };
+        let form = SettingsForm::of(window);
+        let Some(search) = rail.update(cx, |rail, cx| {
+            match form {
+                SettingsForm::Full => {}
+                SettingsForm::Icons => rail.search_open = true,
+                SettingsForm::Narrow => rail.listing = true,
+            }
+            cx.notify();
+            rail.search.clone()
+        }) else {
+            return;
+        };
+        window.defer(cx, move |window, cx| {
+            search.update(cx, |input, cx| input.focus(window, cx))
+        });
     }
 
     /// Whether the icon rail's search button has opened the field above the page.

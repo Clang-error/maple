@@ -13,6 +13,9 @@ pub struct Navigation {
     last_settings: Option<Destination>,
     /// The destination outside settings last on show, which "Back to music" returns to.
     last_music: Option<Destination>,
+    /// Whether `open_settings` asked for the move being made, and so the latest arrival.
+    plain_open: bool,
+    plain_next: bool,
 }
 
 impl EventEmitter<NavigationEvent> for Navigation {}
@@ -24,6 +27,8 @@ impl Navigation {
             trail: vec![start],
             at: 0,
             last_settings: None,
+            plain_open: false,
+            plain_next: false,
             last_music,
         }
     }
@@ -95,7 +100,14 @@ impl Navigation {
             .last_settings
             .clone()
             .unwrap_or_else(|| Destination::Settings(crate::SettingsTab::Account.lead()));
+        self.plain_next = true;
         self.go(destination, cx);
+        self.plain_next = false;
+    }
+
+    /// Whether the latest arrival was a plain `open_settings`, with no page asked for.
+    pub fn opened_plain(&self) -> bool {
+        self.plain_open
     }
 
     /// Leaves settings for the destination last shown outside them, or Home when there was none.
@@ -118,6 +130,7 @@ impl Navigation {
 
     fn arrive(&mut self, cx: &mut Context<Self>) {
         let current = self.current();
+        self.plain_open = std::mem::take(&mut self.plain_next);
         match (current.in_settings(), current == Destination::Fullscreen) {
             (true, _) => self.last_settings = Some(current),
             (false, false) => self.last_music = Some(current),

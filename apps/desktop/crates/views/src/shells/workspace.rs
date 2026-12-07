@@ -147,7 +147,9 @@ impl Workspace {
         dialog: Option<(AnyView, Option<AnyView>)>,
         cx: &mut Context<Self>,
     ) {
-        let opening = self.dialog.is_none() && dialog.is_some();
+        // only a plain open starts a narrow dialog on its list, one that names a page opens it
+        let opening =
+            self.dialog.is_none() && dialog.is_some() && router::trail(cx).read(cx).opened_plain();
         if dialog.is_some() {
             Expanded::close(cx);
         }

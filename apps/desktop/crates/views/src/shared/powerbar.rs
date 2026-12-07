@@ -218,8 +218,8 @@ impl Powerbar {
         let Some(bar) = Self::installed(cx) else {
             return;
         };
-        if let Some(field) = bar.read(cx).settings_field(cx) {
-            field.update(cx, |input, cx| input.focus(window, cx));
+        if bar.read(cx).settings_field(cx).is_some() {
+            crate::chrome::SettingsRail::focus_search(window, cx);
             return;
         }
         bar.update(cx, |this, cx| match (this.narrow, this.open) {
