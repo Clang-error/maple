@@ -18,11 +18,11 @@ use i18n::t;
 use input::ToggleImmersive;
 use state::{AppSettings, ImmersiveControlsAutohide, Maple, Playback};
 use ui::{
-    ActiveTheme as _, Button, Room, Scrubber, ScrubberState, Springs, Text, VeilEdge, Visualizer,
-    clock, snapped, veil,
+    ActiveTheme as _, Button, Room, Scrubber, ScrubberState, Springs, TabBar, Text, VeilEdge,
+    Visualizer, clock, snapped, veil,
 };
 
-use crate::chrome::{Chrome, Expanded, ExpandedPlayer, PlayerBar};
+use crate::chrome::{Chrome, Expanded, ExpandedPlayer, ExpandedTab, PlayerBar};
 use crate::shared::transport::{clock_ems, end_clock, fraction, moved, transport};
 use crate::shared::visualizer::VisualizerDrive;
 use crate::shared::volume::{RisingVolume, VolumeHost, rising_volume};
@@ -32,6 +32,8 @@ use crate::shared::{self, ambient};
 const DOCK: f32 = 1.7;
 /// How far the controls sink as they hide.
 const SINK: f32 = 24.;
+/// The inset of the views bar around its buttons, which rounds it concentric with them.
+const VIEWS_GAP: f32 = 2.;
 /// The space between the volume and the leave button in the corner.
 const CORNER_GAP: f32 = 8.;
 /// The page's bottom padding and side padding, in rems, and how far the dock's row is lifted so
@@ -518,17 +520,22 @@ impl ImmersiveStage {
             })
             .when(idle < 1., |this| {
                 this.child(sunk(
-                    div().child(
-                        Button::new("leave-immersive")
-                            .ghost()
-                            .when(frosted, Button::frosted)
-                            .small()
-                            .icon("icons/minimize.svg")
-                            .tooltip_above("player-immersive-leave")
-                            .on_click(|_, window, cx| {
-                                window.dispatch_action(Box::new(ToggleImmersive), cx)
-                            }),
-                    ),
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(CORNER_GAP))
+                        .child(views(frosted, cx))
+                        .child(
+                            Button::new("leave-immersive")
+                                .ghost()
+                                .when(frosted, Button::frosted)
+                                .small()
+                                .icon("icons/minimize.svg")
+                                .tooltip_above("player-immersive-leave")
+                                .on_click(|_, window, cx| {
+                                    window.dispatch_action(Box::new(ToggleImmersive), cx)
+                                }),
+                        ),
                     idle,
                 ))
             })
@@ -717,4 +724,65 @@ impl Render for ImmersiveStage {
                 this.child(self.corner(hide, idle, room, window, cx))
             })
     }
+}
+
+/// The views Immersive shows beside the cover, as icons in one bar: the artwork alone, lyrics
+/// while they are on, up next and related.
+fn views(frosted: bool, cx: &App) -> impl IntoElement {
+    let theme = *cx.theme();
+    let shown = Expanded::view(cx).map(|_| crate::chrome::expanded::shown_tab(cx));
+    let lyrics = Maple::global(cx).settings.read(cx).lyrics_enabled();
+    let view = move |id: &'static str, icon: &'static str, hint: &'static str, view| {
+        let on = shown == view;
+        Button::new(id)
+            .ghost()
+            .when(frosted, Button::frosted)
+            .small()
+            .icon(icon)
+            .tooltip_above(hint)
+            .selected(on)
+            .rounded(theme.radius)
+            .tint(match on {
+                true => theme.foreground,
+                false => theme.muted_foreground,
+            })
+            .on_click(move |_, _, cx| Expanded::set_view(view, cx))
+    };
+
+    TabBar::new("immersive-views")
+        .name(t!("player-immersive-views"))
+        .when(frosted, TabBar::blurred)
+        .rounded(theme.radius + px(VIEWS_GAP))
+        .items(
+            [
+                Some(view(
+                    "immersive-artwork",
+                    "icons/disc-3.svg",
+                    "player-immersive-artwork",
+                    None,
+                )),
+                lyrics.then(|| {
+                    view(
+                        "immersive-lyrics",
+                        "icons/mic-vocal.svg",
+                        "player-tab-lyrics",
+                        Some(ExpandedTab::Lyrics),
+                    )
+                }),
+                Some(view(
+                    "immersive-up-next",
+                    "icons/list-music.svg",
+                    "player-tab-up-next",
+                    Some(ExpandedTab::UpNext),
+                )),
+                Some(view(
+                    "immersive-related",
+                    "icons/radio.svg",
+                    "player-tab-related",
+                    Some(ExpandedTab::Related),
+                )),
+            ]
+            .into_iter()
+            .flatten(),
+        )
 }

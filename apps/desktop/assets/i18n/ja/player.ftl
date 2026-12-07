@@ -46,3 +46,4 @@ lyrics-follow = 歌詞の自動スクロールを再開
 lyrics-source = 歌詞の提供元: { $source }
 lyrics-source-local = ローカルファイルの歌詞
 lyrics-writers = 作詞: { $writers }
+player-immersive-artwork = アートワーク

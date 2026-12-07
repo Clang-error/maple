@@ -66,3 +66,4 @@ lyrics-follow = Снова следовать за песней
 lyrics-source = Текст из { $source }
 lyrics-source-local = Текст из локального файла
 lyrics-writers = Авторы: { $writers }
+player-immersive-artwork = Обложка

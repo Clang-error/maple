@@ -46,3 +46,4 @@ lyrics-follow = 重新跟随歌曲
 lyrics-source = 歌词来自 { $source }
 lyrics-source-local = 歌词来自本地文件
 lyrics-writers = 由 { $writers } 创作
+player-immersive-artwork = 封面

@@ -46,3 +46,4 @@ lyrics-follow = Vrátit se k aktuálnímu řádku
 lyrics-source = Text ze zdroje { $source }
 lyrics-source-local = Text z místního souboru
 lyrics-writers = Napsali { $writers }
+player-immersive-artwork = Obálka

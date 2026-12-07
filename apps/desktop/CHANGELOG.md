@@ -10,6 +10,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [1.2.3] - 2026-12-07
 
 ### Added
+- Immersive opens on the artwork alone; a switcher in its bottom right corner shows lyrics, up next or related beside it.
 
 - Song shelves such as Quick picks have a Play all button.
 - The Player bar settings page shows a live miniature of the bar that follows your choices.

@@ -46,3 +46,4 @@ lyrics-follow = Znów podążaj za utworem
 lyrics-source = Tekst z { $source }
 lyrics-source-local = Tekst z lokalnego pliku
 lyrics-writers = Autorzy: { $writers }
+player-immersive-artwork = Okładka

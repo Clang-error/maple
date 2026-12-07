@@ -68,3 +68,5 @@ lyrics-source = Lời bài hát từ { $source }
 lyrics-source-local = Lời bài hát từ tệp cục bộ
 lyrics-writers = Sáng tác: { $writers }
 lyrics-instrumental-break = Đoạn nhạc không lời
+player-immersive-artwork = Ảnh bìa
+player-immersive-views = Chế độ xem Đang phát

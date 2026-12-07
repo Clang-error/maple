@@ -46,3 +46,4 @@ lyrics-follow = Ndiq këngën përsëri
 lyrics-source = Tekste nga { $source }
 lyrics-source-local = Tekste nga skedari lokal
 lyrics-writers = Shkruar nga { $writers }
+player-immersive-artwork = Kopertina

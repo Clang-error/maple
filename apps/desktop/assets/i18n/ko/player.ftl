@@ -69,3 +69,5 @@ lyrics-source = 가사 제공: { $source }
 lyrics-source-local = 로컬 파일의 가사
 lyrics-writers = 작사: { $writers }
 lyrics-instrumental-break = 간주 중
+player-immersive-artwork = 아트워크
+player-immersive-views = 지금 재생 중 보기

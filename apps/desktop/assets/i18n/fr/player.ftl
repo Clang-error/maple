@@ -46,3 +46,4 @@ lyrics-follow = Suivre à nouveau le titre
 lyrics-source = Paroles fournies par { $source }
 lyrics-source-local = Paroles du fichier local
 lyrics-writers = Écrit par { $writers }
+player-immersive-artwork = Pochette

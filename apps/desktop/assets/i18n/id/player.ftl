@@ -68,3 +68,5 @@ lyrics-source = Lirik dari { $source }
 lyrics-source-local = Lirik dari file lokal
 lyrics-writers = Ditulis oleh { $writers }
 lyrics-instrumental-break = Istirahat instrumental
+player-immersive-artwork = Sampul
+player-immersive-views = Tampilan sedang diputar

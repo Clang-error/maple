@@ -69,3 +69,5 @@ devices-session-people = { $count ->
    *[other] Bu oturumda { $count } kişi var
     }
 lyrics-instrumental-break = Enstrümantal ara
+player-immersive-artwork = Kapak
+player-immersive-views = Şimdi çalıyor görünümleri

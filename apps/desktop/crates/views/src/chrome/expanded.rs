@@ -65,6 +65,9 @@ pub(crate) struct Expanded {
     immersive: bool,
     /// When Immersive last came or went, which the chrome fades in and out by.
     turned: Option<std::time::Instant>,
+    /// What Immersive shows beside the cover, picked in its corner: nothing for the artwork
+    /// alone, which it opens on.
+    view: Option<ExpandedTab>,
 }
 
 impl Global for Expanded {}
@@ -113,6 +116,7 @@ impl Expanded {
         cx.set_global(Self {
             immersive,
             turned: Some(std::time::Instant::now()),
+            view: None,
             ..Self::get(cx)
         });
     }
@@ -123,6 +127,20 @@ impl Expanded {
             true => Self::toggle_immersive(cx),
             false => Self::close(cx),
         }
+    }
+
+    /// What Immersive shows beside the cover: nothing for the artwork alone.
+    pub(crate) fn view(cx: &App) -> Option<ExpandedTab> {
+        Self::get(cx).view
+    }
+
+    /// Shows `view` beside the cover in Immersive, or the artwork alone for nothing.
+    pub(crate) fn set_view(view: Option<ExpandedTab>, cx: &mut App) {
+        cx.set_global(Self {
+            view,
+            ..Self::get(cx)
+        });
+        cx.refresh_windows();
     }
 
     pub(crate) fn tab(cx: &App) -> ExpandedTab {
@@ -186,6 +204,7 @@ impl Expanded {
             closed,
             immersive,
             turned,
+            view: now.view,
         });
     }
 
@@ -498,7 +517,11 @@ impl Render for ExpandedPlayer {
             false => PlayerBar::height(window, cx),
         };
         let height = window.viewport_size().height - theme.metrics.title_bar - floor - pad * 2.;
-        let folded = Expanded::folded(cx);
+        // Immersive keeps its own view, picked in its corner, and opens on the artwork alone.
+        let folded = match immersive {
+            true => Expanded::view(cx).is_none(),
+            false => Expanded::folded(cx),
+        };
         // leave room under the cover for the title and artists
         let fits = height - theme.metrics.list_row * 2.;
         let cover = match (side_by_side, folded) {
@@ -557,7 +580,8 @@ impl Render for ExpandedPlayer {
                             false => this.flex_1(),
                         })
                         .gap(theme.metrics.pad)
-                        .child(tabs(cx))
+                        // Immersive picks its view in its corner instead.
+                        .when(!immersive, |this| this.child(tabs(cx)))
                         .child(div().flex_1().min_h_0().child(self.pane(tab))),
                 )
             });
@@ -714,8 +738,11 @@ fn tabs(cx: &App) -> impl IntoElement {
 }
 
 /// The tab the player shows: Lyrics falls back to Up next while lyrics are turned off.
-fn shown_tab(cx: &App) -> ExpandedTab {
-    let tab = Expanded::tab(cx);
+pub(crate) fn shown_tab(cx: &App) -> ExpandedTab {
+    let tab = match Expanded::view(cx) {
+        Some(view) if Expanded::immersive(cx) => view,
+        _ => Expanded::tab(cx),
+    };
     match tab == ExpandedTab::Lyrics && !Maple::global(cx).settings.read(cx).lyrics_enabled() {
         true => ExpandedTab::UpNext,
         false => tab,

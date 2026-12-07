@@ -46,3 +46,4 @@ lyrics-follow = Segui di nuovo il brano
 lyrics-source = Testi da { $source }
 lyrics-source-local = Testi dal file locale
 lyrics-writers = Scritto da { $writers }
+player-immersive-artwork = Copertina
