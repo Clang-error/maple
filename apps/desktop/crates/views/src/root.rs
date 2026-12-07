@@ -689,12 +689,13 @@ impl Root {
             }
             return;
         }
-        if crate::chrome::expanded_shown(cx) {
-            Expanded::close(cx);
-            return;
-        }
+        // fullscreen covers the expanded player, so leaving it comes first and returns to the player
         if let RootView::Fullscreen = self.view {
             back(cx);
+            return;
+        }
+        if crate::chrome::expanded_shown(cx) {
+            Expanded::close(cx);
             return;
         }
         match router::trail(cx).read(cx).current() {
