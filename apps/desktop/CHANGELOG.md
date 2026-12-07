@@ -31,6 +31,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A see-through player bar sits on a darker layer over pages, so its controls read better.
 - The seek line along the player bar's top edge has square ends where it meets the window's edges.
 - The left sidebar no longer opens on hover: drag its edge to fold or hide it, and a button in the title bar brings a hidden sidebar back.
+- The Adaptive context menu setting says what it does: a song's menu leaves out the album or artist the row already shows.
 
 ### Fixed
 

@@ -408,6 +408,7 @@ impl SettingsView {
         let on = self.settings.read(cx).adaptive_menu();
 
         super::rows::switch_row("adaptive-menu", t!("settings-adaptive-menu"), on, cx)
+            .detail(t!("settings-adaptive-menu-detail"))
             .on_click(cx.listener(move |this, _, _, cx| {
                 this.settings
                     .update(cx, |settings, cx| settings.set_adaptive_menu(!on, cx));
