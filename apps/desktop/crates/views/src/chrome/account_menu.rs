@@ -353,9 +353,10 @@ impl AccountMenu {
                     t!("account-all-settings"),
                     &theme,
                 )
-                .justify_between()
+                // The label stays by its icon and the keys sit at the far end.
                 .when_some(open_settings_keys, |this, keys| {
-                    this.child(Kbd::new(keys).spoken("account-settings-keys"))
+                    this.child(div().flex_1())
+                        .child(Kbd::new(keys).spoken("account-settings-keys"))
                 })
                 .on_click(leave(open_settings)),
             )
