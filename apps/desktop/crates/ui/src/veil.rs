@@ -8,7 +8,7 @@ use crate::snapped;
 const STRIPS: usize = 32;
 /// How far past its parent a band runs while its blur eases out to nothing, so the blur ends on
 /// the content beyond the chrome rather than in a line along the chrome's edge.
-const RUN: f32 = 40.;
+const RUN: f32 = 24.;
 /// The blurs a band stacks, strongest first: each one's radius as a share of the band's blur, and
 /// how deep it reaches, as a share of the parent's depth plus a share of `RUN`. Every blur holds
 /// across the first part of its reach and eases out over the rest, so the radius falls step by
@@ -26,7 +26,7 @@ const HOLD: f32 = 0.55;
 const PARTING: f32 = 0.002;
 /// How much of `background` lies over the blur along `edge`, so bright content passing under
 /// the chrome cannot glow behind its controls. It eases out with the outermost blur.
-const SCRIM: f32 = 0.78;
+const SCRIM: f32 = 0.6;
 /// How many steps the scrim eases out through.
 const SCRIM_STEPS: usize = 32;
 
