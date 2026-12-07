@@ -1,6 +1,6 @@
-//! The title bar's account menu, laid out as a control centre: who is signed in and the accounts
-//! to switch to on the left with the pages tied to them, and on the right tiles for the quick
-//! settings (player style, theme, equalizer, lyrics, output, sessions) over the way into Settings.
+//! The title bar's account menu: one column with who is signed in on top, the quick settings
+//! (player style, theme, equalizer, lyrics, output, sessions) as rows that show their value, the
+//! pages tied to the account, and the way into Settings.
 
 use gpui::accesskit::Role;
 use gpui::prelude::*;
@@ -11,36 +11,30 @@ use input::ShowMembers;
 use music::StoredAccount;
 use router::{Destination, SettingsPage, navigate, open_settings};
 use state::{Maple, PlayerStyle, SessionState};
-use ui::{ActiveTheme as _, Avatar, Initials, Menu, Picker, Popovers, Text, Theme, ThemeKind};
+use ui::{
+    ActiveTheme as _, Avatar, Initials, Kbd, Menu, Picker, Popovers, Separator, Text, Theme,
+    ThemeKind,
+};
 
 use crate::shared::confirm::{Confirm, Kind};
 
-/// The control centre's measures. Every gap, and the panel's padding, is `GAP`; the cards inside
-/// round to `CARD`, so the panel rounds to `CARD + GAP` and the corners nest.
-const GAP: Pixels = px(10.);
-const CARD: Pixels = px(10.);
-const WIDTH: Pixels = px(600.);
-/// The left column, for you, your accounts and your pages.
-const SIDE: Pixels = px(220.);
-/// The height of a page row and of an account row, and a row's side padding.
+/// The panel's measures. Every gap, and the panel's padding, is `GAP`; the rows inside round to
+/// `CARD`, so the panel rounds to `CARD + GAP` and the corners nest.
+const GAP: Pixels = px(8.);
+const CARD: Pixels = px(8.);
+const WIDTH: Pixels = px(320.);
+/// The height of a row and of an account row, and a row's side padding.
 const ROW: Pixels = px(36.);
 const ACCOUNT_ROW: Pixels = px(44.);
 const ROW_PAD: Pixels = px(12.);
-/// A tile's height, padding and the gap between tiles.
-const TILE: Pixels = px(84.);
-const TILE_PAD: Pixels = px(12.);
-/// The chevron a quick tile shows under the pointer, and how far it reaches into the tile's
-/// padding so it sits in the corner.
-const TILE_OPEN: Pixels = px(24.);
-const TILE_OPEN_PULL: Pixels = px(4.);
-const TILE_GAP: Pixels = px(8.);
-/// The profile pictures: yours in the card at the top, another account's in its row.
+/// The chevron a setting row ends in, and how far it reaches into the row's padding.
+const OPEN: Pixels = px(24.);
+const OPEN_PULL: Pixels = px(6.);
+/// The profile pictures: yours at the top, another account's in its row.
 const AVATAR: Pixels = px(40.);
 const ROW_AVATAR: Pixels = px(24.);
 /// How many lines a long account name wraps onto before it is cut.
 const NAME_LINES: usize = 2;
-/// How strongly a tile that is on takes the accent.
-const ON_TINT: f32 = 0.22;
 
 /// The account button and its control centre. It keeps nothing between frames: every part is
 /// built from the session and the settings as they are.
@@ -109,9 +103,8 @@ impl AccountMenu {
             .flex()
             .items_center()
             .gap_3()
-            .p(ROW_PAD)
-            .rounded(CARD)
-            .bg(card(&theme))
+            .px(ROW_PAD)
+            .py_1()
             .child(picture(avatar.as_deref(), &name, AVATAR))
             .child(
                 div()
@@ -119,7 +112,6 @@ impl AccountMenu {
                     .flex_col()
                     .flex_1()
                     .min_w_0()
-                    .gap_1()
                     .child(
                         div()
                             .overflow_hidden()
@@ -128,7 +120,15 @@ impl AccountMenu {
                             .font_weight(FontWeight::SEMIBOLD)
                             .child(name.clone()),
                     )
-                    .children(badge.map(|premium| pill(premium, &theme))),
+                    .children(badge.map(|premium| {
+                        muted(
+                            match premium {
+                                true => t!("settings-profile-premium"),
+                                false => t!("settings-profile-free"),
+                            },
+                            &theme,
+                        )
+                    })),
             );
 
         let switch = signed_in.then(|| {
@@ -236,33 +236,23 @@ impl AccountMenu {
                 })),
             });
 
-        let left = div()
-            .flex()
-            .flex_col()
-            .flex_none()
-            .w(SIDE)
-            .gap(GAP)
-            .child(me)
-            .children(switch)
-            .child(pages);
-
         let sessions = popovers.clone();
         let on_off = |on: bool| match on {
             true => t!("account-on"),
             false => t!("account-off"),
         };
-        let tiles = [
+        let page = |page: SettingsPage| leave_to(popovers, page);
+        let settings_rows = [
             Some(
-                tile(
+                setting(
                     "account-tile-style",
                     "icons/moon.svg",
+                    t!("settings-player-style"),
                     match style {
                         PlayerStyle::YouTubeMusic => t!("settings-player-style-youtube-music"),
                         PlayerStyle::Quiet => t!("settings-player-style-quiet"),
                     },
-                    t!("settings-player-style"),
-                    false,
-                    leave(|cx| navigate(Destination::Settings(SettingsPage::PlayerBar), cx)),
+                    page(SettingsPage::PlayerBar),
                     &theme,
                 )
                 .on_click(move |_, _, cx| {
@@ -277,13 +267,12 @@ impl AccountMenu {
                 }),
             ),
             Some(
-                tile(
+                setting(
                     "account-tile-theme",
                     "icons/palette.svg",
-                    current_theme,
                     t!("account-theme"),
-                    false,
-                    leave(|cx| navigate(Destination::Settings(SettingsPage::Appearance), cx)),
+                    current_theme,
+                    page(SettingsPage::Appearance),
                     &theme,
                 )
                 .on_click(leave(|cx| {
@@ -291,12 +280,11 @@ impl AccountMenu {
                 })),
             ),
             Some(
-                tile(
+                setting(
                     "account-tile-equalizer",
                     "icons/sliders-horizontal.svg",
                     t!("settings-equalizer"),
                     on_off(equalizer),
-                    equalizer,
                     leave(|cx| navigate(Destination::Equalizer, cx)),
                     &theme,
                 )
@@ -310,13 +298,12 @@ impl AccountMenu {
                 }),
             ),
             Some(
-                tile(
+                setting(
                     "account-tile-lyrics",
                     "icons/mic-vocal.svg",
                     t!("player-tab-lyrics"),
                     on_off(lyrics),
-                    lyrics,
-                    leave(|cx| navigate(Destination::Settings(SettingsPage::Lyrics), cx)),
+                    page(SettingsPage::Lyrics),
                     &theme,
                 )
                 .on_click(move |_, _, cx| {
@@ -327,13 +314,12 @@ impl AccountMenu {
                 }),
             ),
             Some(
-                tile(
+                setting(
                     "account-tile-output",
                     "icons/speaker.svg",
-                    output,
                     t!("settings-output-device"),
-                    false,
-                    leave(|cx| navigate(Destination::Settings(SettingsPage::Sound), cx)),
+                    output,
+                    page(SettingsPage::Sound),
                     &theme,
                 )
                 .on_click(leave(|cx| {
@@ -341,13 +327,12 @@ impl AccountMenu {
                 })),
             ),
             together.then(|| {
-                tile(
+                setting(
                     "account-tile-sessions",
                     "icons/users-round-collaboration.svg",
                     t!("player-sessions"),
                     t!("account-listen-together"),
-                    false,
-                    leave(|cx| navigate(Destination::Settings(SettingsPage::Sessions), cx)),
+                    page(SettingsPage::Sessions),
                     &theme,
                 )
                 .on_click(move |_, window, cx| {
@@ -356,25 +341,27 @@ impl AccountMenu {
                 })
             }),
         ];
-        let tiles = div()
-            .grid()
-            .grid_cols(2)
-            .gap(TILE_GAP)
-            .children(tiles.into_iter().flatten());
+
+        let open_settings_keys = input::shortcut("open-settings")
+            .and_then(|shortcut| shortcut.keys(settings.keybinds()).into_iter().next());
         let footer = div()
             .flex()
-            .gap(TILE_GAP)
+            .flex_col()
             .child(
-                footer_button(
+                page_row(
                     "account-settings-row",
                     "icons/settings.svg",
                     t!("account-all-settings"),
                     &theme,
                 )
+                .justify_between()
+                .when_some(open_settings_keys, |this, keys| {
+                    this.child(Kbd::new(keys).spoken("account-settings-keys"))
+                })
                 .on_click(leave(open_settings)),
             )
             .child(
-                footer_button(
+                page_row(
                     "account-about",
                     "icons/info.svg",
                     t!("settings-page-about"),
@@ -384,21 +371,28 @@ impl AccountMenu {
                     navigate(Destination::Settings(SettingsPage::About), cx)
                 })),
             );
-        let right = div()
+
+        let column = div()
             .flex()
             .flex_col()
-            .flex_1()
-            .min_w_0()
-            .gap(TILE_GAP)
-            .child(tiles)
+            .gap_1()
+            .child(me)
+            .child(Separator::horizontal())
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .children(settings_rows.into_iter().flatten()),
+            )
+            .child(Separator::horizontal())
+            .child(div().flex().flex_col().child(pages).children(switch))
+            .child(Separator::horizontal())
             .child(footer);
-
-        let centre = div().flex().gap(GAP).child(left).child(right);
         let menu = Menu::new("account-menu")
             .name(t!("tool-account"))
             .w(WIDTH)
             .roomy(GAP, CARD + GAP)
-            .header(centre);
+            .header(column);
 
         Picker::icon("account", popovers, "icons/circle-user-round.svg")
             .avatar(avatar.map(SharedString::from))
@@ -407,12 +401,7 @@ impl AccountMenu {
     }
 }
 
-/// The fill of a card in the control centre, and of a tile that is off.
-fn card(theme: &Theme) -> gpui::Hsla {
-    theme.secondary_hover
-}
-
-/// A clickable row of the left column, named for screen readers by `label`.
+/// A clickable row of the menu, named for screen readers by `label`.
 fn row(
     id: impl Into<SharedString>,
     label: impl Into<SharedString>,
@@ -445,96 +434,49 @@ fn page_row(
         .child(div().truncate().child(label))
 }
 
-/// A quick-settings tile: its icon above its value and what it sets, taking the accent while it
-/// is `on`. Under the pointer it shows a chevron that `open`s the tile's own page of Settings,
-/// while a click anywhere else on it acts.
-fn tile(
-    id: &'static str,
-    icon: &'static str,
-    value: SharedString,
-    detail: SharedString,
-    on: bool,
-    open: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
-    theme: &Theme,
-) -> Stateful<Div> {
-    let fill = match on {
-        true => theme.primary.opacity(ON_TINT),
-        false => card(theme),
-    };
-    let hover = match on {
-        true => theme.primary.opacity(ON_TINT * 1.5),
-        false => theme.secondary_active,
-    };
-    div()
-        .id(id)
-        .role(Role::Button)
-        .aria_label(SharedString::from(format!("{detail}: {value}")))
-        .when(on, |this| this.aria_toggled(gpui::accesskit::Toggled::True))
-        .flex()
-        .flex_col()
-        .justify_between()
-        .h(TILE)
-        .p(TILE_PAD)
-        .rounded(CARD)
-        .bg(fill)
-        .cursor_pointer()
-        .hover(move |this| this.bg(hover))
-        .group(id)
-        .child(
-            div()
-                .flex()
-                .items_start()
-                .justify_between()
-                .child(glyph(icon, theme.popover_foreground, theme))
-                .child(
-                    div()
-                        .opacity(0.)
-                        .group_hover(id, |this| this.opacity(1.))
-                        // the tile's own click waits for a press that started on it
-                        .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                        .child(
-                            ui::Button::new(SharedString::from(format!("{id}-open")))
-                                .ghost()
-                                .small()
-                                .icon("icons/chevron-right.svg")
-                                .tooltip("account-open-settings")
-                                .size(TILE_OPEN)
-                                .px_0()
-                                .mt(-TILE_OPEN_PULL)
-                                .mr(-TILE_OPEN_PULL)
-                                .on_click(open),
-                        ),
-                ),
-        )
-        .child(
-            div()
-                .flex()
-                .flex_col()
-                .min_w_0()
-                .child(
-                    div()
-                        .truncate()
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .child(value),
-                )
-                .child(muted(detail, theme)),
-        )
-}
-
-/// One of the two wide buttons under the tiles.
-fn footer_button(
+/// A quick-setting row: its icon and `label`, the current `value` right-aligned in muted text,
+/// and a chevron that `open`s the setting's own page. A click anywhere else on the row acts.
+fn setting(
     id: &'static str,
     icon: &'static str,
     label: SharedString,
+    value: SharedString,
+    open: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     theme: &Theme,
 ) -> Stateful<Div> {
-    row(id, label.clone(), theme)
-        .flex_1()
-        .justify_center()
-        .gap_2()
-        .bg(card(theme))
+    row(id, format!("{label}: {value}"), theme)
         .child(glyph(icon, theme.popover_foreground, theme))
-        .child(label)
+        .child(div().flex_none().child(label))
+        .child(muted(value, theme).flex_1().min_w_0().text_right())
+        // the row's own click waits for a press that started on it
+        .child(
+            div()
+                .flex_none()
+                .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                .child(
+                    ui::Button::new(SharedString::from(format!("{id}-open")))
+                        .ghost()
+                        .small()
+                        .icon("icons/chevron-right.svg")
+                        .tooltip("account-open-settings")
+                        .size(OPEN)
+                        .px_0()
+                        .mr(-OPEN_PULL)
+                        .on_click(open),
+                ),
+        )
+}
+
+/// A click handler that closes the menu and opens `page` of Settings.
+fn leave_to(
+    popovers: &Popovers,
+    page: SettingsPage,
+) -> impl Fn(&ClickEvent, &mut Window, &mut App) + 'static {
+    let popover = popovers.clone();
+    move |_, _, cx| {
+        popover.close();
+        navigate(Destination::Settings(page), cx)
+    }
 }
 
 /// An icon at the body text's size.
@@ -554,32 +496,6 @@ fn picture(url: Option<&str>, name: &str, size: Pixels) -> AnyElement {
             .into_any_element(),
         None => Initials::new(name.to_owned(), size).into_any_element(),
     }
-}
-
-/// The small pill that says Premium (filled with the accent) or Free (muted).
-fn pill(premium: bool, theme: &Theme) -> impl IntoElement {
-    let (label, fill, text) = match premium {
-        true => (
-            t!("settings-profile-premium"),
-            theme.primary,
-            theme.primary_foreground,
-        ),
-        false => (
-            t!("settings-profile-free"),
-            theme.muted,
-            theme.muted_foreground,
-        ),
-    };
-    div()
-        .flex_none()
-        .w_auto()
-        .self_start()
-        .px_2()
-        .rounded_full()
-        .text_size(theme.text(Text::Small))
-        .bg(fill)
-        .text_color(text)
-        .child(label)
 }
 
 /// Muted small text, for a subtitle.
