@@ -3,15 +3,16 @@ use std::rc::Rc;
 use gpui::accesskit::Role;
 use gpui::prelude::*;
 use gpui::{
-    AnyElement, App, ClickEvent, Context, Div, ElementId, Entity, FontWeight, MouseButton,
-    MouseDownEvent, Pixels, Rems, SharedString, Stateful, Window, div, px, relative, rems,
+    AnyElement, App, ClickEvent, Context, Div, ElementId, Entity, FontWeight, Hsla, MouseButton,
+    MouseDownEvent, Pixels, Rems, SharedString, Stateful, Window, div, linear_color_stop,
+    linear_gradient, px, relative, rems,
 };
 use i18n::t;
 use music::{Album, Track};
 use state::{Origin, Playback};
 use ui::{
     ActiveTheme as _, Artwork, Badge, Button, Flight, LEADING, MenuItem, Perch, Pin, Pinnable as _,
-    Skeleton, TableState, Tails as _, Text, Theme, Tipped as _, spoken,
+    Room, Skeleton, TableState, Tails as _, Text, Theme, Tipped as _, spoken,
 };
 
 use crate::shared::tracks::{self, TrackSource};
@@ -25,6 +26,13 @@ const ACTION_SKELETON: Pixels = px(96.);
 const COVER_GAP: Rems = rems(1.25);
 /// The space between the buttons in a row of hero actions.
 pub(crate) const ACTION_GAP: Rems = rems(0.5);
+/// How strongly the cover's colour washes in at the top of a hero, before it fades out downwards.
+const WASH: f32 = 0.34;
+/// How the cover of a large hero grows with the room, as multiples of the base cover size.
+const COVER_TIGHT: f32 = 1.;
+const COVER_SNUG: f32 = 1.2;
+const COVER_ROOMY: f32 = 1.4;
+const COVER_WIDE: f32 = 1.57;
 /// The name a clickable hero cover is seen under, for the cover viewer to fly from and back to.
 pub(crate) const COVER_FLIGHT: &str = "hero-cover";
 
@@ -198,6 +206,8 @@ pub(crate) struct HeroPlayButton {
     id: ElementId,
     listing: Listing,
     shuffled: bool,
+    /// Whether the Shuffle button wears its name beside the icon.
+    labelled: bool,
     playback: Entity<Playback>,
 }
 
@@ -211,8 +221,15 @@ impl HeroPlayButton {
             id: id.into(),
             listing: Listing::Owned(tracks),
             shuffled: false,
+            labelled: false,
             playback,
         }
+    }
+
+    /// Has the Shuffle button say "Shuffle" beside its icon.
+    pub(crate) fn labelled(mut self) -> Self {
+        self.labelled = true;
+        self
     }
 
     /// Fetches the whole collection on press instead of playing only the page's loaded rows.
@@ -255,6 +272,7 @@ impl HeroPlayButton {
             id: id.into(),
             listing: Listing::Listed(table.clone()),
             shuffled: false,
+            labelled: false,
             playback,
         }
     }
@@ -267,9 +285,10 @@ impl HeroPlayButton {
 
     /// How wide the button draws, the same whatever its label says.
     pub(crate) fn width(&self, window: &Window) -> Pixels {
-        match self.shuffled {
-            true => Button::width(std::iter::empty::<SharedString>(), window),
-            false => Button::width(Self::labels(), window),
+        match (self.shuffled, self.labelled) {
+            (true, true) => Button::width([t!("player-shuffle")], window),
+            (true, false) => Button::width(std::iter::empty::<SharedString>(), window),
+            (false, _) => Button::width(Self::labels(), window),
         }
     }
 
@@ -295,7 +314,8 @@ impl HeroPlayButton {
 
         Button::new(self.id)
             .icon("icons/shuffle.svg")
-            .tooltip("player-shuffle")
+            .when(self.labelled, |this| this.label(t!("player-shuffle")))
+            .when(!self.labelled, |this| this.tooltip("player-shuffle"))
             .outline()
             .disabled(disabled)
             .on_click(move |_, _, cx| {
@@ -368,6 +388,8 @@ pub(crate) struct PageHero {
     cover_away: bool,
     pin: Option<Pin>,
     pending: bool,
+    size: Option<Pixels>,
+    wash: Option<Hsla>,
 }
 
 impl PageHero {
@@ -388,12 +410,37 @@ impl PageHero {
             cover_away: false,
             pin: None,
             pending: false,
+            size: None,
+            wash: None,
         }
     }
 
+    /// The cover size a large hero takes in `room`, scaled from the base cover.
+    pub(crate) fn large(room: Room, theme: &Theme) -> Pixels {
+        theme.metrics.cover
+            * match room {
+                Room::Tight => COVER_TIGHT,
+                Room::Snug => COVER_SNUG,
+                Room::Roomy => COVER_ROOMY,
+                Room::Wide | Room::Vast => COVER_WIDE,
+            }
+    }
+
+    /// Draws the cover at `size` instead of the base cover size.
+    pub(crate) fn sized(mut self, size: Pixels) -> Self {
+        self.size = Some(size);
+        self
+    }
+
+    /// Washes the page edge to edge behind the hero in `color`, fading out downwards.
+    pub(crate) fn wash(mut self, color: Option<Hsla>) -> Self {
+        self.wash = color;
+        self
+    }
+
     /// The width a hero `width` wide leaves beside its cover for the title and the actions.
-    pub(crate) fn room(width: Pixels, window: &Window, cx: &App) -> Pixels {
-        width - cx.theme().metrics.cover - COVER_GAP.to_pixels(window.rem_size())
+    pub(crate) fn room(width: Pixels, art: Pixels, window: &Window) -> Pixels {
+        width - art - COVER_GAP.to_pixels(window.rem_size())
     }
 
     pub(crate) fn pin(mut self, pin: Option<Pin>) -> Self {
@@ -482,7 +529,7 @@ impl RenderOnce for PageHero {
     fn render(self, _window: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = *cx.theme();
 
-        let art = theme.metrics.cover;
+        let art = self.size.unwrap_or(theme.metrics.cover);
         let drag_start = self.drag_start.map(Rc::from);
         let starter = drag_start.clone();
         let cover_click: Option<Rc<CoverHandler>> = self.cover_click.map(Rc::from);
@@ -535,11 +582,28 @@ impl RenderOnce for PageHero {
         div()
             .id(self.id.clone())
             .when_some(self.pin, |hero, pin| hero.pin(pin))
+            .relative()
             .flex()
             .flex_none()
             .items_end()
             .gap(COVER_GAP)
             .pb_6()
+            .when_some(self.wash, |this, color| {
+                // gpui measures the angle from the top, clockwise: 180 runs the colour down.
+                this.child(
+                    div()
+                        .absolute()
+                        .top(-theme.metrics.inset)
+                        .bottom_0()
+                        .left(-theme.metrics.inset)
+                        .right(-theme.metrics.inset)
+                        .bg(linear_gradient(
+                            180.,
+                            linear_color_stop(color.opacity(WASH), 0.),
+                            linear_color_stop(color.opacity(0.), 1.),
+                        )),
+                )
+            })
             .child({
                 let artwork = Artwork::new(self.cover)
                     .size(art)
@@ -584,7 +648,7 @@ impl RenderOnce for PageHero {
                     .flex_col()
                     .flex_1()
                     .min_w_0()
-                    .h(art)
+                    .min_h(art)
                     .justify_end()
                     .gap_2()
                     .line_height(relative(LEADING))

@@ -20,7 +20,7 @@ use ui::{
 };
 use ui::{
     ColumnSpec, FilterChange, Listing as _, MIN_CONTENT, Pending, Pin, PinKind, Scrollbar,
-    Scroller, TableDelegate, TableEvent, TableState, Text, runtime, table,
+    Scroller, TableDelegate, TableEvent, TableState, Text, cover_palette, runtime, table,
 };
 
 use crate::shared::menus::{album_menu, playlist_menu};
@@ -32,9 +32,7 @@ use crate::chrome::{Chrome, Searchable, Toolbar, Tooled};
 use crate::shared::blend::Joined;
 use crate::shared::cards;
 use crate::shared::cover_viewer::CoverViewer;
-use crate::shared::hero::{
-    ACTION_GAP, HeroMetaStrip, HeroPlayButton, PageHero, copyright_notices, release_date_label,
-};
+use crate::shared::hero::{ACTION_GAP, HeroMetaStrip, HeroPlayButton, PageHero, copyright_notices};
 use crate::shared::shelves::{self, Rail, RailSpec};
 use crate::shared::tracks::{
     PlaybackStatus, TrackField, TrackSource, Tracks, drop_picked, playback_status, playlist_columns,
@@ -464,12 +462,12 @@ impl DetailView {
         let track_count = header.map(|header| header.track_count).unwrap_or(0);
         let listed = self.detail.read(cx).tracks();
         let duration: std::time::Duration = listed.iter().map(|track| track.duration).sum();
-        let eyebrow = match kind {
+        let kind_label = match kind {
             Collection::Playlist => t!("kind-playlist"),
             Collection::Album => i18n::lookup(cards::release_key(release), None),
         };
 
-        let mut strip = HeroMetaStrip::new();
+        let mut strip = HeroMetaStrip::new().text(kind_label);
         let subscribe = match kind {
             Collection::Album => credited("detail-subscribe", &artist_refs, cx),
             Collection::Playlist => None,
@@ -497,51 +495,56 @@ impl DetailView {
                 .truncate(),
             );
         }
-        if let Some(release_date) = release_date {
-            strip = strip.text(release_date_label(release_date));
-        }
         if let Some(owner_name) = owner_name {
             strip = strip.text(owner_name);
         }
+        if let Some(year) = release_date.and_then(|date| date.split('-').next()) {
+            strip = strip.text(year.to_owned());
+        }
+        let mut counts = HeroMetaStrip::new();
         if track_count > 0 {
-            strip = strip.text(t!("count-songs", count = track_count));
+            counts = counts.text(t!("count-songs", count = track_count));
         }
         if !duration.is_zero() {
-            strip = strip.text(runtime(duration));
+            counts = counts.text(runtime(duration));
         }
 
         let play = HeroPlayButton::listed("play-detail", &self.table, self.playback.clone());
         let shuffle =
-            HeroPlayButton::shuffle_listed("shuffle-detail", &self.table, self.playback.clone());
+            HeroPlayButton::shuffle_listed("shuffle-detail", &self.table, self.playback.clone())
+                .labelled();
         let menu = self.menu(cx);
+        let room = Chrome::room(window, cx);
+        let art = PageHero::large(room, theme);
         // Buttons whose action the overflow menu also offers fold into it from the right when
         // the row runs out of room, Download first and Shuffle last. Play and More always show.
+        let gap = ACTION_GAP.to_pixels(window.rem_size());
+        let icon = Button::width(std::iter::empty::<SharedString>(), window) + gap;
         let mut spare = match menu.is_some() {
             true => {
-                let gap = ACTION_GAP.to_pixels(window.rem_size());
-                let step = Button::width(std::iter::empty::<SharedString>(), window) + gap;
-                let room = PageHero::room(self.width - theme.metrics.inset * 2., window, cx);
-                ((room - play.width(window) - step) / step).floor().max(0.) as usize
+                PageHero::room(self.width - theme.metrics.inset * 2., art, window)
+                    - play.width(window)
+                    - icon
             }
-            false => usize::MAX,
+            false => Pixels::MAX,
         };
-        let mut fits = || match spare {
-            0 => false,
-            _ => {
-                spare -= 1;
+        let mut fits = |step: Pixels| match spare >= step {
+            true => {
+                spare -= step;
                 true
             }
+            false => false,
         };
-        let (shuffle, folded) = match fits() {
+        let (shuffle, folded) = match fits(shuffle.width(window) + gap) {
             true => (Some(shuffle), None),
             false => (None, Some(shuffle.shuffle_item(cx))),
         };
-        let library = self.library_button(cx).filter(|_| fits());
-        let download = self.download_button(cx).filter(|_| fits());
+        let library = self.library_button(cx).filter(|_| fits(icon));
+        let download = self.download_button(cx).filter(|_| fits(icon));
         let overflow = menu.map(|menu| {
             Picker::icon("detail-overflow", &self.popovers, "icons/ellipsis.svg")
                 .tooltip("common-more")
-                .large()
+                .ghost()
                 .left()
                 .menu(menu.lead(folded))
         });
@@ -564,6 +567,11 @@ impl DetailView {
             Pin::new(kind, id, title.clone()).cover(cover.clone())
         });
 
+        let wash = cover
+            .as_deref()
+            .and_then(|cover| cover_palette(cover, cx))
+            .and_then(|palette| palette.primary)
+            .map(|hue| theme.primary_of(hue));
         let view = self.me.clone();
         let view_cover = cover.clone().map(|cover| {
             let view = self.me.clone();
@@ -581,8 +589,9 @@ impl DetailView {
             .cover(cover)
             .cover_away(self.cover_viewer.read(cx).is_open())
             .when_some(view_cover, |hero, on_cover| hero.on_cover_click(on_cover))
-            .eyebrow(eyebrow)
-            .meta(strip)
+            .sized(art)
+            .wash(wash)
+            .meta(div().flex().flex_col().gap_1().child(strip).child(counts))
             .actions(actions)
             .drag_start(move |event, window, cx| {
                 window.prevent_default();
@@ -626,7 +635,7 @@ impl DetailView {
         };
 
         let heart = Button::new("detail-toggle-library")
-            .outline()
+            .ghost()
             .icon(match saved {
                 true => "icons/heart-filled.svg",
                 false => "icons/heart.svg",
@@ -687,7 +696,7 @@ impl DetailView {
         let ring = |done: f32, color: Hsla| {
             ArrowRing::new("detail-download-ring", Some(done)).color(color)
         };
-        let button = Button::new("detail-download").outline();
+        let button = Button::new("detail-download").ghost();
         Some(
             match progress {
                 None => button.icon("icons/download.svg").tooltip("menu-download"),
