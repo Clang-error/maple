@@ -75,6 +75,8 @@ pub struct Toast {
     /// both are set.
     pub note: Option<SharedString>,
     pub target: Option<Target>,
+    /// The artwork of the song the toast is about, shown in place of its icon.
+    pub cover: Option<String>,
     /// The emphasised button, such as Undo.
     pub action: Option<ToastAction>,
     /// The quiet button beside the action, such as Cancel.
@@ -106,6 +108,7 @@ impl Toast {
             detail: None,
             note: None,
             target: None,
+            cover: None,
             action: None,
             cancel: None,
             progress: None,
@@ -123,6 +126,12 @@ impl Toast {
     /// Fills the message's `$name` and shows it in bold.
     pub fn name(mut self, name: impl Into<SharedString>) -> Self {
         self.name = Some(name.into());
+        self
+    }
+
+    /// Shows `cover`, the artwork of the song the toast is about, in place of its icon.
+    pub fn cover(mut self, cover: Option<String>) -> Self {
+        self.cover = cover;
         self
     }
 

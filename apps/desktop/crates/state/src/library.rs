@@ -465,6 +465,14 @@ impl Gone {
         }
     }
 
+    /// The song's artwork, for the toast about it. Other kinds keep their icon.
+    fn cover(&self) -> Option<String> {
+        match self {
+            Self::SavedTrack(track) => track.cover.clone(),
+            _ => None,
+        }
+    }
+
     fn target(&self) -> Option<Target> {
         let id = SharedString::from(self.id()?.to_owned());
         Some(match self {
@@ -504,6 +512,7 @@ impl Family {
                 Self::Playlists => "toast-library-removed-one",
             };
             return Toast::new(Outcome::Done, key)
+                .cover(removed.gone.cover())
                 .name(removed.gone.title().to_owned())
                 .target(removed.gone.target());
         }

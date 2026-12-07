@@ -6,13 +6,17 @@ use gpui::{
 };
 
 use crate::arrow_ring::ArrowRing;
+use crate::artwork::Artwork;
 use crate::button::Button;
-use crate::metrics::Text;
+use crate::glass::popover_surface;
+use crate::metrics::{Text, concentric};
 use crate::modal::corners;
 use crate::spinner::Spinner;
 use crate::theme::ActiveTheme as _;
 
 const ICON: Pixels = px(16.);
+/// The side of the cover a toast about a song shows in place of its icon.
+const COVER: Pixels = px(36.);
 /// The card's border width, which the height it reports has to count on both edges.
 const BORDER: Pixels = px(1.);
 /// How thick the line under a name that opens something is.
@@ -23,7 +27,7 @@ type Press = Box<dyn Fn(&ClickEvent, &mut Window, &mut App) + 'static>;
 type Open = Box<dyn Fn(&mut Window, &mut App) + 'static>;
 type Measure = Box<dyn Fn(Pixels, &mut Window, &mut App) + 'static>;
 
-/// One toast card: an optional icon, a message with an optional muted line under it, up to two
+/// One toast card: an optional icon or cover, a message with an optional muted line under it, up to two
 /// buttons and a close button. The card fills the width it is given, and a caller that sets its
 /// height clips the contents, which is how the toast stack piles cards behind the front one. The
 /// card does not block the pointer itself, so the container it sits in stays hovered over it and
@@ -36,6 +40,7 @@ pub struct Toast {
     strong: Option<SharedString>,
     detail: Option<SharedString>,
     icon: Option<SharedString>,
+    cover: Option<Option<SharedString>>,
     loading: bool,
     progress: Option<f32>,
     single_line: bool,
@@ -61,6 +66,7 @@ impl Toast {
             strong: None,
             detail: None,
             icon: None,
+            cover: None,
             loading: false,
             progress: None,
             single_line: false,
@@ -88,6 +94,13 @@ impl Toast {
 
     pub fn icon(mut self, path: impl Into<SharedString>) -> Self {
         self.icon = Some(path.into());
+        self
+    }
+
+    /// Shows the artwork at `url` in place of the icon, for a toast about a song. A song with no
+    /// cover gets the artwork's placeholder. A spinner or a ring still takes the slot first.
+    pub fn cover(mut self, url: Option<impl Into<SharedString>>) -> Self {
+        self.cover = Some(url.map(Into::into));
         self
     }
 
@@ -195,6 +208,7 @@ impl RenderOnce for Toast {
             strong,
             detail,
             icon,
+            cover,
             loading,
             progress,
             single_line,
@@ -224,19 +238,26 @@ impl RenderOnce for Toast {
             (detail, percent) => detail.or(percent),
         };
 
-        let leading = match (progress, loading, icon) {
-            (Some(done), _, _) => Some(
+        let leading = match (progress, loading, cover, icon) {
+            (Some(done), ..) => Some(
                 ArrowRing::new((id.clone(), "ring"), Some(done))
                     .color(theme.primary)
                     .into_any_element(),
             ),
-            (None, true, _) => Some(
+            (None, true, ..) => Some(
                 Spinner::new((id.clone(), "spinner"))
                     .size(ICON)
                     .text_color(theme.popover_foreground)
                     .into_any_element(),
             ),
-            (None, false, Some(icon)) => Some(
+            (None, false, Some(cover), _) => Some(
+                Artwork::new(cover)
+                    .size(COVER)
+                    .corner_radius(concentric(corners(theme.radius), pad))
+                    .flex_none()
+                    .into_any_element(),
+            ),
+            (None, false, None, Some(icon)) => Some(
                 svg()
                     .path(icons::path(icon))
                     .size(ICON)
@@ -244,7 +265,7 @@ impl RenderOnce for Toast {
                     .text_color(theme.popover_foreground)
                     .into_any_element(),
             ),
-            (None, false, None) => None,
+            (None, false, None, None) => None,
         };
 
         let text = div()
@@ -337,7 +358,7 @@ impl RenderOnce for Toast {
             None => div().w_full().child(body),
         };
 
-        let mut toast = base
+        let toast = base
             .role(gpui::accesskit::Role::Status)
             .aria_label(name)
             .when_some(about, |this, detail| this.aria_description(detail))
@@ -346,11 +367,11 @@ impl RenderOnce for Toast {
             .rounded(corners(theme.radius))
             .border(BORDER)
             .border_color(theme.border)
-            .bg(theme.popover)
             .shadow_lg()
             .text_size(theme.text(Text::Label))
-            .text_color(theme.popover_foreground)
             .child(contents);
+        // The fill is faintly see-through over a blur, and opaque when the blur is off.
+        let mut toast = popover_surface(toast, cx);
         toast.style().refine(&overrides);
         toast
     }

@@ -1203,7 +1203,7 @@ impl Playback {
     ) {
         let count = tracks.len();
         let named = match tracks.as_slice() {
-            [only] => Some((only.name.clone(), song_target(only))),
+            [only] => Some((only.name.clone(), song_target(only), only.cover.clone())),
             _ => None,
         };
         if count == 0 {
@@ -1213,9 +1213,13 @@ impl Playback {
             return;
         };
         match named {
-            Some((name, target)) => {
+            Some((name, target, cover)) => {
                 if let Some(key) = placed.toast("track") {
-                    Toasts::linked(Outcome::Done, key, name, target, cx);
+                    let toast = Toast::new(Outcome::Done, key)
+                        .name(name)
+                        .target(target)
+                        .cover(cover);
+                    Toasts::post(toast, cx);
                 }
             }
             None => {

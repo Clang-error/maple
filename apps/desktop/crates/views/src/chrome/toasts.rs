@@ -371,6 +371,7 @@ impl ToastStack {
                     .is_some_and(|action| action.target.is_some()),
                 |card| card.action_icon("icons/external-link.svg"),
             )
+            .when(toast.cover.is_some(), |card| card.cover(toast.cover.clone()))
             .map(|card| match toast.outcome {
                 Outcome::Plain => card,
                 Outcome::Done => card.icon("icons/circle-check.svg"),

@@ -246,9 +246,9 @@ impl Queue {
     /// `snapshot` back to the queue once.
     fn removal_toast(snapshot: Snapshot<Vec<Taken>>, cx: &mut Context<Self>) -> Toast {
         let toast = match snapshot.borrow().as_deref() {
-            Some([only]) => {
-                Toast::new(Outcome::Plain, "toast-queue-removed-track").name(only.name().to_owned())
-            }
+            Some([only]) => Toast::new(Outcome::Plain, "toast-queue-removed-track")
+                .name(only.name().to_owned())
+                .cover(only.cover().map(str::to_owned)),
             removed => Toast::new(Outcome::Plain, "toast-queue-removed-tracks")
                 .count(removed.map_or(0, <[Taken]>::len)),
         };

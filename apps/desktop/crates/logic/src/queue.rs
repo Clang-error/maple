@@ -167,6 +167,11 @@ impl<O> Removed<O> {
     pub fn name(&self) -> &str {
         &self.entry.track.name
     }
+
+    /// The artwork of the removed track, when it has any.
+    pub fn cover(&self) -> Option<&str> {
+        self.entry.track.cover.as_deref()
+    }
 }
 
 fn stub(track: &Track) -> Option<Stub> {
