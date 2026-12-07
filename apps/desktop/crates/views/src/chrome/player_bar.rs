@@ -93,9 +93,6 @@ pub(crate) struct PlayerBar {
     /// over the button where the bar has no room for one beside it.
     rising: RisingVolume,
     over_volume: Option<f32>,
-    /// The width the bar lays itself out for in place of the window's, which a preview framed
-    /// narrower than the window sets.
-    span: Option<Pixels>,
 }
 
 impl VolumeHost for PlayerBar {
@@ -139,22 +136,12 @@ impl PlayerBar {
             volume: ScrubberState::new("volume"),
             over_volume: None,
             rising: RisingVolume::new("volume-rise"),
-            span: None,
         }
     }
 
-    /// Lays the bar out for `width` instead of the window's, as a preview framed narrower than the
-    /// window needs.
-    pub(crate) fn set_span(&mut self, width: Pixels, cx: &mut Context<Self>) {
-        if self.span != Some(width) {
-            self.span = Some(width);
-            cx.notify();
-        }
-    }
-
-    /// The width the bar lays itself out for.
+    /// The width the bar lays itself out for: the window's, in a preview too.
     fn span_width(&self, window: &Window) -> Pixels {
-        self.span.unwrap_or_else(|| window.viewport_size().width)
+        window.viewport_size().width
     }
 
     fn open_context_menu(

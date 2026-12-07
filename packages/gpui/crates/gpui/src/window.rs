@@ -4513,6 +4513,21 @@ impl Window {
         }
     }
 
+    /// Invokes `f` with `mask` as the content mask as it is, not intersected with the current
+    /// one. For a subtree painted inside [`Window::with_filter`] somewhere other than where it
+    /// shows: the ancestors' clip then applies to the composited layer, not to its source.
+    pub fn with_replaced_content_mask<R>(
+        &mut self,
+        mask: ContentMask<Pixels>,
+        f: impl FnOnce(&mut Self) -> R,
+    ) -> R {
+        self.invalidator.debug_assert_paint_or_prepaint();
+        self.content_mask_stack.push(mask);
+        let result = f(self);
+        self.content_mask_stack.pop();
+        result
+    }
+
     /// Updates the global element offset relative to the current offset. This is used to implement
     /// scrolling. This method should only be called during the prepaint phase of element drawing.
     pub fn with_element_offset<R>(

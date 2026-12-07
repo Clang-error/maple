@@ -29,6 +29,7 @@ mod level_meter;
 mod linger;
 mod menu;
 mod metrics;
+mod miniature;
 mod modal;
 pub mod motion;
 mod notice;
@@ -120,6 +121,7 @@ pub use level_meter::LevelMeter;
 pub use linger::{Linger, lingers};
 pub use menu::{MENU_CONTEXT, Menu, MenuItem, MenuSearch, SubmenuState, close_menu, menu_open};
 pub use metrics::{LEADING, Metrics, Rounding, Text, concentric, snapped, tucked, tucked_in};
+pub use miniature::Miniature;
 pub use modal::{DIALOG_CONTEXT, Modal, corners};
 pub use motion::{
     Entrance, Fading, Glow, Glowed, Glowing, HoverFade, Motion, Motioned, PRESS_SCALE,

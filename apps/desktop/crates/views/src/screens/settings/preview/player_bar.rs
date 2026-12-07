@@ -1,16 +1,17 @@
-//! The Player bar page's preview: the real player bar over the cover's wash, laid out for the
-//! width of the preview and blocked from the pointer, so it follows the player style, layout,
+//! The Player bar page's preview: the real player bar over the cover's wash, laid out at the
+//! window's width as in the workspace and shown scaled down to the preview's, blocked from the
+//! pointer, so it follows the player style, layout,
 //! seek style, transparency and time-left settings without starting anything.
 
 use std::cell::OnceCell;
 
 use gpui::prelude::*;
-use gpui::{AnyElement, Context, Entity, Window, div};
+use gpui::{AnyElement, Context, Entity, Window, div, size};
 use state::Maple;
-use ui::{ActiveTheme as _, Room};
+use ui::{ActiveTheme as _, Miniature};
 
 use crate::chrome::PlayerBar;
-use crate::screens::settings::{Layout, SettingsView};
+use crate::screens::settings::SettingsView;
 
 /// What the Player bar page's preview keeps between frames: the bar it draws, built the first
 /// time the page shows.
@@ -28,7 +29,6 @@ pub(in crate::screens::settings) fn preview(
     window: &mut Window,
     cx: &mut Context<SettingsView>,
 ) -> Option<AnyElement> {
-    let width = Layout::of(window, cx).width;
     let bar = state
         .bar
         .get_or_init(|| {
@@ -37,8 +37,7 @@ pub(in crate::screens::settings) fn preview(
             cx.new(|cx| PlayerBar::new(playback, queue, cx))
         })
         .clone();
-    bar.update(cx, |bar, cx| bar.set_span(width, cx));
-    let height = PlayerBar::height_in(Room::of(width), window, cx);
+    let height = PlayerBar::height(window, cx);
     let sample = view.previews.playing_or_picked(cx);
     let field = view.previews.ambient(sample.large_cover(cx), cx);
     let theme = *cx.theme();
@@ -48,12 +47,20 @@ pub(in crate::screens::settings) fn preview(
             div()
                 .relative()
                 .w_full()
-                // the wash shows over the room above the bar, as it does over the page
-                .h(height + theme.metrics.inset * 2.)
                 .overflow_hidden()
-                .bg(theme.background)
-                .child(field)
-                .child(div().absolute().left_0().right_0().bottom_0().child(bar))
+                .child(Miniature::new(
+                    // the wash shows over the room above the bar, as it does over the page
+                    size(
+                        window.viewport_size().width,
+                        height + theme.metrics.inset * 2.,
+                    ),
+                    div()
+                        .relative()
+                        .size_full()
+                        .bg(theme.background)
+                        .child(field)
+                        .child(div().absolute().left_0().right_0().bottom_0().child(bar)),
+                ))
                 // a preview must not start playback or open a menu
                 .child(div().absolute().inset_0().block_mouse_except_scroll()),
             cx,

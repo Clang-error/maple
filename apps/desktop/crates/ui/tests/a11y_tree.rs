@@ -29,6 +29,9 @@
 //! the sort state and focused row of a `Table`. `InfoCard`, `Fact`, `Notice`,
 //! `Vacancy` and `Kbd` return an `AnyElement` once `spoken` gives them an id,
 //! so they are manual passes too.
+//!
+//! `Miniature` has no case: it only scales what it holds when painting, has no role of its
+//! own, and its child keeps the nodes it would have anywhere else.
 
 use std::{cell::RefCell, rc::Rc};
 
