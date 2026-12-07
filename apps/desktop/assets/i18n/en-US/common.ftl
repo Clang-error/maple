@@ -10,6 +10,7 @@ common-cancel = Cancel
 common-save = Save
 common-delete = Delete
 common-play = Play
+common-play-all = Play all
 common-more = More
 common-previous = Previous
 common-next = Next

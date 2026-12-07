@@ -33,7 +33,7 @@ use crate::shared::hero::{HeroMetaStrip, HeroPlayButton, PageHero};
 use crate::shared::menus::{ItemMenu, artist_menu};
 use crate::shared::page;
 use crate::shared::picks::{Picks, Shape};
-use crate::shared::shelves::{Rail, RailSpec};
+use crate::shared::shelves::{self, Rail, RailSpec};
 use crate::shared::subscribe::subscribe_button;
 use crate::shared::tracks::{PlaybackStatus, TrackSource, Tracks, drop_picked, playback_status};
 use crate::shared::trouble;
@@ -866,9 +866,7 @@ impl ArtistView {
         notify: &Rc<dyn Fn(&mut App)>,
         cx: &mut App,
     ) -> Vec<AnyElement> {
-        let grid = CardGrid::layout(self.width);
-        let card = grid.card;
-        let columns = grid.columns.max(1);
+        let (card, columns) = shelves::rail_tiles(self.width);
         let detail = self.detail.read(cx);
         let filling = detail.is_filling();
         let appears = detail.appears_on().len();
@@ -894,6 +892,7 @@ impl ArtistView {
                         columns,
                         tabs: None,
                         tall: None,
+                        lead: None,
                     },
                     window,
                     cx,

@@ -6,13 +6,14 @@ use gpui::{
 };
 use std::rc::Rc;
 
-use music::{GenreItem, GenreSection};
+use i18n::t;
+use music::{GenreItem, GenreSection, Track};
 use state::Playback;
 use ui::{
     ActiveTheme as _, Button, Card, Deck, Glide, Hold, Mode, Skeleton, Text, heading, snapped,
 };
 
-use crate::shared::album_grid::CardGrid;
+use crate::shared::album_grid::CARD_MIN;
 use crate::shared::cards;
 
 const PLATE: Pixels = px(260.);
@@ -60,9 +61,17 @@ impl Shelves {
     fn tile(&self, width: Pixels) -> (Pixels, usize) {
         match self.compact {
             true => (COMPACT_TILE, COMPACT_COLUMNS),
+            false => rail_tiles(width),
+        }
+    }
+
+    /// How far an arrow pages: whole columns, or the viewport for the compact shelf.
+    fn step(&self, width: Pixels) -> Option<Pixels> {
+        match self.compact {
+            true => None,
             false => {
-                let layout = CardGrid::layout(width);
-                (layout.card, layout.columns)
+                let (tile, columns) = self.tile(width);
+                Some(page(tile, columns))
             }
         }
     }
@@ -117,11 +126,9 @@ impl Shelves {
                 div()
                     .flex()
                     .flex_col()
-                    .mx(-theme.metrics.inset)
                     .gap_3()
                     .child(
                         Skeleton::new()
-                            .mx(theme.metrics.inset)
                             .w(HEADING)
                             .h(theme.text(Text::Large))
                             .rounded(theme.radius),
@@ -129,10 +136,9 @@ impl Shelves {
                     .child(
                         div()
                             .flex()
-                            .px(theme.metrics.inset)
-                            .gap_4()
+                            .gap(RAIL_GAP)
                             .overflow_hidden()
-                            .children((0..=columns).map(|place| {
+                            .children((0..columns).map(|place| {
                                 Card::skeleton(self.tag("pending", shelf * 100 + place)).tile(tile)
                             })),
                     )
@@ -304,62 +310,77 @@ impl Shelves {
                         i18n::translate(&section.title),
                         cx,
                     ))
-                    .when(crowded, |this| {
-                        this.child(self.arrows(place, &handle, &glide, me))
-                    }),
-            )
-            .child(Hold::new(
-                (self.id, place),
-                Axis::Horizontal,
-                &handle,
-                div()
-                    .id((self.id, place))
-                    .w_full()
-                    .px(inset)
-                    .h(tall)
-                    .map(|this| {
-                        let (left, right) = edge_fades(&handle, inset);
-                        this.fade_sides(left, right)
-                    })
-                    .overflow_x_scroll()
-                    .restrict_scroll_to_axis()
-                    .track_scroll(&handle)
-                    .on_scroll_wheel({
-                        let scroll = handle.clone();
-                        move |event: &ScrollWheelEvent, window, cx| {
-                            ui::hold_swipe(event, &scroll, cx);
-                            if !sideways(event) {
-                                return;
-                            }
-                            glide.nudge(&scroll, window);
-                        }
-                    })
                     .child(
-                        Deck::new(self.tag("rail", place))
-                            .across()
-                            .hold()
-                            .rows(section.items.iter().map(|_| card))
-                            .gap(RAIL_GAP)
-                            .draw(move |index, _, cx| {
-                                let Some(view) = drawn.upgrade() else {
-                                    return div().into_any_element();
-                                };
-                                let Some(items) = feed.get(place).map(|section| &section.items)
-                                else {
-                                    return div().into_any_element();
-                                };
-                                let Some(item) = items.get(index) else {
-                                    return div().into_any_element();
-                                };
-
-                                view.read(cx)
-                                    .card(place * 100 + index, item, Some(card), cx)
-                                    .aria_position_in_set(index + 1)
-                                    .aria_size_of_set(items.len())
-                                    .into_any_element()
+                        div()
+                            .flex()
+                            .flex_none()
+                            .items_center()
+                            .gap_2()
+                            .children(play_all(
+                                self.tag("play-all", place),
+                                &section.items,
+                                &self.playback,
+                            ))
+                            .when(crowded, |this| {
+                                this.child(self.arrows(
+                                    place,
+                                    &handle,
+                                    &glide,
+                                    self.step(width),
+                                    me,
+                                ))
                             }),
                     ),
-            ))
+            )
+            .child(
+                div().px(inset).child(Hold::new(
+                    (self.id, place),
+                    Axis::Horizontal,
+                    &handle,
+                    div()
+                        .id((self.id, place))
+                        .w_full()
+                        .h(tall)
+                        .overflow_x_scroll()
+                        .restrict_scroll_to_axis()
+                        .track_scroll(&handle)
+                        .on_scroll_wheel({
+                            let scroll = handle.clone();
+                            move |event: &ScrollWheelEvent, window, cx| {
+                                ui::hold_swipe(event, &scroll, cx);
+                                if !sideways(event) {
+                                    return;
+                                }
+                                glide.nudge(&scroll, window);
+                            }
+                        })
+                        .child(
+                            Deck::new(self.tag("rail", place))
+                                .across()
+                                .hold()
+                                .rows(section.items.iter().map(|_| card))
+                                .gap(RAIL_GAP)
+                                .draw(move |index, _, cx| {
+                                    let Some(view) = drawn.upgrade() else {
+                                        return div().into_any_element();
+                                    };
+                                    let Some(items) = feed.get(place).map(|section| &section.items)
+                                    else {
+                                        return div().into_any_element();
+                                    };
+                                    let Some(item) = items.get(index) else {
+                                        return div().into_any_element();
+                                    };
+
+                                    view.read(cx)
+                                        .card(place * 100 + index, item, Some(card), cx)
+                                        .aria_position_in_set(index + 1)
+                                        .aria_size_of_set(items.len())
+                                        .into_any_element()
+                                }),
+                        ),
+                )),
+            )
             .into_any_element()
     }
 
@@ -368,6 +389,7 @@ impl Shelves {
         place: usize,
         handle: &ScrollHandle,
         glide: &Glide,
+        step: Option<Pixels>,
         me: &WeakEntity<Self>,
     ) -> AnyElement {
         let at = glide.goal(handle).x;
@@ -379,11 +401,11 @@ impl Shelves {
             .items_center()
             .gap_1()
             .child(
-                self.arrow(self.tag("previous", place), false, handle, glide, me)
+                self.arrow(self.tag("previous", place), false, handle, glide, step, me)
                     .disabled(at >= -STEADY),
             )
             .child(
-                self.arrow(self.tag("next", place), true, handle, glide, me)
+                self.arrow(self.tag("next", place), true, handle, glide, step, me)
                     .disabled(reach > Pixels::ZERO && at <= STEADY - reach),
             )
             .into_any_element()
@@ -395,6 +417,7 @@ impl Shelves {
         forward: bool,
         handle: &ScrollHandle,
         glide: &Glide,
+        step: Option<Pixels>,
         me: &WeakEntity<Self>,
     ) -> Button {
         let handle = handle.clone();
@@ -413,7 +436,7 @@ impl Shelves {
                 false => "common-previous",
             })
             .on_click(move |_, window, cx| {
-                slide(&handle, &glide, forward, window);
+                slide(&handle, &glide, forward, step, window);
                 me.update(cx, |_, cx| cx.notify()).ok();
             })
     }
@@ -466,6 +489,52 @@ pub(crate) fn grid(
         .into_any_element()
 }
 
+/// A "Play all" button for a shelf made only of songs, which queues them in order through
+/// `Playback`. A shelf with anything else in it, or nothing, gets none.
+pub(crate) fn play_all(
+    id: impl Into<ElementId>,
+    items: &[GenreItem],
+    playback: &Entity<Playback>,
+) -> Option<Button> {
+    let tracks: Vec<Track> = items
+        .iter()
+        .map_while(|item| match item {
+            GenreItem::Track(track) => Some(track.clone()),
+            _ => None,
+        })
+        .collect();
+    if tracks.is_empty() || tracks.len() != items.len() {
+        return None;
+    }
+    let playback = playback.clone();
+
+    Some(
+        Button::new(id)
+            .small()
+            .outline()
+            .icon("icons/play.svg")
+            .label(t!("common-play-all"))
+            .on_click(move |_, _, cx| {
+                let tracks = tracks.clone();
+                playback.update(cx, |playback, cx| playback.start_any(tracks, None, cx));
+            }),
+    )
+}
+
+/// The card width and column count of a rail `width` wide, so the cards and their gaps fill
+/// the row exactly and nothing is cut at the edge.
+pub(crate) fn rail_tiles(width: Pixels) -> (Pixels, usize) {
+    let columns = (((width + RAIL_GAP) / (CARD_MIN + RAIL_GAP)).floor().max(1.)) as usize;
+    let tile = ((width - RAIL_GAP * (columns - 1) as f32) / columns as f32).floor();
+
+    (tile.max(CARD_MIN.min(width)), columns)
+}
+
+/// How far a rail moves to turn one page: `columns` cards and the gaps after them.
+pub(crate) fn page(tile: Pixels, columns: usize) -> Pixels {
+    (tile + RAIL_GAP) * columns as f32
+}
+
 /// How many columns a grid of genre plates `width` wide lays out.
 pub(crate) fn lanes(width: Pixels) -> usize {
     ((width / PLATE).floor().max(1.) as usize).min(LANES)
@@ -505,8 +574,15 @@ fn dressed(card: Card, tile: Option<Pixels>, cx: &App) -> Card {
     }
 }
 
-fn slide(handle: &ScrollHandle, glide: &Glide, forward: bool, window: &mut Window) {
-    let page = handle.bounds().size.width;
+/// Pages a rail by `step`, whole columns, or by its viewport when no column width is known.
+fn slide(
+    handle: &ScrollHandle,
+    glide: &Glide,
+    forward: bool,
+    step: Option<Pixels>,
+    window: &mut Window,
+) {
+    let page = step.unwrap_or_else(|| handle.bounds().size.width);
     let at = glide.goal(handle);
     let next = match forward {
         true => at.x - page,
@@ -566,25 +642,24 @@ impl Rail {
             columns,
             tabs,
             tall,
+            lead,
         } = spec;
         let tall = tall.unwrap_or_else(|| Card::tile_height(tile, window, cx));
-        let inset = cx.theme().metrics.inset;
         let scrolled = self.scroll.clone();
         let glided = self.glide.clone();
+        let step = page(tile, columns);
         let arrows = match count > columns {
-            true => Some(arrows(tag, place, &self.scroll, &self.glide, notify)),
+            true => Some(arrows(tag, place, &self.scroll, &self.glide, step, notify)),
             false => None,
         };
 
         div()
             .flex()
             .flex_col()
-            .mx(-inset)
             .gap_3()
             .child(
                 div()
                     .flex()
-                    .px(inset)
                     .items_end()
                     .justify_between()
                     .gap_4()
@@ -594,9 +669,17 @@ impl Rail {
                         title,
                         cx,
                     ))
-                    .children(arrows),
+                    .child(
+                        div()
+                            .flex()
+                            .flex_none()
+                            .items_center()
+                            .gap_2()
+                            .children(lead)
+                            .children(arrows),
+                    ),
             )
-            .children(tabs.map(|tabs| div().px(inset).child(tabs)))
+            .children(tabs)
             .child(Hold::new(
                 (tag, place),
                 Axis::Horizontal,
@@ -604,12 +687,7 @@ impl Rail {
                 div()
                     .id((tag, place))
                     .w_full()
-                    .px(inset)
                     .h(tall)
-                    .map(|this| {
-                        let (left, right) = edge_fades(&self.scroll, inset);
-                        this.fade_sides(left, right)
-                    })
                     .overflow_x_scroll()
                     .restrict_scroll_to_axis()
                     .track_scroll(&self.scroll)
@@ -641,17 +719,14 @@ impl Rail {
         cx: &mut App,
     ) -> AnyElement {
         let tall = Card::tile_height(tile, window, cx);
-        let inset = cx.theme().metrics.inset;
 
         div()
             .flex()
             .flex_col()
-            .mx(-inset)
             .gap_3()
             .child(
                 div()
                     .flex()
-                    .px(inset)
                     .items_end()
                     .h(head(window, cx))
                     .child(shelf_heading(
@@ -664,11 +739,10 @@ impl Rail {
                 div()
                     .flex()
                     .w_full()
-                    .px(inset)
                     .h(tall)
                     .gap(RAIL_GAP)
                     .overflow_hidden()
-                    .children((0..=columns).map(|place| {
+                    .children((0..columns).map(|place| {
                         Card::skeleton(("rail-pending", place))
                             .tile(tile)
                             .into_any_element()
@@ -691,6 +765,8 @@ pub(crate) struct RailSpec {
     pub columns: usize,
     pub tabs: Option<AnyElement>,
     pub tall: Option<Pixels>,
+    /// Buttons drawn before the paging arrows, such as Play all.
+    pub lead: Option<AnyElement>,
 }
 
 /// The paging arrows of a rail head, which is what tells a crowded rail from a short one.
@@ -699,6 +775,7 @@ fn arrows(
     place: usize,
     scroll: &ScrollHandle,
     glide: &Glide,
+    step: Pixels,
     notify: &Rc<dyn Fn(&mut App)>,
 ) -> AnyElement {
     let at = glide.goal(scroll).x;
@@ -715,6 +792,7 @@ fn arrows(
                 false,
                 scroll,
                 glide,
+                step,
                 notify,
             )
             .disabled(at >= -STEADY),
@@ -725,6 +803,7 @@ fn arrows(
                 true,
                 scroll,
                 glide,
+                step,
                 notify,
             )
             .disabled(reach > Pixels::ZERO && at <= STEADY - reach),
@@ -737,6 +816,7 @@ fn arrow(
     forward: bool,
     scroll: &ScrollHandle,
     glide: &Glide,
+    step: Pixels,
     notify: &Rc<dyn Fn(&mut App)>,
 ) -> Button {
     let scroll = scroll.clone();
@@ -755,7 +835,7 @@ fn arrow(
             false => "common-previous",
         })
         .on_click(move |_, window, cx| {
-            slide(&scroll, &glide, forward, window);
+            slide(&scroll, &glide, forward, Some(step), window);
             notify(cx);
         })
 }
@@ -782,15 +862,4 @@ pub(crate) fn shelf_heading(
         .role(Role::Heading)
         .aria_level(2)
         .aria_label(title)
-}
-
-/// How wide a rail's left and right fades are: as wide as the scroll still left on that side,
-/// up to `inset`, so a rail at its start or end shows that edge's cards unfaded.
-fn edge_fades(scroll: &ScrollHandle, inset: Pixels) -> (Pixels, Pixels) {
-    let scrolled = -scroll.offset().x;
-    let left = scroll.max_offset().x - scrolled;
-    (
-        scrolled.clamp(Pixels::ZERO, inset),
-        left.clamp(Pixels::ZERO, inset),
-    )
 }

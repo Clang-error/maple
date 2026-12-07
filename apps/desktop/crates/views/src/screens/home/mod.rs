@@ -19,7 +19,7 @@ use ui::{
 
 use crate::shared::cards;
 use crate::shared::cells;
-use crate::shared::shelves::{RAIL_GAP, Rail, RailSpec, Shelves, shelf_heading};
+use crate::shared::shelves::{self, RAIL_GAP, Rail, RailSpec, Shelves, shelf_heading};
 use crate::shared::tracks::{PlaybackStatus, playback_status};
 use crate::shared::trouble;
 
@@ -32,8 +32,6 @@ const TILE_TINT: f32 = 0.16;
 const PICK_ROWS: usize = 4;
 /// The narrowest a Quick picks column gets before one fewer fits across.
 const PICK_COLUMN: Pixels = px(280.);
-/// How much of the next Quick picks column shows at the edge, so the row reads as one to scroll.
-const PEEK: Pixels = px(40.);
 
 pub(crate) struct HomeView {
     home: Entity<Home>,
@@ -292,7 +290,7 @@ impl HomeView {
     }
 
     /// Quick picks as columns of song rows that scroll sideways like the shelves below, the
-    /// next column peeking at the edge, skeleton columns while they are on their way.
+    /// only whole columns showing, skeleton columns while they are on their way.
     fn quick_picks(
         &mut self,
         width: Pixels,
@@ -325,8 +323,12 @@ impl HomeView {
                 .into_any_element();
         }
 
-        let fit = ((width - PEEK) / (PICK_COLUMN + RAIL_GAP)).floor().max(1.) as usize;
-        let column = ((width - PEEK) / fit as f32 - RAIL_GAP).max(PICK_COLUMN.min(width));
+        let fit = (((width + RAIL_GAP) / (PICK_COLUMN + RAIL_GAP))
+            .floor()
+            .max(1.)) as usize;
+        let column = ((width - RAIL_GAP * (fit - 1) as f32) / fit as f32)
+            .floor()
+            .max(PICK_COLUMN.min(width));
         let row = snapped(theme.metrics.list_row, window);
         let count = match loading {
             true => fit + 1,
@@ -355,6 +357,9 @@ impl HomeView {
                 },
                 tabs: None,
                 tall: Some(row * PICK_ROWS as f32),
+                lead: shelves::play_all("home-picks-play-all", &items, &self.playback)
+                    .filter(|_| !loading)
+                    .map(IntoElement::into_any_element),
             },
             window,
             cx,

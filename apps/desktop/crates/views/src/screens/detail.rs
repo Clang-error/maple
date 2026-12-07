@@ -29,14 +29,13 @@ use crate::shared::trouble;
 
 use crate::chrome::tools::{self, Sliders};
 use crate::chrome::{Chrome, Searchable, Toolbar, Tooled};
-use crate::shared::album_grid::CardGrid;
 use crate::shared::blend::Joined;
 use crate::shared::cards;
 use crate::shared::cover_viewer::CoverViewer;
 use crate::shared::hero::{
     ACTION_GAP, HeroMetaStrip, HeroPlayButton, PageHero, copyright_notices, release_date_label,
 };
-use crate::shared::shelves::{Rail, RailSpec};
+use crate::shared::shelves::{self, Rail, RailSpec};
 use crate::shared::tracks::{
     PlaybackStatus, TrackField, TrackSource, Tracks, drop_picked, playback_status, playlist_columns,
 };
@@ -733,9 +732,7 @@ impl DetailView {
         notify: &Rc<dyn Fn(&mut App)>,
         cx: &mut App,
     ) -> Vec<AnyElement> {
-        let grid = CardGrid::layout(self.width - cx.theme().metrics.inset * 2.);
-        let card = grid.card;
-        let columns = grid.columns.max(1);
+        let (card, columns) = shelves::rail_tiles(self.width - cx.theme().metrics.inset * 2.);
         let detail = self.detail.read(cx);
         if detail.album().is_none() {
             return Vec::new();
@@ -812,6 +809,7 @@ impl DetailView {
                 columns,
                 tabs,
                 tall: None,
+                lead: None,
             },
             window,
             cx,
