@@ -7,13 +7,29 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.2.3] - 2026-12-07
+
+### Added
+
+- Song shelves such as Quick picks have a Play all button.
+- The Player bar settings page shows a live preview of the bar that follows your choices.
+
 ### Changed
 
+- Shelves show only whole columns, and their arrows turn one full page at a time.
+- Song lists drop their border and lines: rows are rounded, a hovered row shows play and a more button, and the playing row takes the cover's colour.
+- Album and playlist pages open with a larger cover, the type, owner and year, and Play and Shuffle buttons, over a wash in the cover's colour.
+- A song's right-click menu shows the song it acts on at the top, with its actions in short groups.
+- The account menu is one column: each quick setting shows its current value, then the account links.
+- Toasts about a song show its cover, and toast cards are lightly frosted.
+- The title bar's border is translucent, unless your theme sets its own colour.
 - Outside the Material 3 bar, like and dislike are plain thumbs beside the controls, and a thumb you turn on grows in.
 
 ### Fixed
 
 - The quiet player's heart likes a song the same way the thumbs-up does: it takes back a dislike, and removing it only removes the like.
+- A sidebar opened by hovering closes again when the pointer leaves, instead of sometimes staying open.
+- The settings window stays centred in the app window whatever the page width setting.
 
 ## [1.2.2] - 2026-12-07
 
