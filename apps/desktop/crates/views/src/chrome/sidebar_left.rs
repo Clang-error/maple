@@ -163,6 +163,8 @@ impl SidebarLeft {
         cx.observe(&playback, |_, _, cx| cx.notify()).detach();
         let chrome = super::Chrome::entity(cx);
         cx.observe(&chrome, |_, _, cx| cx.notify()).detach();
+        let wash = super::PageWash::entity(cx);
+        cx.observe(&wash, |_, _, cx| cx.notify()).detach();
         let me = cx.entity_id();
         let playlist_scrollbar = cx.new(|_| ui::Scrollbar::inset().watching(me));
         let scrollbar = cx.new(|_| {
@@ -1039,7 +1041,6 @@ impl Render for SidebarLeft {
         let theme = *cx.theme();
         let sidebar_bg = theme.sidebar;
         let sidebar_border = theme.sidebar_border;
-        let washed = super::Chrome::wash(cx).is_some();
 
         self.adapt(super::Chrome::reserved_right(cx), window, cx);
 
@@ -1122,13 +1123,10 @@ impl Render for SidebarLeft {
             .when(!self.is_open() && !self.present(), |this| this.hidden())
             .when(self.closed(), |this| this.opacity(self.shown))
             // Over the expanded player the rail sits bare on the cover's wash, with no edge;
-            // lifted over it, the full sidebar is glass so the player shows through. Over an
-            // album or playlist page's wash it sits bare too, keeping a faint edge.
+            // lifted over it, the full sidebar is glass so the player shows through. Its fill
+            // and edge fade with an album or playlist page's wash.
             .map(|this| match (self.player, lifted) {
                 (true, false) => this.border_color(gpui::transparent_black()),
-                (false, false) if washed => {
-                    this.border_color(sidebar_border.opacity(super::WASHED_EDGE))
-                }
                 (_, true) => match ui::blurring(cx) {
                     true => this
                         .bg(sidebar_bg.opacity(LIFT_FILL))
@@ -1137,8 +1135,10 @@ impl Render for SidebarLeft {
                 }
                 .border_color(sidebar_border),
                 (false, _) => this
-                    .when(!theme.transparent, |this| this.bg(sidebar_bg))
-                    .border_color(sidebar_border),
+                    .when(!theme.transparent, |this| {
+                        this.bg(sidebar_bg.opacity(super::PageWash::fill(cx)))
+                    })
+                    .border_color(sidebar_border.opacity(super::PageWash::edge(cx))),
             })
             .when(lifted, |this| this.occlude().h_full().shadow_lg())
             // Resting on the rail lifts the full sidebar, and a click on its empty space keeps

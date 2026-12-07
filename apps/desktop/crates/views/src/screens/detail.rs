@@ -20,7 +20,7 @@ use ui::{
 };
 use ui::{
     ColumnSpec, FilterChange, Listing as _, MIN_CONTENT, Pending, Pin, PinKind, Scrollbar,
-    Scroller, TableDelegate, TableEvent, TableState, Text, cover_palette, runtime, table,
+    Scroller, TableDelegate, TableEvent, TableState, Text, runtime, table,
 };
 
 use crate::shared::menus::{album_menu, playlist_menu};
@@ -908,20 +908,7 @@ impl Render for DetailView {
         self.cover_viewer.update(cx, |viewer, cx| {
             viewer.close_if_stale(owner.as_deref(), cover.as_deref(), window, cx)
         });
-        let failure = self.failure(cx);
-        // The cover's colour washes the whole window from its top down to the hero's foot.
-        let theme = cx.theme();
-        let reach = ui::snapped(theme.metrics.title_bar, window)
-            + theme.metrics.inset
-            + PageHero::depth(PageHero::large(Chrome::room(window, cx), theme), window);
-        let wash = cover
-            .as_deref()
-            .and_then(|cover| cover_palette(cover, cx))
-            .and_then(|palette| palette.primary)
-            .map(|hue| (theme.primary_of(hue), reach))
-            .filter(|_| failure.is_none());
-        Chrome::set_wash(wash, cx);
-        if let Some(failure) = failure {
+        if let Some(failure) = self.failure(cx) {
             return div()
                 .id("detail-failure")
                 .role(Role::Alert)

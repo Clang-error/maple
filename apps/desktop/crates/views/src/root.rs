@@ -520,6 +520,7 @@ impl Root {
                 cx,
             )
         });
+        crate::chrome::PageWash::watch(detail.clone(), cx);
         self.screens.album = Some(view.clone());
         self.screens.album_detail = Some(detail.clone());
         (view, detail)
@@ -548,6 +549,7 @@ impl Root {
                 cx,
             )
         });
+        crate::chrome::PageWash::watch(detail.clone(), cx);
         self.screens.playlist = Some(view.clone());
         self.screens.playlist_detail = Some(detail.clone());
         (view, detail)

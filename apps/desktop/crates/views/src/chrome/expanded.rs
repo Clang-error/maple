@@ -1,21 +1,22 @@
 use gpui::accesskit::Role;
 use gpui::prelude::*;
 use gpui::{
-    Animation, AnimationExt as _, App, ClickEvent, Context, Entity, Global, Hsla, Pixels, Render,
-    SharedString, StyleRefinement, Window, div, linear_color_stop, linear_gradient, px, svg,
+    Animation, AnimationExt as _, App, ClickEvent, Context, Entity, Global, Render, SharedString,
+    StyleRefinement, Window, div, linear_color_stop, linear_gradient, px, svg,
 };
 use i18n::t;
 use input::ToggleFullscreen;
 use router::{Destination, navigate};
 use state::{Maple, Playback, Queue, SideTab};
 use ui::{
-    ActiveTheme as _, Artwork, Button, HoverFade, InlineLink, InlineLinks, Motion, Room, Text,
-    ease_out_cubic, snapped,
+    ActiveTheme as _, Artwork, Button, InlineLink, InlineLinks, Motion, Room, Text, ease_out_cubic,
+    snapped,
 };
 
 use crate::chrome::related::RelatedPane;
 use crate::chrome::video::{self, VideoPicture};
-use crate::chrome::{Aside, Chrome, PlayerBar};
+use crate::chrome::{Aside, Chrome, PageWash, PlayerBar};
+use crate::shared::hero::PageHero;
 
 /// How much of the cover's colour the player's background takes at its brightest corner, and an
 /// album or playlist page's wash at the window's top.
@@ -530,10 +531,6 @@ pub(crate) fn shown(cx: &App) -> bool {
 /// so the title bar, the sidebars and the player bar sit over it, and the views stay clear.
 pub(crate) struct ExpandedWash {
     playback: Entity<Playback>,
-    /// How far the page's wash has faded in, so it eases in and out with the page.
-    page: HoverFade,
-    /// The page's colour and reach, kept while its wash fades out after the page has gone.
-    last: Option<(Hsla, Pixels)>,
 }
 
 impl ExpandedWash {
@@ -542,28 +539,22 @@ impl ExpandedWash {
         cx.observe(&Maple::global(cx).settings.clone(), |_, _, cx| cx.notify())
             .detach();
         cx.observe_global::<Expanded>(|_, cx| cx.notify()).detach();
-        let chrome = Chrome::entity(cx);
-        cx.observe(&chrome, |_, _, cx| cx.notify()).detach();
-        cx.observe(&router::trail(cx), |_, _, cx| cx.notify())
-            .detach();
-        Self {
-            playback,
-            page: HoverFade::new(Motion::Base.span()),
-            last: None,
-        }
+        let page = PageWash::entity(cx);
+        cx.observe(&page, |_, _, cx| cx.notify()).detach();
+        Self { playback }
     }
 }
 
 impl Render for ExpandedWash {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let page = Chrome::wash(cx);
-        self.page.set(page.is_some());
-        if page.is_some() {
-            self.last = page;
-        }
-        let level = self.page.level(window, cx);
+        PageWash::tick(window, cx);
+        // The page's wash fades out at the foot of its hero, measured from the window's top.
+        let theme = cx.theme();
+        let reach = snapped(theme.metrics.title_bar, window)
+            + theme.metrics.inset
+            + PageHero::depth(PageHero::large(Chrome::room(window, cx), theme), window);
         // gpui measures the angle from the top, clockwise: 180 runs the colour down.
-        let page = self.last.filter(|_| level > 0.).map(|(tint, reach)| {
+        let page = PageWash::shown(cx).map(|(tint, level)| {
             div()
                 .absolute()
                 .top_0()

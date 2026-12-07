@@ -137,6 +137,8 @@ impl TitleBar {
         cx.observe(&settings, |_, _, cx| cx.notify()).detach();
         let chrome = super::Chrome::entity(cx);
         cx.observe(&chrome, |_, _, cx| cx.notify()).detach();
+        let wash = super::PageWash::entity(cx);
+        cx.observe(&wash, |_, _, cx| cx.notify()).detach();
         // refresh is an advanced action, shown while Shift is held
         cx.observe_global::<ui::Advanced>(|_, cx| cx.notify())
             .detach();
@@ -452,7 +454,11 @@ impl Render for TitleBar {
         #[cfg(not(any(target_os = "linux", target_os = "freebsd")))]
         let radius: Option<Pixels> = None;
         let floating = super::Chrome::top(cx) > Pixels::ZERO;
-        let washed = navigation && super::Chrome::wash(cx).is_some();
+        // The bar's fill and the sidebar segment's fade with an album or playlist page's wash.
+        let (fill, edge) = match navigation {
+            true => (super::PageWash::fill(cx), super::PageWash::edge(cx)),
+            false => (1., 1.),
+        };
 
         div()
             .id("title-bar")
@@ -463,14 +469,13 @@ impl Render for TitleBar {
             .h(height)
             .flex_none()
             .when_some(radius, |this, radius| this.rounded_t(radius))
-            // Over the expanded player or an album or playlist page's wash the bar is see-through,
-            // so the wash runs to the top. Over a page that runs up under it the bar is hazed like
-            // the settings header.
-            .map(|this| match (mode == Mode::Player || washed, floating) {
+            // Over the expanded player the bar is see-through, so the player's wash runs to the top.
+            // Over a page that runs up under it the bar is hazed like the settings header.
+            .map(|this| match (mode == Mode::Player, floating) {
                 (true, _) | (false, true) => this,
                 (false, false) => this
                     .when(!self.options.transparent && !theme.transparent, |this| {
-                        this.bg(theme.background)
+                        this.bg(theme.background.opacity(fill))
                     }),
             })
             // The height is a border box, so a bar that drops its border centres its controls
@@ -547,15 +552,15 @@ impl Render for TitleBar {
                     .when(column && !floating, |this| {
                         this.border_r_1()
                             .when_some(radius, |this, radius| this.rounded_tl(radius))
-                            .map(|this| match (mode == Mode::Player, washed) {
-                                (true, _) => {
+                            .map(|this| match mode == Mode::Player {
+                                true => {
                                     ui::backdrop_glass(this, cx).border_color(theme.sidebar_border)
                                 }
-                                (false, true) => this
-                                    .border_color(theme.sidebar_border.opacity(super::WASHED_EDGE)),
-                                (false, false) => this
-                                    .when(!theme.transparent, |this| this.bg(theme.sidebar))
-                                    .border_color(theme.sidebar_border),
+                                false => this
+                                    .when(!theme.transparent, |this| {
+                                        this.bg(theme.sidebar.opacity(fill))
+                                    })
+                                    .border_color(theme.sidebar_border.opacity(edge)),
                             })
                     })
                     .map(|this| match (leading, inset) {

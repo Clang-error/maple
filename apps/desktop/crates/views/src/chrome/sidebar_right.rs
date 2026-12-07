@@ -40,6 +40,8 @@ impl SidebarRight {
         };
         let aside = cx.new(|cx| Aside::new(queue, playback, shown, cx));
         let members = cx.new(Members::new);
+        let wash = super::PageWash::entity(cx);
+        cx.observe(&wash, |_, _, cx| cx.notify()).detach();
         cx.observe(&settings, |this, settings, cx| {
             if this.tab != SideTab::Lyrics || settings.read(cx).lyrics_enabled() {
                 return;
@@ -176,13 +178,11 @@ impl Render for SidebarRight {
                 this.persist(cx);
                 cx.notify();
             }))
-            // Over an album or playlist page's wash the panel sits bare, keeping a faint edge.
-            .map(|this| match super::Chrome::wash(cx).is_some() {
-                true => this.border_color(theme.border.opacity(super::WASHED_EDGE)),
-                false => this
-                    .when(!theme.transparent, |this| this.bg(theme.background))
-                    .border_color(theme.border),
+            // The fill and the edge fade with an album or playlist page's wash.
+            .when(!theme.transparent, |this| {
+                this.bg(theme.background.opacity(super::PageWash::fill(cx)))
             })
+            .border_color(theme.border.opacity(super::PageWash::edge(cx)))
             .child(match self.tab {
                 SideTab::Members => self.members.clone().into_any_element(),
                 _ => self
