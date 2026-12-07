@@ -23,9 +23,9 @@ use crate::shared::confirm::{Confirm, Kind};
 const GAP: Pixels = px(8.);
 const CARD: Pixels = px(8.);
 const WIDTH: Pixels = px(320.);
-/// The height of a row and of an account row, and a row's side padding.
-const ROW: Pixels = px(36.);
-const ACCOUNT_ROW: Pixels = px(44.);
+/// The height of a row, of an account row with its second line, and a row's side padding.
+const ROW: Pixels = px(32.);
+const ACCOUNT_ROW: Pixels = px(40.);
 const ROW_PAD: Pixels = px(12.);
 /// The chevron a setting row ends in, and how far it reaches into the row's padding.
 const OPEN: Pixels = px(24.);
@@ -182,7 +182,6 @@ impl AccountMenu {
                         t!("settings-add-account"),
                         &theme,
                     )
-                    .h(ACCOUNT_ROW)
                     // the sign-in prompts live on the Account page
                     .on_click(leave(|cx| {
                         navigate(Destination::Settings(SettingsPage::Account), cx)
