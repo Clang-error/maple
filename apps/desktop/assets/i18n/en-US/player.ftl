@@ -83,6 +83,7 @@ player-unlike = Remove like
 player-dislike = Dislike
 player-undislike = Remove dislike
 player-rating = Rating
+player-transport = Playback controls
 player-quiet = Quiet player
 player-expand = Open the player
 player-collapse = Close the player

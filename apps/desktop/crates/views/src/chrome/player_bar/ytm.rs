@@ -5,17 +5,12 @@
 //! right-clicking it opens the track menu.
 
 use gpui::prelude::*;
-use gpui::{
-    Animation, AnimationExt as _, App, ClickEvent, Context, Div, MouseButton, MouseDownEvent,
-    Stateful, Window, div, px,
-};
+use gpui::{App, ClickEvent, Context, Div, MouseButton, MouseDownEvent, Stateful, Window, div, px};
 use i18n::t;
 use input::ShowMembers;
 use router::{Destination, SettingsPage, navigate};
-use state::{Maple, PlayerStyle, YouTubeBarLayout};
-use ui::{
-    ActiveTheme as _, Button, Connected, Menu, MenuItem, Motion, Popup, Room, ease_out_cubic,
-};
+use state::{Maple, PlayerStyle, Repeat, YouTubeBarLayout};
+use ui::{ActiveTheme as _, Button, Connected, Menu, MenuItem, Popup, Room};
 
 use super::{PlayerBar, VOLUME_WIDTH, Volume};
 use crate::chrome::expanded::ExpandedTab;
@@ -28,9 +23,9 @@ const BORDER: gpui::Pixels = px(1.);
 /// How many controls tall the round play button is, and the share of the foreground it lifts to.
 const PLAY_SCALE: f32 = 1.3;
 const PLAY_HOVER: f32 = 0.85;
-/// The Material FAB's corners while paused, and how much wider than tall it is.
-const FAB_RADIUS: gpui::Pixels = px(16.);
-const FAB_WIDTH: f32 = 1.15;
+/// How many controls tall the Material transport group is: M3's small button, as tall as the
+/// other layouts' play button.
+const GROUP_SCALE: f32 = 1.25;
 /// The corners of the floating bar and of the Material sheet's top edge.
 pub(super) const ISLAND_RADIUS: gpui::Pixels = px(14.);
 pub(super) const SHEET_RADIUS: gpui::Pixels = px(16.);
@@ -60,7 +55,7 @@ impl PlayerBar {
                 this.child(guarded(self.track_details(false, true, cx)).flex_initial())
             });
         let rating = wide.then(|| self.rating(cx));
-        let play = self.play_button(layout, cx);
+        let play = self.play_button(cx);
         let clock = wide.then(|| self.clock.clone());
         let sound = room.fits(Room::Snug).then(|| {
             let volume = match room.fits(Room::Wide) {
@@ -113,25 +108,13 @@ impl PlayerBar {
                     .child(more)
                     .child(expand),
             ),
-            // The song keeps its rating; the transport joins into groups around the FAB.
+            // The song keeps its rating; the transport is one connected group with play inside.
             YouTubeBarLayout::Material => (
                 side()
                     .gap_3()
                     .child(song)
                     .children(rating.map(|rating| rating.flex_none())),
-                cluster()
-                    .gap_2()
-                    .child(group(
-                        "transport-before",
-                        wide.then(|| shuffle(&playback, false, cx)),
-                        Some(previous(&playback, false, cx)),
-                    ))
-                    .child(play)
-                    .child(group(
-                        "transport-after",
-                        Some(next(&playback, false, cx)),
-                        wide.then(|| repeat(&playback, false, cx)),
-                    )),
+                cluster().child(guarded(self.transport_group(wide, cx))),
                 side()
                     .justify_end()
                     .gap_2()
@@ -213,45 +196,68 @@ impl PlayerBar {
         )
     }
 
-    /// The play button: a circle in the cover's colour, or in the Material layout a FAB that is a
-    /// rounded square while paused and rounds into a circle while it plays.
-    fn play_button(&self, layout: YouTubeBarLayout, cx: &Context<Self>) -> gpui::AnyElement {
+    /// The play button: a circle in the cover's colour.
+    fn play_button(&self, cx: &Context<Self>) -> gpui::AnyElement {
+        let big = cx.theme().metrics.control * PLAY_SCALE;
+        let (tint, ink) = self.play_colors(cx);
+        toggle(&self.playback, true, false, cx)
+            .fill(tint, tint.opacity(PLAY_HOVER))
+            .tint(ink)
+            .rounded_full()
+            .size(big)
+            .into_any_element()
+    }
+
+    /// The cover's colour the play button fills with, and whichever of the theme's two inks
+    /// stands further from it.
+    fn play_colors(&self, cx: &Context<Self>) -> (gpui::Hsla, gpui::Hsla) {
         let theme = *cx.theme();
-        let big = theme.metrics.control * PLAY_SCALE;
-        let playback = self.playback.read(cx);
-        let tint = playback
+        let tint = self
+            .playback
+            .read(cx)
             .shown_track(cx)
             .and_then(|track| track.cover)
             .and_then(|cover| ui::cover_palette(&cover, cx))
             .and_then(|palette| palette.primary)
             .unwrap_or(theme.foreground);
-        // whichever of the theme's two inks stands further from the fill
         let ink = match (tint.l - theme.background.l).abs() > (tint.l - theme.foreground.l).abs() {
             true => theme.background,
             false => theme.foreground,
         };
-        let button = toggle(&self.playback, true, false, cx)
-            .fill(tint, tint.opacity(PLAY_HOVER))
-            .tint(ink);
-        if layout != YouTubeBarLayout::Material {
-            return button.rounded_full().size(big).into_any_element();
-        }
-        let playing = playback.wants_playing();
-        let (from, to) = match playing {
-            true => (FAB_RADIUS, big / 2.),
-            false => (big / 2., FAB_RADIUS),
-        };
-        let fab = button.h(big).w(big * FAB_WIDTH);
-        match cx.reduce_motion() {
-            true => fab.rounded(to).into_any_element(),
-            false => fab
-                .with_animation(
-                    gpui::ElementId::NamedInteger("player-fab".into(), u64::from(playing)),
-                    Animation::new(Motion::Base.span()).with_easing(ease_out_cubic),
-                    move |fab, progress| fab.rounded(from + (to - from) * progress),
-                )
-                .into_any_element(),
-        }
+        (tint, ink)
+    }
+
+    /// The Material transport: shuffle, previous, play, next and repeat as one M3 connected
+    /// group, play wider in the cover's colour. Play rounds into a pill while it plays, and
+    /// shuffle and repeat fill and round while on. A narrow bar leaves shuffle and repeat out.
+    fn transport_group(&self, wide: bool, cx: &Context<Self>) -> Connected {
+        let playback = &self.playback;
+        let held = playback.read(cx);
+        let (playing, shuffled, repeating) = (
+            held.wants_playing(),
+            held.shown_shuffle(cx),
+            held.shown_repeat(cx) != Repeat::Off,
+        );
+        let (tint, ink) = self.play_colors(cx);
+        Connected::new("transport")
+            .name(t!("player-transport"))
+            .height(cx.theme().metrics.control * GROUP_SCALE)
+            .filled()
+            .when(wide, |group| {
+                group.half(shuffle(playback, false, cx), shuffled)
+            })
+            .half(previous(playback, false, cx), false)
+            .lead(
+                toggle(playback, true, false, cx),
+                playing,
+                tint,
+                tint.opacity(PLAY_HOVER),
+                ink,
+            )
+            .half(next(playback, false, cx), false)
+            .when(wide, |group| {
+                group.half(repeat(playback, false, cx), repeating)
+            })
     }
 
     /// The ⋯ button at the end of the bar, which opens the menu of the player's other places.
@@ -413,16 +419,6 @@ pub(super) fn guard<E: InteractiveElement>(part: E) -> E {
 /// The YouTube Music layout the listener chose.
 pub(crate) fn youtube_layout(cx: &App) -> YouTubeBarLayout {
     Maple::global(cx).settings.read(cx).youtube_bar_layout()
-}
-
-/// Joins the buttons into one Material connected group; a narrow bar leaves shuffle and repeat out.
-fn group(id: &'static str, first: Option<Button>, second: Option<Button>) -> Connected {
-    [first, second]
-        .into_iter()
-        .flatten()
-        .fold(Connected::new(id), |group, button| {
-            group.half(button, false)
-        })
 }
 
 /// Whether the player bar draws the YouTube Music layout.
