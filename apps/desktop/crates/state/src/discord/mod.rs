@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use discord_rich_presence::{DiscordIpc, activity};
@@ -20,6 +20,10 @@ use socket::Socket as Client;
 const APPLICATION_ID: &str = "834475359071633499";
 const RETRY_DELAY: Duration = Duration::from_secs(3);
 const SWITCH_DEBOUNCE: Duration = Duration::from_secs(1);
+/// Discord takes this many activity updates per `RATE_WINDOW` and quietly drops the rest, so an
+/// update past it would leave the old track up until the next change.
+const RATE_LIMIT: usize = 5;
+const RATE_WINDOW: Duration = Duration::from_secs(20);
 const MAX_START_DRIFT_SECONDS: u64 = 2;
 const MAX_TEXT_UTF16_UNITS: usize = 128;
 const MAX_IMAGE_UTF16_UNITS: usize = 300;
@@ -487,8 +491,21 @@ async fn run(mut receiver: watch::Receiver<Shown>) {
     let mut client = Client::new(APPLICATION_ID);
     let mut shown = Shown::Off;
     let mut reported: Option<String> = None;
+    let mut sent: VecDeque<Instant> = VecDeque::with_capacity(RATE_LIMIT);
 
     while let Some(wanted) = next_presence(&mut receiver, &shown).await {
+        while sent.front().is_some_and(|at| at.elapsed() >= RATE_WINDOW) {
+            sent.pop_front();
+        }
+        // out of updates: wait for the oldest to leave the window, then send the newest wanted
+        if sent.len() >= RATE_LIMIT
+            && let Some(oldest) = sent.front()
+        {
+            tokio::time::sleep(RATE_WINDOW.saturating_sub(oldest.elapsed())).await;
+            continue;
+        }
+        sent.push_back(Instant::now());
+
         // the socket blocks on both halves of a round trip, so it gets a thread of its own
         let attempted = tokio::task::spawn_blocking(move || {
             let result = send(&mut client, &wanted);

@@ -7,6 +7,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- The Discord status shows the new song when you skip through several quickly, instead of keeping the old one until you pause.
+
 ## [1.2.1] - 2026-12-06
 
 ### Added
