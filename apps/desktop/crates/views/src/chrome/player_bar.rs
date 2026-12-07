@@ -782,7 +782,10 @@ impl Render for PlayerBar {
                         .inset_0()
                         .when_some(radius, |this, radius| this.rounded_b(radius))
                         .map(|this| shape.round(this))
-                        .bg(theme.overlay.opacity(super::SHADE)),
+                        .map(|this| match crate::chrome::expanded_shown(cx) {
+                            true => this.bg(theme.overlay.alpha(super::PLAYER_SHADE)),
+                            false => this.bg(theme.overlay.opacity(super::SHADE)),
+                        }),
                 )
             })
             .border_t_1()
