@@ -869,24 +869,6 @@ impl Render for SidebarLeft {
                                     .children(rows),
                             ),
                     )
-                    // Over the expanded player the bar above is bare, so rows scrolling up
-                    // under it blur away instead of running into the title.
-                    .when(
-                        self.player && ui::effects() && super::Chrome::top(cx) > Pixels::ZERO,
-                        |this| {
-                            let top = super::Chrome::top(cx);
-                            this.child(div().absolute().top_0().left_0().right_0().h(top).child(
-                                ui::veil(
-                                    ui::VeilEdge::Top,
-                                    top,
-                                    ui::BAR_BLUR,
-                                    theme.background,
-                                    None,
-                                    window,
-                                ),
-                            ))
-                        },
-                    )
                     .children(
                         ui::return_top("sidebar-return-top", &self.scrollbar, cx).map(|perch| {
                             match super::Chrome::bottom(cx) > Pixels::ZERO {

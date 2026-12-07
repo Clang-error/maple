@@ -29,8 +29,6 @@ const LEADS: bool = cfg!(not(target_os = "macos"));
 const ABOVE_BACKDROP: usize = 1;
 /// The rule between the current screen's controls and the account and sidebar segment.
 const SEGMENT_RULE: Pixels = px(1.);
-/// The bar's haze fades evenly from the window's edge to the page, a gradient rather than a band.
-const HAZE_CURVE: f32 = 1.;
 /// The least room either half of the bar's middle keeps beside the search field, so centring
 /// the field never squeezes the history buttons or the page controls.
 const MIN_SIDE: Pixels = px(120.);
@@ -525,23 +523,8 @@ impl Render for TitleBar {
                     window.start_window_move();
                 }
             }))
-            // the settings header's haze, blurring fully at the top and fading clear towards the
-            // page, as strong as the bar's frost so the controls read over it; the player's wash
-            // stays clear
-            .when(
-                floating && mode != Mode::Player && (ui::effects() || !theme.transparent),
-                |this| {
-                    this.relative().child(ui::veil_curved(
-                        ui::VeilEdge::Top,
-                        height,
-                        ui::BAR_BLUR,
-                        theme.background,
-                        radius,
-                        HAZE_CURVE,
-                        window,
-                    ))
-                },
-            )
+            // What scrolls up under the floating bar blurs away in its own region's haze, so the
+            // bar itself lays nothing over the page.
             .child(
                 div()
                     .flex()

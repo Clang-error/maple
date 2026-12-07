@@ -5,16 +5,19 @@ use gpui::{
 };
 
 use crate::button::Button;
-use crate::glass::{blurring, glass};
+use crate::glass::{BAR_BLUR, blurring, glass};
 use crate::hold::{Hold, held};
 use crate::scrollbar::{Scrollbar, activate_middle_scroll, cancel_middle_scroll};
 use crate::theme::ActiveTheme as _;
-use crate::veil::effects;
+use crate::veil::{VeilEdge, effects, veil};
 
 /// How far a region has to be scrolled before the trip back is worth a button, in rows.
 const REACH: f32 = 3.;
 /// How far a perched control floats off the bottom of its region.
 const PERCH: Pixels = px(12.);
+/// How far a region under a see-through bar scrolls before the haze under the bar is at full
+/// strength, so it comes in with the first rows passing under the bar rather than at once.
+const HAZE_IN: Pixels = px(24.);
 
 #[derive(IntoElement)]
 pub struct Scroller {
@@ -104,8 +107,10 @@ impl Scroller {
     }
 
     /// Starts the content `inset` below the top and keeps the scrollbar's track there too, for a
-    /// region that runs up under a see-through bar, so what scrolls up passes under the bar's blur.
-    /// This is added to caller padding, rather than replacing it.
+    /// region that runs up under a see-through bar. Once the region is scrolled, what passes up
+    /// under the bar blurs away in a haze with no colour of its own, which comes in over the
+    /// first pixels of scroll; a region at its top has nothing over it. This is added to caller
+    /// padding, rather than replacing it.
     pub fn top_inset(mut self, inset: Pixels) -> Self {
         self.top_inset = Some(inset.max(Pixels::ZERO));
         self
@@ -189,6 +194,10 @@ impl RenderOnce for Scroller {
             let (at, end) = (-scroll.offset().y, scroll.max_offset().y);
             (at > px(0.5), end - at > px(0.5))
         };
+        let haze = top_inset
+            .filter(|top| *top > Pixels::ZERO && effects())
+            .map(|top| (top, (-scroll.offset().y / HAZE_IN).clamp(0., 1.)))
+            .filter(|(_, strength)| *strength > 0.);
         let end = |more: bool| match more {
             true => fade_ends,
             false => Pixels::ZERO,
@@ -272,6 +281,25 @@ impl RenderOnce for Scroller {
                     )
                     .child(surface),
             )
+            .when_some(haze, |this, (top, strength)| {
+                this.child(
+                    div()
+                        .absolute()
+                        .top_0()
+                        .left_0()
+                        .right_0()
+                        .h(top)
+                        .opacity(strength)
+                        .child(veil(
+                            VeilEdge::Top,
+                            top,
+                            BAR_BLUR,
+                            gpui::transparent_black(),
+                            None,
+                            window,
+                        )),
+                )
+            })
             .child(bar)
     }
 }
