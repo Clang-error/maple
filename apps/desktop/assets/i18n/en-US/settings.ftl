@@ -9,6 +9,7 @@ settings-page-shortcuts = Shortcuts
 settings-page-about-maple = About Maple
 settings-page-sessions = Maple Sessions
 settings-done = Done
+settings-back = Back
 settings-rail = Settings
 settings-page-appearance = Appearance
 settings-page-player-bar = Player

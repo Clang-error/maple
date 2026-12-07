@@ -3,7 +3,7 @@ use std::time::Duration;
 
 use ui::{
     ActiveTheme as _, Button, Card, Deck, DraggedPin, Edge, MenuItem, Panel, Picker, Pin, PinKind,
-    Pinnable as _, Popup, SNUG, Scroller, Shield, Side, Spot, Text, Theme, Vacancy, drop_gap,
+    Pinnable as _, Popup, Room, SNUG, Scroller, Shield, Side, Spot, Text, Theme, Vacancy, drop_gap,
     drop_into, drop_marker,
 };
 
@@ -1257,6 +1257,30 @@ fn rail_width(window: &Window, cx: &App) -> Pixels {
     ui::snapped(row + window.rem_size() * (RAIL_INSET * 2.) + BORDER, window)
 }
 
+/// How the settings dialog lays out for the window's width: the whole rail, a rail of icons, or
+/// no rail at all with the sections as a list that opens each page on its own.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum SettingsForm {
+    /// The dialog of old: named groups down its side.
+    Full,
+    /// The rail folded to icons, and the dialog filling the window but for a margin.
+    Icons,
+    /// The window below its title bar, one level at a time: the section list, then a page.
+    Narrow,
+}
+
+impl SettingsForm {
+    /// The form for the window, by the ladder step of its whole width, since the dialog stands
+    /// over the sidebars and not in the content area.
+    pub(crate) fn of(window: &Window) -> Self {
+        match Room::of(window.viewport_size().width) {
+            room if room.fits(Room::Vast) => Self::Full,
+            room if room.fits(Room::Wide) => Self::Icons,
+            _ => Self::Narrow,
+        }
+    }
+}
+
 /// The settings groups down the side of the settings dialog, each opening its pages.
 pub(crate) struct SettingsRail {
     trail: Entity<Navigation>,
@@ -1264,6 +1288,10 @@ pub(crate) struct SettingsRail {
     search: Option<Entity<ui::Input>>,
     /// Scrolls the pages when the dialog is too short for all of them.
     scrollbar: Entity<ui::Scrollbar>,
+    /// Whether the narrow dialog shows its section list rather than a page.
+    listing: bool,
+    /// Whether the icon rail has opened the search field above the page.
+    search_open: bool,
 }
 
 impl SettingsRail {
@@ -1282,6 +1310,8 @@ impl SettingsRail {
             trail,
             search: None,
             scrollbar,
+            listing: true,
+            search_open: false,
         }
     }
 
@@ -1290,10 +1320,65 @@ impl SettingsRail {
         cx.notify();
     }
 
+    /// Whether the narrow dialog shows its section list, which it does on opening.
+    pub(crate) fn listing(&self) -> bool {
+        self.listing
+    }
+
+    /// Shows the narrow dialog's section list or, for `false`, the page the route names.
+    pub(crate) fn set_listing(&mut self, listing: bool, cx: &mut Context<Self>) {
+        if self.listing != listing {
+            self.listing = listing;
+            cx.notify();
+        }
+    }
+
+    /// Whether the icon rail's search button has opened the field above the page.
+    pub(crate) fn search_open(&self) -> bool {
+        self.search_open
+    }
+
+    /// Closes the search field the icon rail opened, for a dialog that is shutting.
+    pub(crate) fn close_search(&mut self, cx: &mut Context<Self>) {
+        if self.search_open {
+            self.search_open = false;
+            cx.notify();
+        }
+    }
+
+    /// Whether the search holds a query, which the narrow dialog answers with results in place
+    /// of its list.
+    pub(crate) fn searching(&self, cx: &App) -> bool {
+        self.search
+            .as_ref()
+            .is_some_and(|search| !search.read(cx).text().is_empty())
+    }
+
+    /// The width of the rail folded to icons: one pinned row's, as the sidebar's own rail.
+    pub(crate) fn icons_width(window: &Window, cx: &App) -> Pixels {
+        rail_width(window, cx)
+    }
+
+    /// The search field in its labelled landmark, for whichever part of the dialog draws it.
+    pub(crate) fn field(&self) -> Option<gpui::Stateful<gpui::Div>> {
+        self.search.clone().map(|field| {
+            div()
+                .id("settings-search")
+                .role(Role::Search)
+                .aria_label(i18n::lookup("settings-search", None))
+                .flex_none()
+                .p_3()
+                .pb_2()
+                .child(field)
+        })
+    }
+
     /// Every settings page, under its group's name when the group has more than one, with the
-    /// page on show lit as a pill and About Maple at the foot.
-    fn rows(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
+    /// page on show lit as a pill and About Maple at the foot. `Icons` leaves the names off and
+    /// sets the groups apart by a line, `Narrow` makes each row a link into its page.
+    fn rows(&self, form: SettingsForm, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let theme = *cx.theme();
+        let icons = form == SettingsForm::Icons;
         let routed = self.trail.read(cx).current().settings_page();
         // the section scrolled to within the group on show, else the page routed to
         let current = cx
@@ -1304,14 +1389,40 @@ impl SettingsRail {
         let row = |page: SettingsPage| {
             let active = current == Some(page);
             let id = SharedString::from(format!("settings-rail-page-{}", page.id()));
-            lit(
-                nav_row(id, page.key(), tint(active, &theme), theme.sidebar_accent)
-                    .icon(page.icon())
-                    .rounded_full(),
-                active,
-                &theme,
-            )
-            .on_click(move |_, _, cx| show_section(page, cx))
+            let button = match form {
+                SettingsForm::Icons => nav_icon(
+                    id,
+                    page.key(),
+                    page.icon(),
+                    tint(active, &theme),
+                    theme.sidebar_accent,
+                ),
+                SettingsForm::Full => {
+                    nav_row(id, page.key(), tint(active, &theme), theme.sidebar_accent)
+                        .icon(page.icon())
+                }
+                SettingsForm::Narrow => {
+                    nav_row(id, page.key(), tint(active, &theme), theme.sidebar_accent)
+                        .icon(page.icon())
+                        .trailing("icons/chevron-right.svg")
+                }
+            };
+            lit(button.rounded_full(), active, &theme).on_click(cx.listener(
+                move |this, _, _, cx| {
+                    this.listing = false;
+                    show_section(page, cx);
+                    cx.notify();
+                },
+            ))
+        };
+        let divider = || {
+            div()
+                .flex_none()
+                .h(BORDER)
+                .mx_2()
+                .my_1p5()
+                .bg(theme.border)
+                .into_any_element()
         };
 
         let mut rows = Vec::new();
@@ -1320,9 +1431,17 @@ impl SettingsRail {
                 continue;
             }
             let pages = settings::sections(tab);
+            if icons && !rows.is_empty() {
+                rows.push(divider());
+            }
             if let [page] = pages.as_slice() {
                 // set off from the group above as far as a caption would be
-                rows.push(div().pt_3().child(row(*page)).into_any_element());
+                rows.push(
+                    div()
+                        .when(!icons, |row| row.pt_3())
+                        .child(row(*page))
+                        .into_any_element(),
+                );
                 continue;
             }
             let count = pages.len();
@@ -1334,16 +1453,18 @@ impl SettingsRail {
                     .flex()
                     .flex_col()
                     .gap_0p5()
-                    .child(
-                        div()
-                            .px_3()
-                            .pt_3()
-                            .pb_1()
-                            .text_size(theme.text(ui::Text::Small))
-                            .font_weight(gpui::FontWeight::SEMIBOLD)
-                            .text_color(theme.muted_foreground)
-                            .child(i18n::lookup(tab.key(), None)),
-                    )
+                    .when(!icons, |group| {
+                        group.child(
+                            div()
+                                .px_3()
+                                .pt_3()
+                                .pb_1()
+                                .text_size(theme.text(ui::Text::Small))
+                                .font_weight(gpui::FontWeight::SEMIBOLD)
+                                .text_color(theme.muted_foreground)
+                                .child(i18n::lookup(tab.key(), None)),
+                        )
+                    })
                     .children(pages.into_iter().enumerate().map(|(index, page)| {
                         row(page)
                             .aria_position_in_set(index + 1)
@@ -1353,27 +1474,58 @@ impl SettingsRail {
             );
         }
         rows.push(div().flex_1().into_any_element());
+        if icons {
+            rows.push(divider());
+        }
         rows.push(row(SettingsPage::About).into_any_element());
         rows
+    }
+
+    /// The search button that tops the icon rail: it opens the field above the page and puts the
+    /// cursor in it, or closes the field and drops the query.
+    fn search_button(&self, cx: &mut Context<Self>) -> Button {
+        let theme = *cx.theme();
+        let open = self.search_open;
+        nav_icon(
+            "settings-search-open",
+            "settings-search",
+            "icons/search.svg",
+            tint(open, &theme),
+            theme.sidebar_accent,
+        )
+        .rounded_full()
+        .lit(open, theme.sidebar_accent)
+        .when(open, |button| button.aria_selected(true))
+        .on_click(cx.listener(|this, _, window, cx| {
+            this.search_open = !this.search_open;
+            let Some(search) = this.search.clone() else {
+                return;
+            };
+            match this.search_open {
+                true => window.defer(cx, move |window, cx| {
+                    search.update(cx, |input, cx| input.focus(window, cx))
+                }),
+                false => search.update(cx, |input, cx| input.set_text("", cx)),
+            }
+            cx.notify();
+        }))
     }
 }
 
 impl Render for SettingsRail {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let form = SettingsForm::of(window);
+        let rows = self.rows(form, cx);
         div()
             .flex()
             .flex_col()
             .size_full()
-            .children(self.search.clone().map(|field| {
-                div()
-                    .id("settings-search")
-                    .role(Role::Search)
-                    .aria_label(i18n::lookup("settings-search", None))
-                    .flex_none()
-                    .p_3()
-                    .pb_2()
-                    .child(field)
-            }))
+            .when(form == SettingsForm::Icons, |rail| {
+                rail.child(div().flex_none().p_2().child(self.search_button(cx)))
+            })
+            .when(form == SettingsForm::Full, |rail| {
+                rail.children(self.field())
+            })
             .child(
                 div().relative().flex_1().min_h_0().child(
                     Scroller::new("settings-rail-rows", &self.scrollbar)
@@ -1387,9 +1539,10 @@ impl Render for SettingsRail {
                                 .flex_col()
                                 .gap_0p5()
                                 .min_h_full()
-                                .px_3()
+                                .when(form == SettingsForm::Icons, |rail| rail.px_2())
+                                .when(form != SettingsForm::Icons, |rail| rail.px_3())
                                 .pb_3()
-                                .children(self.rows(cx)),
+                                .children(rows),
                         ),
                 ),
             )

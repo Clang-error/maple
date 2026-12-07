@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use gpui::accesskit::Role;
 use gpui::prelude::*;
-use gpui::{AnyView, App, Context, Entity, FocusHandle, Pixels, Render, StyleRefinement};
+use gpui::{AnyView, App, Context, Div, Entity, FocusHandle, Pixels, Render, StyleRefinement};
 use gpui::{Window, deferred, div, px};
 use input::WORKSPACE_CONTEXT;
 use state::{AppSettings, Maple, PageWidth, Playback, Queue, SideTab};
@@ -12,8 +12,8 @@ use ui::{
 };
 
 use crate::chrome::{
-    Chrome, Expanded, ExpandedPlayer, PlayerBar, SettingsRail, SidebarLeft, SidebarRight, SwipeCue,
-    TitleBarOptions,
+    Chrome, Expanded, ExpandedPlayer, PlayerBar, SettingsForm, SettingsRail, SidebarLeft,
+    SidebarRight, SwipeCue, TitleBarOptions,
 };
 use crate::shared::menus::CardMenu;
 use crate::shells::Shell;
@@ -69,6 +69,9 @@ impl Workspace {
         let player_bar = cx.new(|cx| PlayerBar::new(playback.clone(), queue, cx));
         let settings = Maple::global(cx).settings.clone();
         cx.observe(&settings, |_, _, cx| cx.notify()).detach();
+        let rail = cx.new(SettingsRail::new);
+        // the dialog's page, list and search field follow the rail's state
+        cx.observe(&rail, |_, _, cx| cx.notify()).detach();
 
         Self {
             sidebar,
@@ -84,7 +87,7 @@ impl Workspace {
             transition: None,
             focus: cx.focus_handle(),
             dialog: None,
-            rail: cx.new(SettingsRail::new),
+            rail,
         }
     }
 
@@ -144,10 +147,17 @@ impl Workspace {
         dialog: Option<(AnyView, Option<AnyView>)>,
         cx: &mut Context<Self>,
     ) {
+        let opening = self.dialog.is_none() && dialog.is_some();
         if dialog.is_some() {
             Expanded::close(cx);
         }
+        // a narrow dialog opens on its list, and a move within it is a pick from that list
+        let shown = dialog.is_some();
         self.dialog = dialog;
+        self.rail.update(cx, |rail, cx| match shown {
+            true => rail.set_listing(opening, cx),
+            false => rail.close_search(cx),
+        });
         cx.notify();
     }
 
@@ -170,18 +180,35 @@ impl Workspace {
         let viewport = window.viewport_size();
         // The dialog keeps the same gap above and below, never less than the title bar's height,
         // so it stands centred in the window whichever page width is chosen.
-        let size = match self.settings.read(cx).page_width() {
-            PageWidth::Centered => gpui::size(
-                DIALOG_WIDTH.min(viewport.width - DIALOG_MARGIN * 2.),
-                DIALOG_HEIGHT
-                    .min(viewport.height - theme.metrics.title_bar.max(DIALOG_MARGIN) * 2.),
+        let form = SettingsForm::of(window);
+        let narrow = form == SettingsForm::Narrow;
+        let title_bar = theme.metrics.title_bar;
+        let wide = gpui::size(
+            viewport.width - DIALOG_WIDE_MARGIN * 2.,
+            viewport.height - title_bar.max(DIALOG_WIDE_MARGIN) * 2.,
+        );
+        let size = match (form, self.settings.read(cx).page_width()) {
+            // below the title bar, edge to edge
+            (SettingsForm::Narrow, _) => gpui::size(
+                viewport.width,
+                (viewport.height - title_bar).max(Pixels::ZERO),
             ),
-            PageWidth::Wide => gpui::size(
-                viewport.width - DIALOG_WIDE_MARGIN * 2.,
-                viewport.height - theme.metrics.title_bar.max(DIALOG_WIDE_MARGIN) * 2.,
+            (SettingsForm::Icons, _) | (SettingsForm::Full, PageWidth::Wide) => wide,
+            (SettingsForm::Full, PageWidth::Centered) => gpui::size(
+                DIALOG_WIDTH.min(viewport.width - DIALOG_MARGIN * 2.),
+                DIALOG_HEIGHT.min(viewport.height - title_bar.max(DIALOG_MARGIN) * 2.),
             ),
         };
-        let main = (size.width - DIALOG_RAIL).max(Pixels::ZERO);
+        let rail_width = match form {
+            SettingsForm::Full => DIALOG_RAIL,
+            SettingsForm::Icons => SettingsRail::icons_width(window, cx),
+            SettingsForm::Narrow => Pixels::ZERO,
+        };
+        let main = (size.width - rail_width).max(Pixels::ZERO);
+        let (listing, search_open, searching) = {
+            let rail = self.rail.read(cx);
+            (rail.listing(), rail.search_open(), rail.searching(cx))
+        };
         let framed = cx
             .try_global::<crate::screens::settings::Framed>()
             .and_then(|framed| framed.0);
@@ -196,7 +223,10 @@ impl Workspace {
             .w(viewport.width)
             .h(viewport.height)
             .flex()
-            .items_center()
+            .map(|frame| match narrow {
+                true => frame.items_end(),
+                false => frame.items_center(),
+            })
             .justify_center()
             .child(
                 div()
@@ -238,45 +268,59 @@ impl Workspace {
                     .flex()
                     .w(size.width)
                     .h(size.height)
-                    .rounded(DIALOG_CORNER)
                     .overflow_hidden()
-                    .border_1()
-                    .border_color(theme.border)
-                    .shadow_lg()
+                    // the narrow dialog is the window itself, with no frame around it
+                    .when(!narrow, |dialog| {
+                        dialog
+                            .rounded(DIALOG_CORNER)
+                            .border_1()
+                            .border_color(theme.border)
+                            .shadow_lg()
+                    })
                     .occlude()
                     .map(|dialog| ui::popover_surface(dialog, cx))
-                    .child(
-                        div()
-                            .flex_none()
-                            .w(DIALOG_RAIL)
-                            .h_full()
-                            .border_r_1()
-                            .border_color(theme.border)
-                            .child(self.rail.clone()),
-                    )
-                    .child(
-                        div()
-                            .relative()
-                            .flex()
-                            .flex_col()
-                            .flex_1()
-                            .min_w_0()
-                            .h_full()
-                            .child(page)
-                            .children(header.map(|header| {
-                                div().absolute().top_0().left_0().right_0().child(header)
-                            }))
+                    .map(|dialog| match narrow {
+                        true => dialog.flex_col().child(self.narrow(
+                            page,
+                            header,
+                            (listing, searching),
+                            cx,
+                        )),
+                        false => dialog
                             .child(
-                                div().absolute().top_3().right_3().child(
-                                    ui::Button::new("settings-close")
-                                        .ghost()
-                                        .small()
-                                        .icon("icons/x.svg")
-                                        .tooltip("settings-done")
-                                        .on_click(|_, _, cx| router::leave_settings(cx)),
-                                ),
+                                div()
+                                    .flex_none()
+                                    .w(rail_width)
+                                    .h_full()
+                                    .border_r_1()
+                                    .border_color(theme.border)
+                                    .child(self.rail.clone()),
+                            )
+                            .child(
+                                div()
+                                    .relative()
+                                    .flex()
+                                    .flex_col()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .h_full()
+                                    // the icon rail has no room for the field, so it opens above the page
+                                    .when(
+                                        search_open || (searching && form == SettingsForm::Icons),
+                                        |main| {
+                                            main.children(
+                                                self.rail.read(cx).field().map(|field| {
+                                                    field.pr(theme.metrics.field * 1.5)
+                                                }),
+                                            )
+                                        },
+                                    )
+                                    .child(page_area(page, header))
+                                    .child(
+                                        div().absolute().top_3().right_3().child(close_button()),
+                                    ),
                             ),
-                    )
+                    })
                     // rises in and leaves the way it came, like `ui::Modal`'s panel
                     .map(|dialog| {
                         ui::Linger::new(
@@ -293,6 +337,61 @@ impl Workspace {
             )
             .into_any_element(),
         )
+    }
+
+    /// The narrow dialog's single column: a bar with the close button and, on a page, Back, then
+    /// the section list under the search field, or the page. A search shows its results in place
+    /// of the list.
+    fn narrow(
+        &self,
+        page: AnyView,
+        header: Option<AnyView>,
+        (listing, searching): (bool, bool),
+        cx: &App,
+    ) -> Div {
+        let showing_list = listing;
+        let rail = self.rail.clone();
+        div()
+            .flex()
+            .flex_col()
+            .size_full()
+            .child(
+                div()
+                    .flex_none()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .gap_2()
+                    .p_3()
+                    .pb_0()
+                    .child(match showing_list {
+                        true => ui::heading(i18n::lookup("nav-settings", None), cx)
+                            .px_1()
+                            .into_any_element(),
+                        false => ui::Button::new("settings-list-back")
+                            .ghost()
+                            .small()
+                            .icon("icons/chevron-left.svg")
+                            .label(i18n::lookup("settings-back", None))
+                            .tint(cx.theme().muted_foreground)
+                            .on_click(move |_, _, cx| {
+                                rail.update(cx, |rail, cx| rail.set_listing(true, cx))
+                            })
+                            .into_any_element(),
+                    })
+                    .child(close_button()),
+            )
+            .when(showing_list, |column| {
+                column.children(self.rail.read(cx).field())
+            })
+            .child(match (showing_list, searching) {
+                (true, false) => div()
+                    .flex_1()
+                    .min_h_0()
+                    .child(self.rail.clone())
+                    .into_any_element(),
+                _ => page_area(page, header).into_any_element(),
+            })
     }
 
     pub fn reveal_content(&mut self, cx: &mut Context<Self>) -> Duration {
@@ -619,4 +718,27 @@ impl Render for Workspace {
             .children(dialog)
             .child(self.card_menu.clone())
     }
+}
+
+/// The page with its header floated over its top, filling what its column leaves.
+fn page_area(page: AnyView, header: Option<AnyView>) -> Div {
+    div()
+        .relative()
+        .flex()
+        .flex_col()
+        .flex_1()
+        .min_w_0()
+        .min_h_0()
+        .child(page)
+        .children(header.map(|header| div().absolute().top_0().left_0().right_0().child(header)))
+}
+
+/// The dialog's close button, which leaves Settings.
+fn close_button() -> ui::Button {
+    ui::Button::new("settings-close")
+        .ghost()
+        .small()
+        .icon("icons/x.svg")
+        .tooltip("settings-done")
+        .on_click(|_, _, cx| router::leave_settings(cx))
 }

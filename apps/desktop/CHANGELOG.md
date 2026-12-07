@@ -20,6 +20,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Settings fit any window size: on a narrower window the section list turns into icons, and on a narrow one settings fill the window with a list and a Back button.
 - Shelves show only whole columns, and their arrows turn one full page at a time.
 - Song lists drop their border and lines: rows are rounded, a hovered row shows play and a more button, and the playing row takes the cover's colour.
 - Album and playlist pages open with a larger cover, the type, owner and year, and Play and Shuffle buttons, over a wash in the cover's colour.
