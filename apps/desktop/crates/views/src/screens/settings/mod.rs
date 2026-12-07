@@ -663,6 +663,7 @@ impl SettingsView {
         if !matches!(
             page,
             SettingsPage::NowPlaying
+                | SettingsPage::PlayerBar
                 | SettingsPage::Lyrics
                 | SettingsPage::Sound
                 | SettingsPage::Discord
@@ -676,6 +677,9 @@ impl SettingsView {
                 match page {
                     SettingsPage::NowPlaying => {
                         preview::now_playing::preview(&previews.now_playing, this, window, cx)
+                    }
+                    SettingsPage::PlayerBar => {
+                        preview::player_bar::preview(&previews.player_bar, this, window, cx)
                     }
                     SettingsPage::Lyrics => {
                         preview::lyrics::preview(&previews.lyrics, this, window, cx)

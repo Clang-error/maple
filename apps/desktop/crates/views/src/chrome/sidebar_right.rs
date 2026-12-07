@@ -69,7 +69,12 @@ impl SidebarRight {
     }
 
     pub(crate) fn available(window: &Window) -> bool {
-        !fills_content(window.viewport_size().width)
+        Self::available_in(window.viewport_size().width)
+    }
+
+    /// Whether a bar laid out for `width` has room for the side panels' buttons.
+    pub(crate) fn available_in(width: Pixels) -> bool {
+        !fills_content(width)
     }
 
     pub(crate) fn covers_content(&self, _window: &Window) -> bool {

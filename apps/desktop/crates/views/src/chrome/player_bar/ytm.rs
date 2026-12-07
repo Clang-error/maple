@@ -18,8 +18,8 @@ use ui::{
 };
 
 use super::{PlayerBar, VOLUME_WIDTH, Volume};
+use crate::chrome::Expanded;
 use crate::chrome::expanded::ExpandedTab;
-use crate::chrome::{Chrome, Expanded};
 use crate::shared::transport::{next, previous, repeat, shuffle, toggle, toggle_like};
 
 /// The width of the bar's top border, transparent here, which the seek line lies over.
@@ -47,7 +47,7 @@ impl PlayerBar {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
-        let room = Chrome::window_room(window);
+        let room = Room::of(self.span_width(window));
         let layout = youtube_layout(cx);
         let open = Expanded::is_open(cx);
         let playback = self.playback.clone();

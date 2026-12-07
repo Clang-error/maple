@@ -93,6 +93,9 @@ pub(crate) struct PlayerBar {
     /// over the button where the bar has no room for one beside it.
     rising: RisingVolume,
     over_volume: Option<f32>,
+    /// The width the bar lays itself out for in place of the window's, which a preview framed
+    /// narrower than the window sets.
+    span: Option<Pixels>,
 }
 
 impl VolumeHost for PlayerBar {
@@ -136,7 +139,22 @@ impl PlayerBar {
             volume: ScrubberState::new("volume"),
             over_volume: None,
             rising: RisingVolume::new("volume-rise"),
+            span: None,
         }
+    }
+
+    /// Lays the bar out for `width` instead of the window's, as a preview framed narrower than the
+    /// window needs.
+    pub(crate) fn set_span(&mut self, width: Pixels, cx: &mut Context<Self>) {
+        if self.span != Some(width) {
+            self.span = Some(width);
+            cx.notify();
+        }
+    }
+
+    /// The width the bar lays itself out for.
+    fn span_width(&self, window: &Window) -> Pixels {
+        self.span.unwrap_or_else(|| window.viewport_size().width)
     }
 
     fn open_context_menu(
@@ -367,7 +385,7 @@ impl PlayerBar {
         let artwork = ui::snapped(
             match !is_youtube(cx)
                 && layout == PlayerBarLayout::Compact
-                && !Self::stacked(window, layout)
+                && !Self::stacked(Room::of(self.span_width(window)), layout)
             {
                 true => theme.metrics.thumb,
                 false => theme.metrics.row,
@@ -608,11 +626,11 @@ impl PlayerBar {
     /// `SEEK_LEAST`, and only then does the volume fold into a button whose slider rises on
     /// hover. From there the middle gives the track's title `TITLE_ROOM`, down to
     /// `SEEK_FLOOR`. `tools` counts the icon buttons before the volume.
-    fn classic(window: &Window, tools: usize, cx: &gpui::App) -> (Pixels, Volume) {
+    fn classic(width: Pixels, window: &Window, tools: usize, cx: &gpui::App) -> (Pixels, Volume) {
         let title = cx.theme().metrics.cover * TITLE_ROOM;
         let rem = window.rem_size();
         let button = px(ICON_BUTTON);
-        let row = window.viewport_size().width - rem * (BAR_PAD + COLUMN_GAP) * 2.;
+        let row = width - rem * (BAR_PAD + COLUMN_GAP) * 2.;
         let tools = button * tools as f32 + rem * TOOL_GAP * tools.saturating_sub(1) as f32;
         // The right side without its slider: the buttons, the mute and fullscreen buttons and
         // the gaps between them.
@@ -636,21 +654,21 @@ impl PlayerBar {
 
     /// The volume slider keeps its full width until the window is as narrow as the one that
     /// stacks the classic bar, so a layout that stacks sooner still matches it.
-    fn volume_width(window: &Window) -> Pixels {
-        match Chrome::window_room(window).fits(Room::Roomy) {
+    fn volume_width(room: Room) -> Pixels {
+        match room.fits(Room::Roomy) {
             true => px(VOLUME_WIDTH),
             false => px(VOLUME_TIGHT),
         }
     }
 
     /// Centered needs room for its three columns; smaller windows keep every control reachable
-    /// in the shared responsive layout. Only the whole window's width determines the choice.
-    fn stacked(window: &Window, layout: PlayerBarLayout) -> bool {
+    /// in the shared responsive layout. Only the width the bar is laid out for determines the choice.
+    fn stacked(span: Room, layout: PlayerBarLayout) -> bool {
         let room = match layout {
             PlayerBarLayout::Centered => Room::Wide,
             _ => Room::Roomy,
         };
-        !Chrome::window_room(window).fits(room)
+        !span.fits(room)
     }
 
     /// How far below its place in a full-height bar the fullscreen button sits, which is where
@@ -660,7 +678,7 @@ impl PlayerBar {
         let theme = *cx.theme();
         let layout = Maple::global(cx).settings.read(cx).player_bar_layout();
         let spare = theme.metrics.player_bar - Self::height(window, cx);
-        let drop = match Self::stacked(window, layout) {
+        let drop = match Self::stacked(Chrome::window_room(window), layout) {
             // The button's row is centred under the cover's row and the gap between the two.
             true => spare + theme.metrics.row + window.rem_size() * STACK_GAP,
             false => spare,
@@ -670,6 +688,11 @@ impl PlayerBar {
 
     /// The height the workspace reserves, shared by the overlay's bottom scroll clearance.
     pub(crate) fn height(window: &Window, cx: &gpui::App) -> Pixels {
+        Self::height_in(Chrome::window_room(window), window, cx)
+    }
+
+    /// The height of a bar laid out for `span`.
+    pub(crate) fn height_in(span: Room, window: &Window, cx: &gpui::App) -> Pixels {
         let theme = *cx.theme();
         if is_youtube(cx) {
             // the floating bar keeps its own height and reserves the gap under it too
@@ -680,7 +703,7 @@ impl PlayerBar {
             return ui::snapped(theme.metrics.player_bar + gap, window);
         }
         let layout = Maple::global(cx).settings.read(cx).player_bar_layout();
-        let height = match (Self::stacked(window, layout), layout) {
+        let height = match (Self::stacked(span, layout), layout) {
             (true, _) => theme.metrics.player_bar + theme.metrics.pad * 3.,
             (false, PlayerBarLayout::Compact) => theme.metrics.row + theme.metrics.pad * 2.,
             _ => theme.metrics.player_bar,
@@ -692,15 +715,16 @@ impl PlayerBar {
 impl Render for PlayerBar {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = *cx.theme();
-        let span = Chrome::window_room(window);
+        let width = self.span_width(window);
+        let span = Room::of(width);
         let layout = self.settings.read(cx).player_bar_layout();
-        let stacked = !is_youtube(cx) && Self::stacked(window, layout);
+        let stacked = !is_youtube(cx) && Self::stacked(span, layout);
         let transparent = self.settings.read(cx).player_bar_translucent();
-        let height = Self::height(window, cx);
+        let height = Self::height_in(span, window, cx);
         // Equal wings keep the title centered while reserving the original volume slider width.
         let centered_wing = theme.metrics.control * 4. + px(VOLUME_WIDTH) + theme.metrics.pad * 3.;
         let show_track = span.fits(Room::Snug);
-        let sides = match SidebarRight::available(window) {
+        let sides = match SidebarRight::available_in(width) {
             true => Some(self.side_buttons(cx)),
             false => None,
         };
@@ -829,7 +853,7 @@ impl Render for PlayerBar {
                         .child(guard(div().flex_1().min_w_0()).child(seek))
                         .child(guarded(buttons))
                         .child(guarded(
-                            self.sound(Volume::Slider(Self::volume_width(window)), cx),
+                            self.sound(Volume::Slider(Self::volume_width(span)), cx),
                         ))
                         .child(guarded(self.fullscreen_button(cx))),
                 ),
@@ -889,7 +913,7 @@ impl Render for PlayerBar {
             // seek bar stay centred. `classic` works out how wide the middle is and how the
             // volume draws.
             _ => {
-                let (middle, volume) = Self::classic(window, tools, cx);
+                let (middle, volume) = Self::classic(width, window, tools, cx);
                 base.items_center()
                     .gap_4()
                     .child(self.now_playing(show_track, window, cx))

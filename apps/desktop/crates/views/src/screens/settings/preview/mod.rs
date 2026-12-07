@@ -19,6 +19,7 @@ use crate::shared::ambient::Ambient;
 pub(super) mod discord;
 pub(super) mod lyrics;
 pub(super) mod now_playing;
+pub(super) mod player_bar;
 pub(super) mod sound;
 
 /// How long the placeholder track runs.
@@ -35,6 +36,7 @@ pub(super) struct Previews {
     pub(super) now_playing: now_playing::NowPlayingPreview,
     pub(super) lyrics: lyrics::LyricsPreview,
     pub(super) sound: sound::SoundPreview,
+    pub(super) player_bar: player_bar::PlayerBarPreview,
     pub(super) discord: discord::DiscordPreview,
     /// The ambient field the Now playing and Lyrics previews paint behind themselves, following
     /// the cover of the track they show.
@@ -87,6 +89,7 @@ impl Previews {
             now_playing: now_playing::NowPlayingPreview::new(cx),
             lyrics: lyrics::LyricsPreview::new(cx),
             sound: sound::SoundPreview::new(cx),
+            player_bar: player_bar::PlayerBarPreview::default(),
             discord: discord::DiscordPreview::new(cx),
             ambient,
             seed: Cell::new(random()),
