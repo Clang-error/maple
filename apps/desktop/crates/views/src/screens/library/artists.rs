@@ -237,6 +237,10 @@ impl TableSource for ArtistSource {
         true
     }
 
+    fn has_menu(&self) -> bool {
+        true
+    }
+
     fn context_menu(&self, rows: &[usize], _visible: &[ArtistField], cx: &App) -> Option<Menu> {
         Some(artist_menu(
             self.at(*rows.first()?, cx)?,

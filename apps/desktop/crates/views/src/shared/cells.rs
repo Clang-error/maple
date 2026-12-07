@@ -111,7 +111,7 @@ pub(crate) fn index<F>(
             .into_any_element()
     };
     let resting = match playing {
-        Some(true) => dimmed(PLAYING, theme.foreground),
+        Some(true) => dimmed(PLAYING, theme.primary),
         Some(false) => dimmed(PAUSE, theme.muted_foreground),
         None => div()
             .id(("index-number", cell.row))

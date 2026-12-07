@@ -794,7 +794,10 @@ impl TableSource for TrackSource {
         }
         let faded = muted.opacity(0.5);
         let (title, detail) = match self.plays_now(track, cx) {
-            true => (None, muted),
+            true => (
+                self.now_playing(cell.row, cx).map(|_| cx.theme().primary),
+                muted,
+            ),
             false => (Some(faded), faded),
         };
 
@@ -831,6 +834,10 @@ impl TableSource for TrackSource {
     }
 
     fn picking(&self) -> bool {
+        true
+    }
+
+    fn has_menu(&self) -> bool {
         true
     }
 

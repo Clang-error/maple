@@ -7,15 +7,16 @@ use std::ops::Range;
 
 use gpui::prelude::*;
 use gpui::{
-    AbsoluteLength, AnyElement, App, Context, Corners, Div, DragMoveEvent, Empty, Entity,
-    EventEmitter, FocusHandle, Focusable, Global, Interactivity, MouseButton, MouseDownEvent,
-    MouseUpEvent, Pixels, Point, ScrollHandle, SharedString, Stateful, StyleRefinement, TextAlign,
-    Window, actions, div, point, px, svg,
+    AbsoluteLength, AnyElement, App, ClickEvent, Context, Corners, Div, DragMoveEvent, Empty,
+    Entity, EventEmitter, FocusHandle, Focusable, Global, Interactivity, MouseButton,
+    MouseDownEvent, MouseUpEvent, Pixels, Point, ScrollHandle, SharedString, Stateful,
+    StyleRefinement, TextAlign, Window, actions, div, point, px, svg,
 };
 
 use i18n::t;
 
 use crate::artwork::{PREFETCH_REACH, Prefetch};
+use crate::button::Button;
 use crate::drag::{Edge, drop_gap, drop_marker};
 use crate::filters::FilterChange;
 use crate::glass::{bar_surface, blurring, popover_surface};
@@ -60,6 +61,10 @@ const SKELETON_BAR: f32 = 0.3;
 const SKELETON_REACH: [f32; 5] = [0.6, 0.85, 0.45, 0.7, 0.55];
 
 pub const ROW_GROUP: &str = "table-row";
+/// How much of the accent the row playing now is filled with.
+const PLAYING_TINT: f32 = 0.14;
+/// How far the more button sits from the row end.
+const MORE_EDGE: Pixels = px(4.);
 /// The list a row dragged within its own table names, so a drop on another row can tell it
 /// from a pin dragged in from elsewhere.
 const ROWS: &str = "table-rows";
@@ -140,6 +145,11 @@ pub trait TableSource: 'static {
 
     fn context_menu(&self, _rows: &[usize], _visible: &[Self::Field], _cx: &App) -> Option<Menu> {
         None
+    }
+
+    /// Whether `context_menu` answers for rows, which is when a hovered row shows its more button.
+    fn has_menu(&self) -> bool {
+        false
     }
 
     fn context_menu_will_open(&self, _rows: &[usize], _cx: &App) {}
@@ -1032,8 +1042,6 @@ impl<S: TableSource> TableState<S> {
                     .h(row_height)
                     .flex()
                     .items_center()
-                    .border_b_1()
-                    .border_color(theme.table_row_border)
                     .children(
                         self.delegate
                             .columns
@@ -1401,6 +1409,68 @@ impl<S: TableSource> TableState<S> {
             })
     }
 
+    /// Opens the row's context menu at `at`, over the picked rows when the row is one of them
+    /// and over the row alone otherwise.
+    fn open_row_menu(
+        &mut self,
+        row: usize,
+        at: Point<Pixels>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if !self.delegate.holds(row) {
+            self.delegate.pick(row, false, false);
+        }
+        let rows = self.delegate.picked();
+        let visible = self.delegate.visible();
+        if self
+            .delegate
+            .source
+            .context_menu(&rows, &visible, cx)
+            .is_none()
+        {
+            return;
+        }
+        self.delegate.source.context_menu_will_open(&rows, cx);
+        window.focus(&self.focus.clone(), cx);
+        window.prevent_default();
+        cx.stop_propagation();
+        self.column_menu = None;
+        self.context_menu = Some(OpenMenu::new(rows, at, &self.delegate.source, cx));
+        cx.notify();
+    }
+
+    /// The more button at a row's end, which a hovered row shows and which opens the same menu
+    /// as a right-click.
+    fn more_button(
+        &self,
+        row: usize,
+        display: usize,
+        height: Pixels,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
+        div()
+            .absolute()
+            .top_0()
+            .right(MORE_EDGE)
+            .h(height)
+            .flex()
+            .items_center()
+            .invisible()
+            .group_hover(ROW_GROUP, |style| style.visible())
+            .child(
+                Button::new(("row-more", display))
+                    .ghost()
+                    .small()
+                    .icon("icons/ellipsis.svg")
+                    .tooltip("common-more")
+                    .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
+                        cx.stop_propagation();
+                        this.open_row_menu(row, event.position(), window, cx);
+                    })),
+            )
+    }
+
     fn rows(
         &self,
         head: Pixels,
@@ -1412,7 +1482,6 @@ impl<S: TableSource> TableState<S> {
         let count = self.delegate.order.len();
         let first = self.viewport.first(head, row_height);
         let last = (first + self.viewport.rows(row_height)).min(count);
-        let bottom = self.corners.bottom_left.max(self.corners.bottom_right);
         let marked = &self.delegate.marked;
         // Focus stays on the table while the arrow keys walk its rows, so the row they reached
         // claims the focus a screen reader reports.
@@ -1462,14 +1531,8 @@ impl<S: TableSource> TableState<S> {
                     .flex()
                     .items_center()
                     .h(row_height)
-                    .when(tail, |this| {
-                        this.rounded_bl(self.corners.bottom_left)
-                            .rounded_br(self.corners.bottom_right)
-                    })
-                    .when(!tail || bottom == Pixels::ZERO, |this| {
-                        this.border_b_1().border_color(theme.table_row_border)
-                    })
-                    .when(playing, |this| this.bg(theme.muted))
+                    .rounded(theme.radius)
+                    .when(playing, |this| this.bg(theme.primary.opacity(PLAYING_TINT)))
                     .when(selected, |this| this.bg(theme.table_active))
                     .when(!selected, |this| this.glow(theme.table_hover, window, cx))
                     .when_some(self.delegate.source.pin(row, cx), |this, pin| match moves {
@@ -1508,33 +1571,13 @@ impl<S: TableSource> TableState<S> {
                     .on_mouse_down(
                         MouseButton::Right,
                         cx.listener(move |this, event: &MouseDownEvent, window, cx| {
-                            if !this.delegate.holds(row) {
-                                this.delegate.pick(row, false, false);
-                            }
-                            let rows = this.delegate.picked();
-                            let visible = this.delegate.visible();
-                            if this
-                                .delegate
-                                .source
-                                .context_menu(&rows, &visible, cx)
-                                .is_some()
-                            {
-                                this.delegate.source.context_menu_will_open(&rows, cx);
-                                window.focus(&this.focus.clone(), cx);
-                                window.prevent_default();
-                                cx.stop_propagation();
-                                this.column_menu = None;
-                                this.context_menu = Some(OpenMenu::new(
-                                    rows,
-                                    event.position,
-                                    &this.delegate.source,
-                                    cx,
-                                ));
-                                cx.notify();
-                            }
+                            this.open_row_menu(row, event.position, window, cx);
                         }),
                     )
                     .children(cells)
+                    .when(self.delegate.source.has_menu(), |this| {
+                        this.child(self.more_button(row, display, row_height, cx))
+                    })
                     .map(|this| match gap {
                         Some(gap) if gap == display => this.child(drop_marker(Edge::Above, cx)),
                         Some(gap) if gap == display + 1 && tail => {

@@ -1477,9 +1477,9 @@ impl Render for LibraryView {
             self.table(self.section).claim(cx);
             let scroll = self.scrollbar.read(cx).scroll().clone();
             let viewport = match (self.section.listing(), framed) {
-                (true, true) => page::past_border(page::viewport(&scroll, inset, window, cx)),
+                (true, true) => page::viewport(&scroll, inset, window, cx),
                 (true, false) => page::viewport(&scroll, inset, window, cx),
-                (false, true) => page::past_border(Self::viewport(&scroll, inset, window, cx)),
+                (false, true) => Self::viewport(&scroll, inset, window, cx),
                 (false, false) => Self::viewport(&scroll, Pixels::ZERO, window, cx),
             };
             self.table(self.section).set_viewport(viewport, cx);

@@ -345,6 +345,10 @@ impl TableSource for AlbumSource {
         true
     }
 
+    fn has_menu(&self) -> bool {
+        true
+    }
+
     fn context_menu(&self, rows: &[usize], _visible: &[AlbumField], cx: &App) -> Option<Menu> {
         Some(album_menu(
             self.at(*rows.first()?, cx)?,

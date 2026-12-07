@@ -13,10 +13,6 @@ use crate::chrome::Chrome;
 use crate::shared::cells;
 use crate::shared::tracks::{self, TrackSource};
 
-/// The width of the border around a framed table, which starts its rows this much lower than
-/// the box the page measures the scroll from.
-const TABLE_BORDER: Pixels = px(1.);
-
 pub(crate) fn store(
     settings: &Entity<AppSettings>,
     table: &dyn Listing,
@@ -107,7 +103,7 @@ pub(crate) fn restore(
 }
 
 pub(crate) fn reserved(inset: Pixels) -> Pixels {
-    inset * 2. + px(2.)
+    inset * 2.
 }
 
 pub(crate) fn play(
@@ -169,7 +165,7 @@ pub(crate) fn framed(window: &Window, cx: &App) -> bool {
 }
 
 /// The width of a table that fills the page. Once the table is `framed` it leaves room for the
-/// frame's inset and border.
+/// frame's inset.
 pub(crate) fn bleed_width(window: &Window, cx: &App) -> Pixels {
     let reserved = match framed(window, cx) {
         true => reserved(cx.theme().metrics.inset),
@@ -184,20 +180,7 @@ pub(crate) fn bleed<S: TableSource>(table: Table<S>, framed: bool, cx: &App) -> 
     let theme = cx.theme();
     div()
         .when(framed, |this| this.px(theme.metrics.inset))
-        .child(table.when(framed, |table| {
-            table
-                .rounded(theme.radius)
-                .border_1()
-                .border_color(theme.border)
-        }))
-}
-
-/// Moves a viewport measured from a framed table's outer edge onto its rows, past the border.
-pub(crate) fn past_border(viewport: Viewport) -> Viewport {
-    Viewport {
-        top: (viewport.top - TABLE_BORDER).max(Pixels::ZERO),
-        ..viewport
-    }
+        .child(table.when(framed, |table| table.rounded(theme.radius)))
 }
 
 /// The viewport of a table below the page hero, with the band the player bar covers marked.

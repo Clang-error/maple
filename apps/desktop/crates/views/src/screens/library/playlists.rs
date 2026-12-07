@@ -217,6 +217,10 @@ impl TableSource for PlaylistSource {
         true
     }
 
+    fn has_menu(&self) -> bool {
+        true
+    }
+
     fn context_menu(&self, rows: &[usize], _visible: &[PlaylistField], cx: &App) -> Option<Menu> {
         Some(playlist_menu(
             self.at(*rows.first()?, cx)?,

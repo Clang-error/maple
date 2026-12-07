@@ -12,7 +12,8 @@ const MIN_TABLE: Pixels = px(160.);
 const COMFORT: Pixels = px(164.);
 
 pub(super) const PADDING: Pixels = px(8.);
-pub(super) const TRAIL: Pixels = px(4.);
+/// The room the last column keeps at the row end, where a hovered row shows its more button.
+pub(super) const TRAIL: Pixels = px(36.);
 pub(super) const SORT_ROOM: Pixels = px(16.);
 const CUSHION: Pixels = px(1.);
 
