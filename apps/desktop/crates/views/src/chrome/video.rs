@@ -32,6 +32,9 @@ impl VideoStage {
     /// Flips the mode. It only turns on while a video is showing.
     pub(crate) fn toggle(cx: &mut App) {
         let on = !Self::on(cx) && Maple::global(cx).video.read(cx).showing();
+        if on {
+            crate::layers::raise(crate::layers::Layer::Video, cx);
+        }
         cx.set_global(Self(on));
     }
 

@@ -10,7 +10,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Fixed
 
 - The Discord status shows the new song when you skip through several quickly, instead of keeping the old one until you pause.
-- Escape leaves fullscreen with one press when the expanded player was open behind it, and brings you back to the player.
+- Escape closes what you opened last, one press at a time: the full-window video, fullscreen, the expanded player or settings. Leaving fullscreen no longer takes two presses when the expanded player was open behind it.
 
 ## [1.2.1] - 2026-12-06
 

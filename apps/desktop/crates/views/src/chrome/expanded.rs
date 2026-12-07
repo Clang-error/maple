@@ -119,6 +119,9 @@ impl Expanded {
             (true, false) => Some(std::time::Instant::now()),
             _ => now.closed,
         };
+        if open && !now.open {
+            crate::layers::raise(crate::layers::Layer::Expanded, cx);
+        }
         cx.set_global(Self { open, tab, closed });
     }
 

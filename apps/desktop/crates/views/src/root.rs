@@ -1,4 +1,5 @@
 use crate::chrome::video::{VideoPicture, VideoStage};
+use crate::layers::{self, Layer};
 use gpui::{AnyView, Context, Entity, MouseButton, NavigationDirection, Render, Task};
 use gpui::{App, Font, FontFallbacks, SharedString, StyleRefinement, font, prelude::*};
 use gpui::{Pixels, Window, deferred, div};
@@ -662,13 +663,33 @@ impl Root {
     }
 
     /// Escape that nothing on the page took. A focused text field lets go of the keyboard first,
-    /// on any screen. Otherwise it leaves fullscreen, and on a settings page it closes an open
-    /// menu or dialog, then clears the search. It never leaves settings.
+    /// on any screen. Otherwise it closes the layer on top, the one opened last of those still
+    /// showing; on settings that first closes an open menu or dialog in them, then clears the
+    /// search. With no layer up, the page gets it.
     fn dismiss(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if ui::menu_open(cx) {
             return;
         }
-        if VideoStage::on(cx) {
+        // Only what shows counts: fullscreen hides the expanded player and settings, and the
+        // settings dialog hides a player opened under it.
+        let workspace = matches!(self.view, RootView::Workspace);
+        let current = router::trail(cx).read(cx).current();
+        let settings = workspace && current.in_settings();
+        let open = [
+            (Layer::Settings, settings),
+            (
+                Layer::Expanded,
+                workspace && !settings && crate::chrome::expanded_shown(cx),
+            ),
+            (Layer::Fullscreen, !workspace),
+            (Layer::Video, VideoStage::on(cx)),
+        ];
+        let open = open
+            .into_iter()
+            .filter_map(|(layer, open)| open.then_some(layer));
+        let top = layers::topmost(open, cx);
+        // the video covers the whole window, a focused field under it included
+        if top == Some(Layer::Video) {
             VideoStage::leave(cx);
             return;
         }
@@ -689,18 +710,19 @@ impl Root {
             }
             return;
         }
-        // fullscreen covers the expanded player, so leaving it comes first and returns to the player
-        if let RootView::Fullscreen = self.view {
-            back(cx);
-            return;
+        match top {
+            Some(Layer::Video) => VideoStage::leave(cx),
+            Some(Layer::Fullscreen) => back(cx),
+            Some(Layer::Expanded) => Expanded::close(cx),
+            Some(Layer::Settings) => self.escape_settings(&current, cx),
+            None => self.escape_page(&current, cx),
         }
-        if crate::chrome::expanded_shown(cx) {
-            Expanded::close(cx);
-            return;
-        }
-        match router::trail(cx).read(cx).current() {
-            // Settings are a dialog: Escape first closes what is open in them or clears the
-            // search, and closes them once nothing is left to undo.
+    }
+
+    /// Settings are a dialog: Escape first closes what is open in them or clears the search, and
+    /// closes them once nothing is left to undo.
+    fn escape_settings(&mut self, current: &Destination, cx: &mut Context<Self>) {
+        match current {
             Destination::Equalizer => {
                 let handled = self.screens.equalizer.update(cx, |view, cx| {
                     let open = view.escape();
@@ -713,11 +735,19 @@ impl Root {
                     router::leave_settings(cx);
                 }
             }
-            Destination::Settings(_) => {
-                if !self.screens.settings.update(cx, |view, cx| view.escape(cx)) {
-                    router::leave_settings(cx);
-                }
+            // an escape the settings page did not use leaves them
+            Destination::Settings(_)
+                if !self.screens.settings.update(cx, |view, cx| view.escape(cx)) =>
+            {
+                router::leave_settings(cx);
             }
+            _ => {}
+        }
+    }
+
+    /// Escape on a page with no layer over it, for the pages that have something to undo.
+    fn escape_page(&mut self, current: &Destination, cx: &mut Context<Self>) {
+        match current {
             Destination::Artist(_) => {
                 if let Some(artist) = self.screens.artist.clone() {
                     artist.update(cx, |view, cx| view.escape(cx));
@@ -1039,6 +1069,9 @@ impl Root {
         let open = destination.in_settings();
         if open != self.screens.settings_open {
             self.screens.settings_open = open;
+            if open {
+                layers::raise(Layer::Settings, cx);
+            }
             self.screens
                 .settings
                 .update(cx, |view, cx| view.set_open(open, cx));
@@ -1055,6 +1088,9 @@ impl Root {
         clear_listing(cx);
         let opening = matches!(destination, Destination::Fullscreen);
         if opening != matches!(self.view, RootView::Fullscreen) {
+            if opening {
+                layers::raise(Layer::Fullscreen, cx);
+            }
             self.os_follow = Some(opening);
             self.parted = Some(*cx.theme());
             self.shells
