@@ -2,8 +2,8 @@ use std::cell::Cell;
 
 use gpui::prelude::*;
 use gpui::{
-    AnyElement, App, Div, DragMoveEvent, ElementId, Empty, Interactivity, MouseButton, Pixels,
-    Stateful, StyleRefinement, Window, deferred, div, px,
+    AnyElement, App, Div, DragMoveEvent, ElementId, Empty, Interactivity, Pixels, Stateful,
+    StyleRefinement, Window, deferred, div, px,
 };
 
 use crate::metrics::snapped;
@@ -13,7 +13,6 @@ const GRIP_INSET: Pixels = px(-6.);
 const GRIP_PRIORITY: usize = 0;
 
 type Resize = Box<dyn Fn(&Pixels, &mut Window, &mut App) + 'static>;
-type GripHover = Box<dyn Fn(&bool, &mut Window, &mut App) + 'static>;
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum Side {
@@ -40,9 +39,6 @@ pub struct Panel {
     /// How far above the panel's foot the resize grip ends.
     grip_bottom: Pixels,
     resize: Option<Resize>,
-    /// Told when the pointer comes onto the resize grip and leaves it. The grip is drawn over
-    /// the panel's edge, so the panel's own hover ends where the grip begins.
-    grip_hover: Option<GripHover>,
     children: Vec<AnyElement>,
 }
 
@@ -61,7 +57,6 @@ impl Panel {
             fill: false,
             grip_bottom: Pixels::ZERO,
             resize: None,
-            grip_hover: None,
             children: Vec::new(),
         }
     }
@@ -91,11 +86,6 @@ impl Panel {
 
     pub fn on_resize(mut self, resize: impl Fn(&Pixels, &mut Window, &mut App) + 'static) -> Self {
         self.resize = Some(Box::new(resize));
-        self
-    }
-
-    pub fn on_grip_hover(mut self, hover: impl Fn(&bool, &mut Window, &mut App) + 'static) -> Self {
-        self.grip_hover = Some(Box::new(hover));
         self
     }
 }
@@ -133,15 +123,12 @@ impl RenderOnce for Panel {
             fill,
             grip_bottom,
             resize,
-            grip_hover,
             children,
         } = self;
         let overrides = std::mem::take(base.style());
         let width = width.clamp(min, max);
         let handle = (!fill).then_some(resize).flatten().map(|resize| {
-            grip(key, side, width, min, reach.unwrap_or(max), resize)
-                .bottom(grip_bottom)
-                .when_some(grip_hover, |grip, hover| grip.on_hover(hover))
+            grip(key, side, width, min, reach.unwrap_or(max), resize).bottom(grip_bottom)
         });
         let handle = handle.map(|handle| deferred(handle).with_priority(GRIP_PRIORITY));
 
@@ -181,8 +168,6 @@ fn grip(
         .top_0()
         .w(GRIP)
         .cursor_col_resize()
-        // a press on the edge is the panel's resize, never a click on the panel itself
-        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .map(|handle| match side {
             Side::Left => handle.right(GRIP_INSET),
             Side::Right => handle.left(GRIP_INSET),

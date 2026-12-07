@@ -26,11 +26,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The title bar's border is translucent, unless your theme sets its own colour.
 - The dark layer under a see-through player bar is a little darker, so the controls read better over bright covers.
 - Outside the Material 3 bar, like and dislike are plain thumbs beside the controls, and a thumb you turn on grows in.
+- The left sidebar no longer opens on hover: drag its edge to fold or hide it, and a button in the title bar brings a hidden sidebar back.
 
 ### Fixed
 
 - The quiet player's heart likes a song the same way the thumbs-up does: it takes back a dislike, and removing it only removes the like.
-- A sidebar opened by hovering closes again when the pointer leaves, instead of sometimes staying open.
 - The settings window keeps its size and stays centred whatever the page width setting.
 - Settings opened from the account menu close on the first Escape.
 

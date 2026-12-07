@@ -1,5 +1,4 @@
 use std::rc::Rc;
-use std::time::Duration;
 
 use ui::{
     ActiveTheme as _, Button, Card, Deck, DraggedPin, Edge, MenuItem, Panel, Picker, Pin, PinKind,
@@ -7,12 +6,11 @@ use ui::{
     drop_into, drop_marker,
 };
 
-use gpui::DispatchPhase;
 use gpui::accesskit::Role;
 use gpui::prelude::*;
 use gpui::{
     AnyElement, App, Context, DragMoveEvent, Entity, FontWeight, Hsla, MouseButton, MouseDownEvent,
-    MouseMoveEvent, Pixels, Point, Render, ScrollHandle, SharedString, Task, canvas, svg,
+    Pixels, Point, Render, ScrollHandle, SharedString, svg,
 };
 use gpui::{Window, div, px};
 use music::Shape;
@@ -73,20 +71,6 @@ const RAIL_INSET: f32 = 0.75;
 const BORDER: Pixels = px(1.);
 /// The size of a row's icon glyph, as `ui::Button` draws it.
 const ICON: Pixels = px(16.);
-/// How long the pointer rests on the rail before the full sidebar lifts over the content, so
-/// crossing the edge on the way somewhere else leaves it be.
-const PEEK_OPEN: Duration = Duration::from_millis(150);
-/// How far in from the window's left edge the pointer brings a closed sidebar back as the rail.
-const REACH: Pixels = px(16.);
-/// How far past the sidebar's edge the pointer can stray, over the resize grip, before the
-/// sidebar counts as left.
-const SLACK: Pixels = px(8.);
-/// How long a lifted sidebar stays after the pointer leaves it.
-const PEEK_CLOSE: Duration = Duration::from_millis(300);
-/// How much of the sidebar colour the sidebar lifted over the expanded player keeps over the
-/// blur of the player, thick enough that its rows read over a bright cover.
-const LIFT_FILL: f32 = 0.78;
-
 pub(crate) struct SidebarLeft {
     settings: Entity<AppSettings>,
     trail: Entity<Navigation>,
@@ -109,35 +93,6 @@ pub(crate) struct SidebarLeft {
     grabbed: Option<(Pixels, bool)>,
     /// Whether an edge drag is held below half the rail, which closes the sidebar on release.
     closing: bool,
-    /// Whether the pointer rests on the rail long enough that the full sidebar lifts over the
-    /// content, keeping the rail's place in the flow.
-    peek: bool,
-    /// Whether the pointer at the window's edge has brought a closed sidebar back as the rail,
-    /// drawn over the content until the pointer leaves it.
-    glimpse: bool,
-    /// Whether the pointer has moved from the edge onto that rail, which lifts it to the full
-    /// sidebar as resting on an open rail does.
-    aimed: bool,
-    /// Whether a click on the sidebar's empty space keeps it lifted after the pointer leaves.
-    held: bool,
-    /// Whether the pointer is over the sidebar, rail or lifted, or over the grip on its edge.
-    hovered: bool,
-    /// Which of the two the pointer is over, the sidebar and the grip drawn over its edge.
-    over: (bool, bool),
-    /// Set by a click that lowered the sidebar, so it does not lift again under the pointer
-    /// until the pointer has left.
-    quiet: bool,
-    /// The wait before a hover lifts or lowers the sidebar.
-    peeking: Option<Task<()>>,
-    /// How far the sidebar has grown from the rail towards its full width, eased.
-    lift: ui::HoverFade,
-    /// Where `lift` stood at the last render, which keeps the sidebar raised while it shrinks.
-    risen: f32,
-    /// How far a closed sidebar has come back as the rail, eased, so it grows in from the edge
-    /// and shrinks away again.
-    appear: ui::HoverFade,
-    /// Where `appear` stood at the last render.
-    shown: f32,
     pinned_open: bool,
     dropping: bool,
     drop_gap: Option<usize>,
@@ -208,18 +163,6 @@ impl SidebarLeft {
             cramped: false,
             grabbed: None,
             closing: false,
-            peek: false,
-            glimpse: false,
-            aimed: false,
-            held: false,
-            hovered: false,
-            over: (false, false),
-            quiet: false,
-            peeking: None,
-            lift: ui::HoverFade::new(ui::Motion::Base.span()),
-            risen: 0.,
-            appear: ui::HoverFade::new(ui::Motion::Base.span()),
-            shown: 0.,
             pinned_open,
             dropping: false,
             drop_gap: None,
@@ -278,183 +221,15 @@ impl SidebarLeft {
         self.player || self.rail || self.squeezed()
     }
 
-    /// Whether the listener closed the sidebar, so only the window's left edge brings it back.
+    /// Whether the listener closed the sidebar, so only the title bar's toggle or the shortcut
+    /// brings it back.
     pub fn closed(&self) -> bool {
         !self.is_open() && !self.closing
     }
 
-    /// Whether a closed sidebar is shown as the rail over the content, brought by the pointer.
-    fn floating(&self) -> bool {
-        self.glimpse && self.closed()
-    }
-
-    /// Whether a closed sidebar is shown as the rail or still growing in or shrinking away.
-    fn present(&self) -> bool {
-        self.floating() || (self.closed() && self.shown > 0.)
-    }
-
-    /// Whether a hover can lift the sidebar: it stands as the rail, or is closed and comes back
-    /// as one first.
-    fn reachable(&self) -> bool {
-        (self.folded() && self.is_open() && !self.overlays()) || self.closed()
-    }
-
-    /// Whether the full sidebar is lifted over the content from the rail, by a hover or a
-    /// click. It keeps the rail's place in the flow, so nothing beside it moves.
-    fn lifted(&self) -> bool {
-        (self.peek || self.held)
-            && ((self.folded() && self.is_open() && !self.overlays()) || self.floating())
-            && !self.closing
-    }
-
-    /// Whether the sidebar is lifted or still growing or shrinking between the rail and full.
-    fn growing(&self) -> bool {
-        self.lifted() || self.risen > 0.
-    }
-
-    /// Whether the sidebar is drawn over the content rather than in its column: lifted, growing
-    /// or shrinking, or a closed one brought back as the rail. The workspace then draws it after
-    /// the page, under the player bar, and keeps the rail's width free for it.
-    pub fn raised(&self) -> bool {
-        self.growing() || self.present()
-    }
-
-    /// How opaque the rows' labels are: they fade in as a raised sidebar grows and out as it
-    /// shrinks back to the rail.
-    fn label_opacity(&self) -> f32 {
-        match self.growing() {
-            true => self.risen,
-            false => 1.,
-        }
-    }
-
-    /// Whether a menu of the sidebar's own is open, which keeps a lifted sidebar lifted.
-    fn menu_shown(&self, cx: &App) -> bool {
-        self.context_menu.is_some() || ui::menu_open(cx)
-    }
-
     /// Whether the rows are drawn as the rail's icons rather than with their labels.
     fn iconic(&self) -> bool {
-        (self.folded() || self.closed()) && !self.growing()
-    }
-
-    /// Follows the pointer onto and off the sidebar in three steps, closed, rail and full: the
-    /// window's edge brings a closed sidebar back as the rail, and resting on the rail lifts the
-    /// full sidebar, each after `PEEK_OPEN`. Leaving takes it back down after `PEEK_CLOSE`. A held
-    /// sidebar stays either way.
-    fn hover(&mut self, hovered: bool, cx: &mut Context<Self>) {
-        self.hovered = hovered;
-        if !hovered {
-            self.quiet = false;
-            self.aimed = false;
-        }
-        let settled = match hovered {
-            true => self.peek || (self.floating() && !self.aimed),
-            false => !self.peek && !self.glimpse,
-        };
-        if self.quiet || !self.reachable() || settled {
-            self.peeking = None;
-            return;
-        }
-        let wait = match hovered {
-            true => PEEK_OPEN,
-            false => PEEK_CLOSE,
-        };
-        self.peeking = Some(cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(wait).await;
-            this.update(cx, |this, cx| {
-                if this.hovered != hovered || this.quiet {
-                    return;
-                }
-                // a menu opened from the sidebar floats outside it, so the pointer leaving for
-                // it keeps the sidebar up until the menu closes
-                if !hovered && (this.menu_shown(cx) || cx.has_active_drag()) {
-                    return this.hover(false, cx);
-                }
-                match hovered {
-                    true if this.closed() && !this.glimpse => this.glimpse = true,
-                    true => this.peek = true,
-                    false => {
-                        this.peek = false;
-                        this.glimpse &= this.held;
-                    }
-                }
-                cx.notify();
-            })
-            .ok();
-        }));
-    }
-
-    /// Lifts a rail brought back by the window's edge once the pointer moves on from the edge
-    /// onto it, `x` pixels from the window's left.
-    fn aim(&mut self, x: Pixels, cx: &mut Context<Self>) {
-        if !self.floating() || self.aimed || x < REACH {
-            return;
-        }
-        self.aimed = true;
-        self.hover(true, cx);
-    }
-
-    /// Follows the pointer onto and off the sidebar (`grip` false) or the resize grip over its
-    /// edge (`grip` true). Going from one to the other is not leaving.
-    fn point(&mut self, grip: bool, hovered: bool, cx: &mut Context<Self>) {
-        match grip {
-            true => self.over.1 = hovered,
-            false => self.over.0 = hovered,
-        }
-        let over = self.over.0 || self.over.1;
-        if over != self.hovered {
-            self.hover(over, cx);
-        }
-    }
-
-    /// Watches the pointer across the window while the sidebar counts as hovered, and lets it go
-    /// once the pointer is past the sidebar's edge. A hover listener reports leaving only while
-    /// the element that saw the pointer arrive is still drawn, so a grip or rail that goes away
-    /// under the pointer would otherwise keep the sidebar lifted.
-    fn leave_watch(&self, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
-        self.hovered.then(|| {
-            let sidebar = cx.entity().downgrade();
-            canvas(
-                |_, _, _| {},
-                move |bounds, _, window, _| {
-                    window.on_mouse_event(move |event: &MouseMoveEvent, phase, _, cx| {
-                        if phase == DispatchPhase::Capture
-                            && event.position.x > bounds.right() + SLACK
-                        {
-                            sidebar.update(cx, |this, cx| this.leave(cx)).ok();
-                        }
-                    });
-                },
-            )
-            .absolute()
-            .inset_0()
-        })
-    }
-
-    /// Lets go of a hover the listeners did not end: the pointer is past the sidebar's edge.
-    fn leave(&mut self, cx: &mut Context<Self>) {
-        if !self.hovered {
-            return;
-        }
-        self.over = (false, false);
-        self.hover(false, cx);
-    }
-
-    /// Keeps the lifted sidebar where it is, or lowers a held one back to the rail, for a click
-    /// on its empty space and the Toggle sidebar shortcut.
-    fn hold(&mut self, cx: &mut Context<Self>) {
-        match self.held {
-            false => self.held = true,
-            true => {
-                self.held = false;
-                self.peek = false;
-                self.quiet = self.hovered;
-                self.glimpse &= self.hovered;
-                self.peeking = None;
-            }
-        }
-        cx.notify();
+        self.folded()
     }
 
     fn breadth(&self) -> Pixels {
@@ -488,14 +263,6 @@ impl SidebarLeft {
     }
 
     pub fn toggle(&mut self, cx: &mut Context<Self>) {
-        // the rail lifts and lowers the full sidebar, as a click on its empty space does
-        if self.folded() && self.is_open() && !self.overlays() {
-            return self.hold(cx);
-        }
-        // the shortcut opens a closed sidebar for good, whatever the pointer brought back
-        self.glimpse = false;
-        self.peek = false;
-        self.held = false;
         if self.player {
             self.player_hidden = !self.player_hidden;
             let hidden = self.player_hidden;
@@ -557,24 +324,6 @@ impl SidebarLeft {
         // over the player the rail holds its width
         if self.player {
             return;
-        }
-        // Dragging a lifted sidebar's edge sets it down as the full column at that width.
-        if self.lifted() || self.floating() {
-            // a closed sidebar brought back by the edge opens where it is let go
-            if self.closed() {
-                match self.cramped {
-                    true => self.forced = Some(true),
-                    false => self.open = true,
-                }
-            }
-            self.glimpse = false;
-            self.peek = false;
-            self.held = false;
-            self.peeking = None;
-            self.lift = ui::HoverFade::new(ui::Motion::Base.span());
-            self.appear = ui::HoverFade::new(ui::Motion::Base.span());
-            self.shown = 0.;
-            self.risen = 0.;
         }
         self.grabbed.get_or_insert((self.width, self.rail));
         self.closing = width < self.rail_width / 2.;
@@ -728,11 +477,6 @@ impl SidebarLeft {
             .when(!folded, |header| header.pl_2().pr_1())
             .mt(theme.metrics.pad)
             .mb(px(2.))
-            // the full header takes the pin's place, so it fades in with the labels
-            .when(!folded, |header| header.opacity(self.label_opacity()))
-            // its toggle and sort are controls, so a press on the header never pins or folds a
-            // lifted sidebar
-            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .child(toggle)
             .when(open && !folded, |header| header.child(self.sort_picker(cx)))
             // Dragging over the header aims at the top of the list, which is otherwise
@@ -870,7 +614,6 @@ impl SidebarLeft {
             .when(pin.kind.round(), Card::circle)
             .when(pin.kind == PinKind::Liked, Card::accent)
             .when(self.iconic(), Card::glance)
-            .label_opacity(self.label_opacity())
             .play(
                 playing,
                 cx.listener(move |this, _, _, cx| {
@@ -935,8 +678,6 @@ impl SidebarLeft {
             .flex_none()
             .w_full()
             .min_w_0()
-            // a row is not the empty space a click keeps the sidebar lifted by
-            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .child(card)
             .when_some(edge, |this, edge| this.child(drop_marker(edge, cx)))
             .into_any_element()
@@ -956,12 +697,7 @@ impl SidebarLeft {
         };
         let row = match self.iconic() {
             true => nav_icon(index, key, icon, tint, accent),
-            false => on_rail_line(
-                nav_row(index, key, tint, accent)
-                    .icon(icon)
-                    .label_opacity(self.label_opacity()),
-                cx,
-            ),
+            false => on_rail_line(nav_row(index, key, tint, accent).icon(icon), cx),
         };
 
         row.lit(active, accent)
@@ -1057,43 +793,12 @@ impl Render for SidebarLeft {
         rows.extend(self.pins(window, cx));
 
         let overlaid = self.overlays();
-        let folded = self.folded();
-        let was_raised = self.raised();
-        self.lift.set(self.lifted());
-        self.risen = self.lift.level(window, cx);
-        self.appear.set(self.floating());
-        self.shown = self.appear.level(window, cx);
-        let lifted = self.raised();
-        // The workspace places a raised sidebar apart from the column, so it redraws on a flip.
-        if lifted != was_raised {
-            cx.refresh_windows();
-        }
-        // A raised sidebar runs up over the title bar, so its rows start below the bar to keep
-        // the rail's icons where they are.
-        let top = match lifted {
-            true => ui::snapped(theme.metrics.title_bar, window),
-            false => super::Chrome::top(cx),
-        };
         // The edge drags past the rail to zero, so a drag can close the sidebar.
-        let breadth = match lifted {
-            true => {
-                // a closed sidebar first grows from the edge to the rail
-                let rail = match self.closed() {
-                    true => self.rail_width * self.shown,
-                    false => self.rail_width,
-                };
-                rail + (self.width - self.rail_width) * self.risen
-            }
-            false => self.breadth(),
-        };
-        let panel = Panel::new("sidebar-left", Side::Left, breadth)
+        let panel = Panel::new("sidebar-left", Side::Left, self.breadth())
             .limits(Pixels::ZERO, MAX_WIDTH)
             .reach(self.ceiling(window, cx))
             .grip_above(super::Chrome::bottom(cx))
             .on_resize(cx.listener(|this, width: &Pixels, _, cx| this.resize(*width, cx)))
-            .on_grip_hover(
-                cx.listener(|this, hovered: &bool, _, cx| this.point(true, *hovered, cx)),
-            )
             .on_drag_move(cx.listener(|this, _: &DragMoveEvent<DraggedPin>, _, cx| {
                 if this.dropping {
                     return;
@@ -1120,47 +825,16 @@ impl Render for SidebarLeft {
                 }
                 cx.notify();
             }))
-            .when(!self.is_open() && !self.present(), |this| this.hidden())
-            .when(self.closed(), |this| this.opacity(self.shown))
-            // Over the expanded player the rail sits bare on the cover's wash, with no edge;
-            // lifted over it, the full sidebar is glass so the player shows through. Its fill
-            // and edge fade with an album or playlist page's wash.
-            .map(|this| match (self.player, lifted) {
-                (true, false) => this.border_color(gpui::transparent_black()),
-                (_, true) => match ui::blurring(cx) {
-                    true => this
-                        .bg(sidebar_bg.opacity(LIFT_FILL))
-                        .backdrop_blur(ui::BAR_BLUR),
-                    false => this.bg(sidebar_bg),
-                }
-                .border_color(sidebar_border),
-                (false, _) => this
+            .when(!self.is_open(), |this| this.hidden())
+            // Over the expanded player the rail sits bare on the cover's wash, with no edge. Its
+            // fill and edge fade with an album or playlist page's wash.
+            .map(|this| match self.player {
+                true => this.border_color(gpui::transparent_black()),
+                false => this
                     .when(!theme.transparent, |this| {
                         this.bg(sidebar_bg.opacity(super::PageWash::fill(cx)))
                     })
                     .border_color(sidebar_border.opacity(super::PageWash::edge(cx))),
-            })
-            .when(lifted, |this| this.occlude().h_full().shadow_lg())
-            // Resting on the rail lifts the full sidebar, and a click on its empty space keeps
-            // it there or lowers it again.
-            .when(folded || self.present(), |this| {
-                this.on_hover(
-                    cx.listener(|this, hovered: &bool, _, cx| this.point(false, *hovered, cx)),
-                )
-                .on_mouse_move(
-                    cx.listener(|this, event: &MouseMoveEvent, _, cx| {
-                        this.aim(event.position.x, cx)
-                    }),
-                )
-                .on_mouse_down(
-                    MouseButton::Left,
-                    // a press in one of its menus is not one on the sidebar's empty space
-                    cx.listener(|this, _: &MouseDownEvent, _, cx| {
-                        if !this.menu_shown(cx) {
-                            this.hold(cx)
-                        }
-                    }),
-                )
             })
             // A sidebar dragged shut keeps only its edge until the drag lets go.
             .when(closing, |this| this.border_r_0())
@@ -1176,7 +850,7 @@ impl Render for SidebarLeft {
                     .child(
                         Scroller::new("sidebar-left-rows", &self.scrollbar)
                             .bottom_inset(super::Chrome::bottom(cx))
-                            .top_inset(top)
+                            .top_inset(super::Chrome::top(cx))
                             .size_full()
                             .child(
                                 div()
@@ -1198,9 +872,6 @@ impl Render for SidebarLeft {
                     )
                     .children(
                         ui::return_top("sidebar-return-top", &self.scrollbar, cx).map(|perch| {
-                            // a control, so a press on it never pins or folds a lifted sidebar
-                            let perch = perch
-                                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation());
                             match super::Chrome::bottom(cx) > Pixels::ZERO {
                                 true => perch
                                     .bottom(super::Chrome::bottom(cx) + theme.metrics.pad * 1.5),
@@ -1209,22 +880,8 @@ impl Render for SidebarLeft {
                         }),
                     ),
             )
-            .children(self.menu(cx))
-            .children(self.leave_watch(cx));
+            .children(self.menu(cx));
 
-        // A closed sidebar leaves only a strip along the window's edge, which brings it back.
-        if self.closed() && !self.present() {
-            return div()
-                .id("sidebar-left-reach")
-                .h_full()
-                .relative()
-                .w(REACH)
-                .on_hover(
-                    cx.listener(|this, hovered: &bool, _, cx| this.point(false, *hovered, cx)),
-                )
-                .children(self.leave_watch(cx))
-                .into_any_element();
-        }
         match overlaid {
             false => panel.into_any_element(),
             true => div()

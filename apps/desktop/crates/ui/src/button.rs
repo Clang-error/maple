@@ -146,8 +146,6 @@ pub struct Button {
     lit: Option<(bool, Hsla)>,
     pressed: Option<StyleRefinement>,
     tint: Option<Hsla>,
-    /// How opaque the label is, for a row whose label fades in as its panel grows.
-    label_opacity: f32,
     tooltip: Option<(SharedString, Perch)>,
     on_click: Option<Click>,
     /// The caller's hover listener, which the button calls from its own.
@@ -191,7 +189,6 @@ impl Button {
             lit: None,
             pressed: None,
             tint: None,
-            label_opacity: 1.,
             tooltip: None,
             on_click: None,
             on_hover: None,
@@ -318,12 +315,6 @@ impl Button {
 
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
-        self
-    }
-
-    /// Fades the label alone, leaving the icon and the fill as they are.
-    pub fn label_opacity(mut self, opacity: f32) -> Self {
-        self.label_opacity = opacity;
         self
     }
 
@@ -565,7 +556,6 @@ impl RenderOnce for Button {
             lit,
             pressed,
             tint,
-            label_opacity,
             tooltip,
             on_click,
             on_hover,
@@ -1008,7 +998,6 @@ impl RenderOnce for Button {
                             .pixel_snap(false)
                             .ml(inset)
                             .whitespace_nowrap()
-                            .opacity(label_opacity)
                             .child(label),
                     ),
                 ),
@@ -1018,7 +1007,6 @@ impl RenderOnce for Button {
                         .truncate()
                         .when(trailing.is_some() || detail.is_some(), |this| this.flex_1())
                         .when(resizing.is_some(), |this| this.flex_none())
-                        .opacity(label_opacity)
                         .child(label),
                 ),
             })

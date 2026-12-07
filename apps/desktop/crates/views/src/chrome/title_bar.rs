@@ -16,7 +16,7 @@ use crate::chrome::account_menu::AccountMenu;
 use crate::chrome::downloads::DownloadsButton;
 use crate::shared::powerbar::Powerbar;
 use i18n::t;
-use input::{Refresh, TogglePowerbar};
+use input::{Refresh, TogglePowerbar, ToggleSidebar};
 use router::{Destination, Navigation};
 use state::{AppSettings, Maple};
 
@@ -68,6 +68,8 @@ pub(crate) struct TitleBarOptions {
     /// Whether the full sidebar stands beside the content, so the bar's left segment continues
     /// it to the top.
     pub sidebar_column: bool,
+    /// Whether the listener has hidden the left sidebar, which puts its toggle before refresh.
+    pub sidebar_closed: bool,
     pub sidebar_right: Option<bool>,
     pub border: bool,
     pub content: Option<AnyView>,
@@ -81,6 +83,7 @@ impl Default for TitleBarOptions {
             navigation: false,
             sidebar_width: Pixels::ZERO,
             sidebar_column: false,
+            sidebar_closed: false,
             sidebar_right: None,
             border: true,
             content: None,
@@ -205,7 +208,8 @@ impl TitleBar {
         cx.notify();
     }
 
-    /// Back and forward, and refresh as an advanced action while `advanced`.
+    /// Back and forward, the left sidebar's toggle while it is hidden, and refresh as an advanced
+    /// action while `advanced`.
     fn history(&mut self, advanced: bool, cx: &mut Context<Self>) -> impl IntoElement {
         if self.busy.as_ref().is_some_and(|busy| !busy(cx)) {
             self.busy = None;
@@ -215,6 +219,7 @@ impl TitleBar {
         let navigation = self.navigation.read(cx);
         let (can_back, can_forward) = (navigation.can_go_back(), navigation.can_go_forward());
         let refreshes = navigation.current().refreshes();
+        let closed = self.options.sidebar_closed;
         let back = self.navigation.clone();
         let forward = self.navigation.clone();
 
@@ -267,28 +272,45 @@ impl TitleBar {
                         forward.update(cx, |navigation, cx| navigation.forward(cx))
                     }),
             ))
+            .when(LEADS && ((refreshes && advanced) || closed), |history| {
+                history.child(div().flex_1())
+            })
+            // a hidden sidebar has no edge left to drag, so it comes back from here
+            .when(closed, |history| {
+                history.child(stopping(
+                    Button::new("sidebar-toggle")
+                        .ghost()
+                        .icon("icons/panel-left-open.svg")
+                        .tooltip("nav-sidebar")
+                        .aria_expanded(false)
+                        .size_8()
+                        .px_0()
+                        .hover(move |style| style.bg(hover))
+                        .active(move |style| style.bg(hover))
+                        .quiet()
+                        .on_click(|_, window, cx| {
+                            window.dispatch_action(Box::new(ToggleSidebar), cx)
+                        }),
+                ))
+            })
             .when(refreshes && advanced, |history| {
-                history
-                    .when(LEADS, |history| history.child(div().flex_1()))
-                    .child(stopping(
-                        Button::new("history-refresh")
-                            .ghost()
-                            .map(|button| match refreshing {
-                                true => button.leading(Spinner::new("history-refreshing")),
-                                false => button.icon("icons/refresh-cw.svg"),
-                            })
-                            .tooltip("app-refresh")
-                            .size_8()
-                            .px_0()
-                            .hover(move |style| style.bg(hover))
-                            .active(move |style| style.bg(hover))
-                            .quiet()
-                            // with the segment's own inset it ends where the sidebar's items do
-                            .when(LEADS, |button| button.mr_3())
-                            .on_click(|_, window, cx| {
-                                window.dispatch_action(Box::new(Refresh), cx)
-                            }),
-                    ))
+                history.child(stopping(
+                    Button::new("history-refresh")
+                        .ghost()
+                        .map(|button| match refreshing {
+                            true => button.leading(Spinner::new("history-refreshing")),
+                            false => button.icon("icons/refresh-cw.svg"),
+                        })
+                        .tooltip("app-refresh")
+                        .size_8()
+                        .px_0()
+                        .hover(move |style| style.bg(hover))
+                        .active(move |style| style.bg(hover))
+                        .quiet()
+                        // with the segment's own inset it ends where the sidebar's items do
+                        .when(LEADS, |button| button.mr_3())
+                        .on_click(|_, window, cx| window.dispatch_action(Box::new(Refresh), cx)),
+                ))
             })
     }
 

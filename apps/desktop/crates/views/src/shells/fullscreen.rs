@@ -1295,6 +1295,7 @@ impl Shell for FullscreenView {
             navigation: false,
             sidebar_width: gpui::Pixels::ZERO,
             sidebar_column: false,
+            sidebar_closed: false,
             sidebar_right: None,
             border: false,
             content: None,

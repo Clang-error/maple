@@ -56,6 +56,7 @@ nav-artists = Artistë
 nav-local = Muzikë lokale
 nav-back = Mbrapa
 nav-forward = Përpara
+nav-sidebar = Shfaq ose fshih shiritin anësor
 nav-sidebar-right = Shfaq ose fshih tekstet dhe radhën
 nav-pinned = Të fiksuara
 nav-unpin = Hiq fiksimin

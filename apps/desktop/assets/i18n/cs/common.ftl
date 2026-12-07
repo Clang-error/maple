@@ -56,6 +56,7 @@ nav-artists = Interpreti
 nav-local = Místní hudba
 nav-back = Zpět
 nav-forward = Vpřed
+nav-sidebar = Přepnout postranní panel
 nav-sidebar-right = Zobrazit nebo skrýt texty a frontu
 nav-pinned = Připnuté
 nav-unpin = Odepnout
