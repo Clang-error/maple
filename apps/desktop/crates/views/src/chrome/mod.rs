@@ -94,9 +94,9 @@ fn page_fit(content: Pixels, page: Pixels, width: PageWidth) -> Pixels {
 /// How much of the theme's overlay see-through chrome lays under its glass: 60% of the dark
 /// theme's 55% black, so about 33%.
 pub(crate) const SHADE: f32 = 0.6;
-/// How dark the layer under the player bar's glass is over the expanded player, as the overlay's
-/// own alpha: the cover's wash runs bright there, so the bar needs more under it.
-pub(crate) const PLAYER_SHADE: f32 = 0.7;
+/// How dark the layer under a see-through player bar's glass is over the pages, as the overlay's
+/// own alpha: busy pages scroll under it, so it needs more than over the expanded player.
+pub(crate) const PAGE_SHADE: f32 = 0.7;
 
 #[derive(Clone, Copy, Default, PartialEq)]
 pub(crate) struct Chrome {
