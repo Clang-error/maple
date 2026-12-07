@@ -1097,6 +1097,7 @@ impl Aside {
             )
             .child(
                 Switch::new("autoplay-switch", on)
+                    .small()
                     .name(t!("player-autoplay"))
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.playback

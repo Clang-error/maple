@@ -25,6 +25,8 @@ pub struct Switch {
     base: Stateful<Div>,
     checked: bool,
     disabled: bool,
+    /// Whether the track is as tall as a small control, for a switch inline in a header row.
+    small: bool,
     name: Option<SharedString>,
     /// Whether the switch is a node of its own in the accessibility tree.
     announced: bool,
@@ -41,6 +43,7 @@ impl Switch {
             id,
             checked,
             disabled: false,
+            small: false,
             name: None,
             announced: true,
             on_click: None,
@@ -58,6 +61,12 @@ impl Switch {
     /// already reports its name and state. Without it the reader hears the switch twice.
     pub fn silent(mut self) -> Self {
         self.announced = false;
+        self
+    }
+
+    /// Draws the track as tall as a small control instead of a full one.
+    pub fn small(mut self) -> Self {
+        self.small = true;
         self
     }
 
@@ -94,12 +103,16 @@ impl RenderOnce for Switch {
             mut base,
             checked,
             disabled,
+            small,
             name,
             announced,
             on_click,
         } = self;
         let theme = *cx.theme();
-        let height = theme.metrics.control;
+        let height = match small {
+            true => theme.metrics.control_small,
+            false => theme.metrics.control,
+        };
         let width = px((height / px(1.) * WIDTH).round());
         // The handle: small and filled in the muted ink while off, grown to fill the track inside
         // its gap and carrying a check while on. The track keeps its size.
