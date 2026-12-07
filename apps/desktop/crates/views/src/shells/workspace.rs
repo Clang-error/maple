@@ -168,15 +168,17 @@ impl Workspace {
         };
         let theme = *cx.theme();
         let viewport = window.viewport_size();
-        let room = gpui::size(viewport.width, viewport.height - theme.metrics.title_bar);
+        // The dialog keeps the same gap above and below, never less than the title bar's height,
+        // so it stands centred in the window whichever page width is chosen.
         let size = match self.settings.read(cx).page_width() {
             PageWidth::Centered => gpui::size(
-                DIALOG_WIDTH.min(room.width - DIALOG_MARGIN * 2.),
-                DIALOG_HEIGHT.min(room.height - DIALOG_MARGIN * 2.),
+                DIALOG_WIDTH.min(viewport.width - DIALOG_MARGIN * 2.),
+                DIALOG_HEIGHT
+                    .min(viewport.height - theme.metrics.title_bar.max(DIALOG_MARGIN) * 2.),
             ),
             PageWidth::Wide => gpui::size(
-                room.width - DIALOG_WIDE_MARGIN * 2.,
-                room.height - DIALOG_WIDE_MARGIN * 2.,
+                viewport.width - DIALOG_WIDE_MARGIN * 2.,
+                viewport.height - theme.metrics.title_bar.max(DIALOG_WIDE_MARGIN) * 2.,
             ),
         };
         let main = (size.width - DIALOG_RAIL).max(Pixels::ZERO);
@@ -189,11 +191,10 @@ impl Workspace {
 
         // Anchored to the window and deferred, like `ui::Modal`, so the sidebar and the floating
         // player bar cannot paint over it. The backdrop covers the title bar too, and the dialog
-        // centres in the room under it; the window controls draw above the backdrop.
+        // centres in the window; the window controls draw above the backdrop.
         let frame = div()
             .w(viewport.width)
             .h(viewport.height)
-            .pt(theme.metrics.title_bar)
             .flex()
             .items_center()
             .justify_center()
