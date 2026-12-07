@@ -150,9 +150,6 @@ impl Workspace {
         // only a plain open starts a narrow dialog on its list, one that names a page opens it
         let opening =
             self.dialog.is_none() && dialog.is_some() && router::trail(cx).read(cx).opened_plain();
-        if dialog.is_some() {
-            Expanded::close(cx);
-        }
         // a narrow dialog opens on its list, and a move within it is a pick from that list
         let shown = dialog.is_some();
         self.dialog = dialog;
@@ -575,7 +572,9 @@ impl Render for Workspace {
                     return;
                 }
                 // a listing behind the expanded player would take Escape from it
-                if crate::chrome::expanded_shown(cx) {
+                if crate::chrome::expanded_shown(cx)
+                    && !router::trail(cx).read(cx).current().in_settings()
+                {
                     Expanded::close(cx);
                     cx.stop_propagation();
                     return;
