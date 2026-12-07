@@ -21,9 +21,6 @@ const LAYERS: [(f32, f32, f32); 4] = [
 ];
 /// The share of a blur's reach it holds at full strength before easing out.
 const HOLD: f32 = 0.55;
-/// The alpha of the quad that parts two blurs: above nothing, so it is painted, and far below
-/// anything a screen can show.
-const PARTING: f32 = 0.002;
 /// How much of `background` lies over the blur along `edge`, so bright content passing under
 /// the chrome cannot glow behind its controls. It eases out with the outermost blur.
 const SCRIM: f32 = 0.6;
@@ -50,9 +47,9 @@ pub fn effects() -> bool {
 /// parent. It anchors itself to `edge` of its parent, which has to be `height` deep and
 /// `relative`, and runs out past the parent's other side.
 ///
-/// The renderer blurs a run of consecutive backdrops once, by the widest radius among them, and
-/// honours each one's opacity, so each blur is one run of strips, parted from the next by an
-/// unseen quad that makes it a pass of its own: a band costs one blur pass per layer. A backdrop
+/// The renderer blurs a run of backdrops that do not overlap once, by the widest radius among
+/// them, and honours each one's opacity, so each blur is one run of strips and a pass of its own:
+/// a band costs one blur pass per layer. A backdrop
 /// inside a layer that carries a paint filter is dropped, so the band only blurs while nothing
 /// above it scales or fades. With effects off there is no blur to fade and the parent's depth is
 /// the plain colour instead. The Blur UI setting never reaches it: a band is there to keep what
@@ -121,22 +118,9 @@ pub fn veil(
             })
             .children(strips)
     };
-    // Paints a quad no one can see, so the blurs on either side of it stay passes of their own
-    // rather than one at the widest radius.
-    let parting = || {
-        anchored(div().absolute().left_0().w(px(1.)).h(px(1.))).bg(gpui::black().opacity(PARTING))
-    };
     let layers = LAYERS
         .iter()
-        .enumerate()
-        .flat_map(|(at, (share, depth, run))| {
-            let reach = height * *depth + px(RUN * run);
-            [
-                (at > 0).then(|| parting().into_any_element()),
-                Some(layer(blur * *share, reach).into_any_element()),
-            ]
-        })
-        .flatten()
+        .map(|(share, depth, run)| layer(blur * *share, height * *depth + px(RUN * run)))
         .collect::<Vec<_>>();
 
     // The scrim: the surface's own colour over the blurs, strong along `edge` and easing out

@@ -3589,3 +3589,110 @@ fn nested_backdrops_sample_ancestor_layers() -> anyhow::Result<()> {
     }
     result
 }
+
+/// Stacked backdrops, as a progressive blur draws them, each blend the blurred frame in once,
+/// and a separate glass button under their edge leaves them as they were.
+#[cfg(test)]
+#[::core::prelude::v1::test]
+fn stacked_backdrops_blend_once() -> anyhow::Result<()> {
+    use gpui::{Backdrop, BorderStyle, ContentMask, Corners, Edges, Quad, Scene, point};
+    use windows::Win32::UI::WindowsAndMessaging::*;
+    use windows::core::w;
+    let px = |x: f32, y: f32, w: f32, h: f32| {
+        Bounds::new(
+            point(ScaledPixels(x), ScaledPixels(y)),
+            size(ScaledPixels(w), ScaledPixels(h)),
+        )
+    };
+    let full = px(0., 0., 64., 128.);
+    let quad = |scene: &mut Scene, bounds: Bounds<ScaledPixels>, color: gpui::Hsla| {
+        scene.insert_primitive(Quad {
+            order: 0,
+            border_style: BorderStyle::Solid,
+            bounds,
+            content_mask: ContentMask { bounds: full },
+            background: color.into(),
+            border_color: color,
+            corner_radii: Corners::default(),
+            border_widths: Edges::default(),
+            corner_smoothing: 0.,
+            pad: 0,
+        })
+    };
+    let backdrop = |scene: &mut Scene, bounds: Bounds<ScaledPixels>, blur: f32, opacity: f32| {
+        scene.insert_primitive(Backdrop {
+            order: 0,
+            corner_smoothing: 0.,
+            blur,
+            opacity,
+            bounds,
+            content_mask: ContentMask { bounds: full },
+            corner_radii: Corners::default(),
+        })
+    };
+    let build = |button: bool| {
+        let mut scene = Scene::default();
+        quad(&mut scene, px(0., 0., 32., 128.), gpui::red());
+        quad(&mut scene, px(32., 0., 32., 128.), gpui::blue());
+        if button {
+            backdrop(&mut scene, px(40., 40., 16., 16.), 8., 1.);
+            quad(
+                &mut scene,
+                px(40., 40., 16., 16.),
+                gpui::white().opacity(0.3),
+            );
+        }
+        for (blur, reach) in [(18., 40.), (10., 48.), (5., 56.), (2., 60.)] {
+            let strips = 16;
+            for strip in 0..strips {
+                let top = reach * strip as f32 / strips as f32;
+                let bottom = reach * (strip + 1) as f32 / strips as f32;
+                let opacity = 1. - strip as f32 / strips as f32 * 0.5;
+                backdrop(&mut scene, px(0., top, 64., bottom - top), blur, opacity);
+            }
+        }
+        scene.finish();
+        scene
+    };
+    let hwnd = unsafe {
+        CreateWindowExW(
+            WINDOW_EX_STYLE::default(),
+            w!("STATIC"),
+            w!("stacked backdrops"),
+            WS_POPUP,
+            0,
+            0,
+            64,
+            128,
+            None,
+            None,
+            None,
+            None,
+        )?
+    };
+    let result = (|| {
+        let devices = DirectXDevices::new()?;
+        let mut renderer = DirectXRenderer::new(hwnd, &devices, true)?;
+        renderer.resize(size(DevicePixels(64), DevicePixels(128)))?;
+        let bare = renderer.render_to_image(&build(false), WindowBackgroundAppearance::Opaque)?;
+        let pressed = renderer.render_to_image(&build(true), WindowBackgroundAppearance::Opaque)?;
+        let pixel = bare.get_pixel(30, 4).0;
+        // Red and blue blurred together: neither at full, as they are when the copy adds up.
+        assert!(
+            pixel[0] < 200 && pixel[2] < 200 && pixel[0] > 60 && pixel[2] > 60,
+            "stacked backdrops did not blend once: {pixel:?}"
+        );
+        for y in [4, 20] {
+            let (a, b) = (bare.get_pixel(30, y).0, pressed.get_pixel(30, y).0);
+            assert!(
+                a.iter().zip(b).all(|(a, b)| a.abs_diff(b) <= 8),
+                "a backdrop elsewhere changed the band at y={y}: {a:?} vs {b:?}"
+            );
+        }
+        Ok(())
+    })();
+    unsafe {
+        DestroyWindow(hwnd)?;
+    }
+    result
+}

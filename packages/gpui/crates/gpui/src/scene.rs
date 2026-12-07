@@ -389,6 +389,7 @@ impl Scene {
             },
             shadows_start: 0,
             shadows_iter: self.shadows.iter().peekable(),
+            backdrops: &self.backdrops,
             backdrops_start: 0,
             backdrops_iter: self.backdrops.iter().peekable(),
             quads_start: 0,
@@ -764,6 +765,35 @@ mod layer_filter_tests {
     }
 
     #[test]
+    fn overlapping_backdrops_never_share_a_batch() {
+        let mut scene = Scene::default();
+        let backdrop = |bounds| Backdrop {
+            order: 0,
+            corner_smoothing: 0.,
+            blur: 4.,
+            opacity: 1.,
+            bounds,
+            content_mask: ContentMask {
+                bounds: rect(0.0, 0.0, 100.0, 100.0),
+            },
+            corner_radii: Corners::default(),
+        };
+        // Two strips side by side, then one stacked over both.
+        scene.insert_primitive(backdrop(rect(0.0, 0.0, 100.0, 10.0)));
+        scene.insert_primitive(backdrop(rect(0.0, 10.0, 100.0, 10.0)));
+        scene.insert_primitive(backdrop(rect(0.0, 0.0, 100.0, 20.0)));
+        scene.finish();
+        let batches = scene
+            .batches()
+            .map(|batch| match batch {
+                PrimitiveBatch::Backdrops(range) => range.len(),
+                _ => 0,
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(batches, [2, 1]);
+    }
+
+    #[test]
     fn filter_scale_participates_in_noop_detection() {
         assert!(Filter::default().is_noop());
         assert!(filter(1.0).is_noop());
@@ -993,6 +1023,8 @@ struct BatchIterator<'a> {
     layered: Vec<DrawOrder>,
     shadows_start: usize,
     shadows_iter: Peekable<slice::Iter<'a, Shadow>>,
+    /// Every backdrop, sorted, so a batch can tell whether the next one overlaps it.
+    backdrops: &'a [Backdrop],
     backdrops_start: usize,
     backdrops_iter: Peekable<slice::Iter<'a, Backdrop>>,
     quads_start: usize,
@@ -1090,9 +1122,19 @@ impl<'a> Iterator for BatchIterator<'a> {
                 let backdrops_start = self.backdrops_start;
                 let mut backdrops_end = backdrops_start + 1;
                 self.backdrops_iter.next();
+                let all = self.backdrops;
+                // A batch clears what its backdrops cover and then adds their blurred copy, each
+                // as one draw over all of them, so two that overlap in one batch would clear the
+                // same pixels twice and add the copy twice. One that overlaps the batch starts the
+                // next, which blurs the frame with this one already drawn into it.
                 while self
                     .backdrops_iter
-                    .next_if(|backdrop| (backdrop.order, batch_kind) < max_order_and_kind)
+                    .next_if(|backdrop| {
+                        (backdrop.order, batch_kind) < max_order_and_kind
+                            && !all[backdrops_start..backdrops_end]
+                                .iter()
+                                .any(|drawn| drawn.bounds.intersects(&backdrop.bounds))
+                    })
                     .is_some()
                 {
                     backdrops_end += 1;
