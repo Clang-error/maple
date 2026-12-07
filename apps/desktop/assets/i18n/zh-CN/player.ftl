@@ -24,12 +24,9 @@ player-mute = 静音
 player-unmute = 取消静音
 player-previous = 上一首
 player-next = 下一首
-player-fullscreen = 全屏
-player-fullscreen-leave = 退出全屏
 devices-jam-host = 主持人
 devices-jam-you = 你
 devices-jam-remove = 移除
-fullscreen-artwork = 封面
 
 # play button
 play-pause = 暂停

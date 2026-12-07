@@ -20,7 +20,7 @@ const CLEAR_BAR_FILL: f32 = 0.3;
 
 /// Whether a surface that only frosts for the look of it should frost at all. A backdrop blur
 /// is the priciest thing the renderer does per frame, so the setting turns those off and each
-/// one falls back to a flat fill. The settings header and the fullscreen chrome frost whatever
+/// one falls back to a flat fill. The settings header and Immersive's chrome frost whatever
 /// it answers: their haze is what keeps text readable over the content passing under it.
 pub fn blurring(cx: &App) -> bool {
     cx.theme().blur

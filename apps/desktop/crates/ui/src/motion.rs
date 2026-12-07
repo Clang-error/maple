@@ -69,14 +69,14 @@ impl Springs {
     pub const BELT: SpringConfig = spring(0.4, 0.);
     /// The icon it replaced shrinking away, a little quicker.
     pub const SWAP_OUT: SpringConfig = spring(0.24, 0.);
-    /// Something large travelling to a new place, such as the playing cover flying into the
-    /// fullscreen player or sliding aside for a panel.
+    /// Something large travelling to a new place, such as a cover flying into the
+    /// cover viewer.
     pub const FLIGHT: SpringConfig = spring(0.42, 0.);
 
-    /// Moves artwork between the player bar and fullscreen without a bounce.
+    /// Moves artwork between a page and the cover viewer without a bounce.
     pub const ARTWORK_FLIGHT: SpringConfig = spring(0.32, 0.);
 
-    /// A whole shell arriving, such as the fullscreen player zooming in, at the listener's pace.
+    /// A whole shell arriving, such as the cover viewer zooming in, at the listener's pace.
     pub fn shell() -> SpringConfig {
         spring(0.3 * pace().scale(), 0.)
     }

@@ -438,7 +438,7 @@ pub struct Theme {
     pub blur_window: bool,
     pub tint: Option<Hsla>,
     /// The cover's runner-up hue, carried beside the lead tint for two-colour
-    /// surfaces like the fullscreen ambient background. The selection itself stays single.
+    /// surfaces like Immersive's ambient background. The selection itself stays single.
     pub tint_secondary: Option<Hsla>,
 }
 

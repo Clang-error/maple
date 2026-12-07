@@ -24,8 +24,6 @@ player-mute = Bisukan
 player-unmute = Bunyikan
 player-previous = Lagu sebelumnya
 player-next = Lagu berikutnya
-player-fullscreen = Layar penuh
-player-fullscreen-leave = Keluar dari layar penuh
 player-time-left = -{ $time }
 player-time-left-spoken = Tersisa { $time }
 devices-jam-host = Host
@@ -50,8 +48,6 @@ devices-session-reconnecting = Sedang menyambung ulang…
 devices-session-people = { $count ->
    *[other] { $count } orang dalam Sesi ini
 }
-fullscreen-artwork = Sampul
-fullscreen-panels = Tampilan sedang diputar
 
 # play button
 play-pause = Jeda

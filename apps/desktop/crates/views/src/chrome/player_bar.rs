@@ -11,15 +11,15 @@ use gpui::{
     AnyElement, Context, Entity, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels,
     Point, Render, SharedString, StyledText,
 };
-use gpui::{Window, deferred, div, px};
+use gpui::{Window, div, px};
 use i18n::t;
-use input::{ShowMembers, ToggleFullscreen, ToggleLyrics, ToggleQueue};
+use input::{ShowMembers, ToggleImmersive, ToggleLyrics, ToggleQueue};
 use state::{
     AppSettings, Maple, Playback, PlayerBarLayout, PlayerStyle, Queue, SideTab, YouTubeBarLayout,
 };
 use ui::{
-    Artwork, Badge, Button, Flight, InlineLink, InlineLinks, Perch, Pinnable, Popup, Room,
-    Scrollbar, Scrubber, ScrubberState,
+    Artwork, Badge, Button, InlineLink, InlineLinks, Perch, Pinnable, Popup, Room, Scrollbar,
+    Scrubber, ScrubberState,
 };
 
 use crate::chrome::sessions_button::SessionsButton;
@@ -27,16 +27,14 @@ use crate::chrome::timeline::{Part, Timeline};
 use crate::chrome::{Chrome, Expanded, SidebarRight};
 use crate::shared::menus::ItemMenu;
 use crate::shared::pins::Pinned as _;
-use crate::shared::transport::{
-    COVER_FLIGHT, CoverAway, ShellSwap, like, moved, percent, transport, volume_icon,
-};
+use crate::shared::transport::{like, moved, percent, transport, volume_icon};
 use crate::shared::volume::{RisingVolume, VolumeHost, rising_volume, turn_volume};
 use ytm::{guard, guarded, is_youtube};
 
 /// How dark the YouTube Music cover goes under the pointer, and how long that takes.
 const COVER_SCRIM: f32 = 0.45;
 const COVER_FADE: std::time::Duration = std::time::Duration::from_millis(140);
-/// The size of the fullscreen icon on the cover.
+/// The size of the Immersive icon on the cover.
 const COVER_ICON: Pixels = px(20.);
 
 const SEEK_MAX: f32 = 560.;
@@ -113,7 +111,6 @@ impl PlayerBar {
         cx.observe(&queue, |_, _, cx| cx.notify()).detach();
         cx.observe(&library, |_, _, cx| cx.notify()).detach();
         cx.observe(&settings, |_, _, cx| cx.notify()).detach();
-        cx.observe_global::<ShellSwap>(|_, cx| cx.notify()).detach();
         cx.observe_global::<Expanded>(|_, cx| cx.notify()).detach();
 
         let me = cx.entity_id();
@@ -323,21 +320,15 @@ impl PlayerBar {
             .into_any_element()
     }
 
-    /// The button that opens the fullscreen player. It takes over from the player's leave
-    /// button the moment the player starts closing and paints above its fade, and it paints
-    /// nothing while the player opens over it.
-    fn fullscreen_button(&self, cx: &gpui::App) -> AnyElement {
-        let button = Button::new("toggle-fullscreen")
+    /// The button that enters Immersive, opening the expanded player first. Immersive's leave
+    /// button stands in the same spot.
+    pub(super) fn immersive_button(&self) -> Button {
+        Button::new("toggle-immersive")
             .ghost()
             .small()
             .icon("icons/maximize.svg")
-            .tooltip_above("player-fullscreen")
-            .on_click(|_, window, cx| window.dispatch_action(Box::new(ToggleFullscreen), cx));
-        match cx.try_global::<ShellSwap>().copied().unwrap_or_default() {
-            ShellSwap::Closing => deferred(button).into_any_element(),
-            ShellSwap::Opening => button.invisible().into_any_element(),
-            ShellSwap::Settled => button.into_any_element(),
-        }
+            .tooltip_above("player-immersive")
+            .on_click(|_, window, cx| window.dispatch_action(Box::new(ToggleImmersive), cx))
     }
 
     fn now_playing(
@@ -379,7 +370,6 @@ impl PlayerBar {
             },
             window,
         );
-        let away = cx.try_global::<CoverAway>().is_some_and(|away| away.0);
         let shown = self.playback.read(cx).shown_track(cx);
         let track = shown.as_ref();
         let cover = track.and_then(|track| track.cover.clone());
@@ -398,17 +388,16 @@ impl PlayerBar {
             .relative()
             .when_some(track.and_then(|track| track.pin()), Pinnable::pin)
             .map(|this| match youtube {
-                // The YouTube Music cover toggles the fullscreen player; the title keeps the
-                // album link.
+                // The YouTube Music cover enters Immersive; the title keeps the album link.
                 true => this
                     .role(Role::Button)
-                    .aria_label(t!("player-fullscreen"))
+                    .aria_label(t!("player-immersive"))
                     .cursor_pointer()
-                    .tip("player-fullscreen", Perch::Above)
+                    .tip("player-immersive", Perch::Above)
                     .on_hover(move |hovered, _, cx| fade.update(cx, |fade, _| fade.set(*hovered)))
                     .on_click(|_, window, cx| {
                         cx.stop_propagation();
-                        window.dispatch_action(Box::new(ToggleFullscreen), cx)
+                        window.dispatch_action(Box::new(ToggleImmersive), cx)
                     }),
                 false => this
                     .when_some(
@@ -426,17 +415,7 @@ impl PlayerBar {
                     }),
                 )
             })
-            .child(
-                // The fullscreen player's cover flies to and from this one, which stays undrawn
-                // while that one is in the air.
-                Flight::new(
-                    "now-playing-cover",
-                    div()
-                        .when(away, |this| this.invisible())
-                        .child(Artwork::new(cover).size(artwork)),
-                )
-                .seen_as(COVER_FLIGHT),
-            )
+            .child(Artwork::new(cover).size(artwork))
             .when(youtube, |this| {
                 this.child(
                     div()
@@ -619,7 +598,7 @@ impl PlayerBar {
         let button = px(ICON_BUTTON);
         let row = width - rem * (BAR_PAD + COLUMN_GAP) * 2.;
         let tools = button * tools as f32 + rem * TOOL_GAP * tools.saturating_sub(1) as f32;
-        // The right side without its slider: the buttons, the mute and fullscreen buttons and
+        // The right side without its slider: the buttons, the mute and Immersive buttons and
         // the gaps between them.
         let rising = tools + button * 2. + rem * SIDE_GAP * 2.;
         let around = rising + rem * VOLUME_GAP;
@@ -658,10 +637,10 @@ impl PlayerBar {
         !span.fits(room)
     }
 
-    /// How far below its place in a full-height bar the fullscreen button sits, which is where
-    /// a stacked or compact bar puts it. The fullscreen player drops its own corner by as
-    /// much, so the button stays under the pointer when the player opens and closes.
-    pub(crate) fn fullscreen_drop(window: &Window, cx: &gpui::App) -> Pixels {
+    /// How far below its place in a full-height bar the Immersive button sits, which is where
+    /// a stacked or compact bar puts it. Immersive drops its own corner by as much, so the
+    /// button stays under the pointer as Immersive comes and goes.
+    pub(crate) fn immersive_drop(window: &Window, cx: &gpui::App) -> Pixels {
         let theme = *cx.theme();
         let layout = Maple::global(cx).settings.read(cx).player_bar_layout();
         let spare = theme.metrics.player_bar - Self::height(window, cx);
@@ -845,7 +824,7 @@ impl Render for PlayerBar {
                         .child(guarded(
                             self.sound(Volume::Slider(Self::volume_width(span)), cx),
                         ))
-                        .child(guarded(self.fullscreen_button(cx))),
+                        .child(guarded(self.immersive_button())),
                 ),
             (false, false, PlayerBarLayout::Centered) => base
                 .items_center()
@@ -885,7 +864,7 @@ impl Render for PlayerBar {
                         .gap_2()
                         .child(guarded(buttons))
                         .child(guarded(self.sound(Volume::Slider(px(VOLUME_WIDTH)), cx)))
-                        .child(guarded(self.fullscreen_button(cx))),
+                        .child(guarded(self.immersive_button())),
                 ),
             (false, false, PlayerBarLayout::Compact) => base
                 .items_center()
@@ -898,7 +877,7 @@ impl Render for PlayerBar {
                 .child(guard(div().flex_1().min_w_0()).child(seek))
                 .child(guarded(buttons))
                 .child(guarded(self.sound(Volume::Slider(px(VOLUME_WIDTH)), cx)))
-                .child(guarded(self.fullscreen_button(cx))),
+                .child(guarded(self.immersive_button())),
             // The two sides share what the middle leaves them evenly, so the transport and the
             // seek bar stay centred. `classic` works out how wide the middle is and how the
             // volume draws.
@@ -928,7 +907,7 @@ impl Render for PlayerBar {
                             .gap_2()
                             .child(guarded(buttons))
                             .child(guarded(self.sound(volume, cx)))
-                            .child(guarded(self.fullscreen_button(cx))),
+                            .child(guarded(self.immersive_button())),
                     )
             }
         };

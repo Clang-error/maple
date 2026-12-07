@@ -8,10 +8,10 @@ use ui::{ActiveTheme as _, CoverPalette, Look, Theme, ThemeKind, ThemeOverrides}
 pub struct Adaptive {
     playback: Entity<Playback>,
     settings: Entity<AppSettings>,
-    /// Whether the fullscreen shell is up. The ambient background is painted
-    /// out of the tint, so fullscreen samples the cover whatever the adaptive
+    /// Whether Immersive is up. The ambient background is painted
+    /// out of the tint, so Immersive samples the cover whatever the adaptive
     /// theme setting says.
-    fullscreen: bool,
+    immersive: bool,
     cover: Option<String>,
     /// The palette the theme is wearing, so a change that is not a track change can be put
     /// back on without sampling the cover again.
@@ -53,7 +53,7 @@ impl Adaptive {
         let mut adaptive = Self {
             playback,
             settings,
-            fullscreen: false,
+            immersive: false,
             cover: None,
             painted: CoverPalette::default(),
             worn: None,
@@ -64,15 +64,15 @@ impl Adaptive {
         adaptive
     }
 
-    /// Records whether fullscreen is up and resamples. Leaving fullscreen with the adaptive
+    /// Records whether Immersive is up and resamples. Leaving Immersive with the adaptive
     /// theme off drops the tint here, so the rest of the app never keeps a cover's colour.
     /// The swap is instant either way: the whole palette appears or disappears at once, and
     /// washing the workspace through that on the way out is a change nobody asked for.
-    pub fn set_fullscreen(&mut self, fullscreen: bool, cx: &mut Context<Self>) {
-        if self.fullscreen == fullscreen {
+    pub fn set_immersive(&mut self, immersive: bool, cx: &mut Context<Self>) {
+        if self.immersive == immersive {
             return;
         }
-        self.fullscreen = fullscreen;
+        self.immersive = immersive;
         self.sync(true, cx);
     }
 
@@ -82,7 +82,7 @@ impl Adaptive {
         let cover = self
             .settings
             .read(cx)
-            .cover_tint(self.fullscreen)
+            .cover_tint(self.immersive)
             .then(|| {
                 self.playback
                     .read(cx)
@@ -93,7 +93,7 @@ impl Adaptive {
 
         if cover == self.cover {
             // The kind can still have changed under the same cover, which is what entering
-            // and leaving fullscreen does.
+            // and leaving Immersive does.
             self.apply(self.painted, instant, cx);
             self.look_ahead(cx);
             return;
@@ -115,7 +115,7 @@ impl Adaptive {
                 self.apply(palette, instant, cx);
             }
             None => {
-                // Fullscreen must not open in the workspace's theme while its cover is sampled,
+                // Immersive must not open in the workspace's theme while its cover is sampled,
                 // so a change of dress goes on at once and the cover's colours fade in after.
                 let (kind, _) = self.dress(cx);
                 let redress = instant && self.worn != Some((kind, self.plain(cx)));
@@ -138,7 +138,7 @@ impl Adaptive {
     /// field behind the lyrics is dark whatever the cover gave it, so a light theme or a theme
     /// file's own colours would lose their text on it.
     fn plain(&self, cx: &App) -> bool {
-        self.fullscreen && self.settings.read(cx).ambient()
+        self.immersive && self.settings.read(cx).ambient()
     }
 
     /// The kind and overrides to wear. Under the ambient background only the theme file's
@@ -195,7 +195,7 @@ impl Adaptive {
     /// when it starts. A shuffle or a jump elsewhere in the library simply
     /// misses and falls back to sampling on the change.
     fn look_ahead(&mut self, cx: &mut Context<Self>) {
-        let next = match self.settings.read(cx).cover_tint(self.fullscreen) {
+        let next = match self.settings.read(cx).cover_tint(self.immersive) {
             true => self
                 .playback
                 .read(cx)
@@ -237,8 +237,8 @@ impl Adaptive {
     }
 }
 
-/// The theme fullscreen wears over the ambient background for a cover's `palette`, for a preview
-/// that has to look like fullscreen while the app wears the chosen theme.
+/// The theme Immersive wears over the ambient background for a cover's `palette`, for a preview
+/// that has to look like Immersive while the app wears the chosen theme.
 pub(crate) fn stage(palette: CoverPalette, cx: &App) -> Theme {
     let settings = Maple::global(cx).settings.read(cx);
     let look = Look {

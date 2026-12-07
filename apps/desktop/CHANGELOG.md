@@ -13,6 +13,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Song shelves such as Quick picks have a Play all button.
 - The Player bar settings page shows a live miniature of the bar that follows your choices.
+- Immersive fills the window with the expanded player over the moving background and visualizer, with controls that hide while you watch. Turn it on with the button beside the player's chevron or F, and Escape steps back.
 - Settings > Storage can move your played tracks to another drive or folder, showing the free space on each drive.
 
 ### Changed
@@ -33,6 +34,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The seek line along the player bar's top edge has square ends where it meets the window's edges.
 - The left sidebar no longer opens on hover: drag its edge to fold or hide it, and a button in the title bar brings a hidden sidebar back.
 - The Adaptive context menu setting says what it does: a song's menu leaves out the album or artist the row already shows.
+- Now playing is now Immersive, a mode of the expanded player with the same cover and Up next, Lyrics and Related tabs. Its settings page is called Immersive.
+- A file opened from a file manager opens the expanded player.
+
+### Removed
+
+- Now playing's own layout with its Artwork, Lyrics and Queue switcher, and the visualizer's Show in setting.
 
 ### Fixed
 

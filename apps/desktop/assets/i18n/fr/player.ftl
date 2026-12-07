@@ -24,12 +24,9 @@ player-mute = Couper le son
 player-unmute = Rétablir le son
 player-previous = Titre précédent
 player-next = Titre suivant
-player-fullscreen = Plein écran
-player-fullscreen-leave = Quitter le plein écran
 devices-jam-host = Hôte
 devices-jam-you = Vous
 devices-jam-remove = Retirer
-fullscreen-artwork = Pochette
 
 # play button
 play-pause = Pause

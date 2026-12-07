@@ -73,7 +73,7 @@ pub(crate) struct TitleBarOptions {
     pub sidebar_right: Option<bool>,
     pub border: bool,
     pub content: Option<AnyView>,
-    /// Lets the fullscreen ambient background show through behind the controls.
+    /// Lets Immersive's ambient background show through behind the controls.
     pub transparent: bool,
 }
 
@@ -495,7 +495,7 @@ impl Render for TitleBar {
             })
             // The height is a border box, so a bar that drops its border centres its controls
             // one pixel lower than one that keeps it. The edge is always an edge; only its
-            // colour goes, and fullscreen's controls land where the workspace's do.
+            // colour goes, and Immersive's controls land where the workspace's do.
             // A frosted bar over the page drops the edge: its shade and the sidebar's top would stop
             // above it and leave a light seam across the bar and a notch in the sidebar's edge.
             .when(!floating || self.options.border, |this| this.border_b_1())

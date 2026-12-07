@@ -14,7 +14,7 @@ use gpui::{
     MouseUpEvent, Pixels, Point, Rems, Render, ScrollWheelEvent, SharedString, Size, WeakEntity,
     Window, anchored, canvas, deferred, div, point, px, rems, size,
 };
-use input::{COVER_VIEWER_CONTEXT, ToggleFullscreen, ZoomIn, ZoomOut, ZoomReset};
+use input::{COVER_VIEWER_CONTEXT, ToggleImmersive, ZoomIn, ZoomOut, ZoomReset};
 use ui::{
     ActiveTheme as _, Artwork, Button, Dismiss, Flight, Motion, Shield, Springs, Sprung, Zoom,
     css_ease_out, snapped,
@@ -37,8 +37,8 @@ const ZOOM_STEP: f32 = 1.5;
 const WHEEL_STEP: Pixels = px(20.);
 /// How close the backdrop fade comes to its end before it counts as done.
 const FADE_REST: f32 = 1e-3;
-/// How much smaller than their size the controls start as the viewer opens, zooming up the way
-/// the fullscreen player does.
+/// How much smaller than their size the controls start as the viewer opens, zooming up as a
+/// whole shell does.
 const CHROME_ZOOM: f32 = 0.03;
 /// How close the drawn zoom and pan come to the ones asked for before they count as there.
 const ZOOM_REST: f32 = 1e-3;
@@ -438,8 +438,8 @@ impl Render for CoverViewer {
             true => 0.,
             false => 1.,
         };
-        // The backdrop and the controls fade in at the pace the fullscreen player opens and fade
-        // out at the pace its cover flies back.
+        // The backdrop and the controls fade in at a shell's pace and fade out at the pace
+        // the cover flies back.
         let spring = match closing {
             true => Springs::ARTWORK_FLIGHT,
             false => Springs::shell(),
@@ -568,9 +568,8 @@ impl Render for CoverViewer {
             .child(layer(large, large_in))
             .children(full.map(|full| layer(full, full_in)));
         // The cover flies out of the page hero's as the viewer opens and back into it as the
-        // viewer closes, the way the playing cover flies into the fullscreen player. Zoom and
-        // pan move the layout itself, since the flight would scale a copy the stage had already
-        // clipped. Closing snaps the layout back to the fit, which the flight picks up from
+        // viewer closes. Zoom and pan move the layout itself, since the flight would scale a
+        // copy the stage had already clipped. Closing snaps the layout back to the fit, which the flight picks up from
         // wherever the zoom had the cover. The flight composites inside the stage, so a cover
         // flying to or from a hero scrolled under the title bar slides beneath it.
         let artwork = Flight::new("cover-viewer-art", artwork)
@@ -697,8 +696,8 @@ impl Render for CoverViewer {
                 cx.stop_propagation();
                 this.zoom_to(1., None, window, cx);
             }))
-            // The fullscreen player would open under the viewer, so its key does nothing here.
-            .on_action(|_: &ToggleFullscreen, _, cx| cx.stop_propagation())
+            // Immersive would open under the viewer, so its key does nothing here.
+            .on_action(|_: &ToggleImmersive, _, cx| cx.stop_propagation())
             .child(deferred(anchored().position(Point::default()).child(frame)))
             .into_any_element()
     }

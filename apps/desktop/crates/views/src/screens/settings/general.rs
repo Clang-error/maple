@@ -24,7 +24,7 @@ impl SettingsView {
                 Slot::Language,
             ]),
             Group::new("settings-group-window")
-                .rows([Slot::Tray, Slot::TrayIcon, Slot::NowPlayingOnFileOpen])
+                .rows([Slot::Tray, Slot::TrayIcon, Slot::ExpandedOnFileOpen])
                 .rows(self.decoration_slots(cx))
                 .rows(taskbar_slots()),
             Group::new("settings-group-motion").rows([Slot::Motion, Slot::Pace, Slot::Saver]),
@@ -438,18 +438,18 @@ impl SettingsView {
             .into_any_element()
     }
 
-    pub(super) fn now_playing_on_file_open_row(&self, cx: &mut Context<Self>) -> AnyElement {
-        let on = self.settings.read(cx).now_playing_on_file_open();
+    pub(super) fn expanded_on_file_open_row(&self, cx: &mut Context<Self>) -> AnyElement {
+        let on = self.settings.read(cx).expanded_on_file_open();
 
         super::rows::switch_row(
-            "now-playing-on-file-open",
-            t!("settings-now-playing-on-file-open"),
+            "expanded-on-file-open",
+            t!("settings-expanded-on-file-open"),
             on,
             cx,
         )
         .on_click(cx.listener(move |this, _, _, cx| {
             this.settings.update(cx, |settings, cx| {
-                settings.set_now_playing_on_file_open(!on, cx)
+                settings.set_expanded_on_file_open(!on, cx)
             });
         }))
         .into_any_element()

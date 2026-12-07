@@ -26,9 +26,8 @@ player-mute = Mute
 player-unmute = Unmute
 player-previous = Previous track
 player-next = Next track
-player-fullscreen = Now playing
-player-fullscreen-leave = Leave Now playing
-player-open-fullscreen = Fullscreen
+player-immersive = Immersive
+player-immersive-leave = Leave Immersive
 player-time-left = -{ $time }
 player-time-left-spoken = { $time } left
 devices-jam-host = Host
@@ -54,8 +53,6 @@ devices-session-people = { $count ->
     [one] { $count } person in this Session
    *[other] { $count } people in this Session
     }
-fullscreen-artwork = Artwork
-fullscreen-panels = Now playing views
 
 # play button
 play-pause = Pause

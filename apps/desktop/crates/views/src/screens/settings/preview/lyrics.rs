@@ -1,4 +1,4 @@
-//! A few sample lines of lyrics drawn by the lyrics sheet's own renderer the way Now playing
+//! A few sample lines of lyrics drawn by the lyrics sheet's own renderer the way the expanded player
 //! draws them, held still in the middle of a karaoke line so every lyrics setting shows the
 //! moment it changes. The line being sung is in Japanese, so romanization has something to add.
 
@@ -56,7 +56,7 @@ impl LyricsPreview {
     }
 }
 
-/// The Lyrics page's preview: the sample lines as Now playing draws them at its text size, over
+/// The Lyrics page's preview: the sample lines as the expanded player draws them at its text size, over
 /// the ambient field while that is on.
 pub(in crate::screens::settings) fn preview(
     _state: &LyricsPreview,
@@ -69,7 +69,7 @@ pub(in crate::screens::settings) fn preview(
         let cover = view.previews.playing_or_picked(cx).large_cover(cx);
         view.previews.ambient(cover, cx)
     });
-    // over the field the lines wear what fullscreen would, not the theme around them
+    // over the field the lines wear what Immersive would, not the theme around them
     let theme = match &field {
         Some(field) => field.read(cx).theme(cx),
         None => *cx.theme(),

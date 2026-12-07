@@ -24,12 +24,9 @@ player-mute = Wycisz
 player-unmute = Wyłącz wyciszenie
 player-previous = Poprzedni utwór
 player-next = Następny utwór
-player-fullscreen = Pełny ekran
-player-fullscreen-leave = Wyjdź z trybu pełnoekranowego
 devices-jam-host = Gospodarz
 devices-jam-you = Ty
 devices-jam-remove = Usuń
-fullscreen-artwork = Okładka
 
 # play button
 play-pause = Wstrzymaj

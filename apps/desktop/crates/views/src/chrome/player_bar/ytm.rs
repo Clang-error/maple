@@ -85,6 +85,8 @@ impl PlayerBar {
             })
             .expanded(open)
             .on_click(|_, _, cx| Expanded::toggle(cx));
+        // Immersive sits by the chevron, since it is a way of showing the expanded player.
+        let immersive = || guarded(self.immersive_button());
         let side = || div().flex().flex_1().min_w_0().items_center();
         let cluster = || div().flex().flex_none().items_center().gap_1();
 
@@ -113,6 +115,7 @@ impl PlayerBar {
                             .child(shuffle(&playback, false, cx))
                     })
                     .child(more)
+                    .child(immersive())
                     .child(expand),
             ),
             // The song keeps its rating; the transport is one connected group with play inside.
@@ -128,6 +131,7 @@ impl PlayerBar {
                     .children(clock)
                     .children(sound)
                     .child(more)
+                    .child(immersive())
                     .child(expand),
             ),
             YouTubeBarLayout::Ytm2026 | YouTubeBarLayout::Floating => (
@@ -145,6 +149,7 @@ impl PlayerBar {
                     .children(clock)
                     .children(sound)
                     .child(more)
+                    .child(immersive())
                     .child(expand),
             ),
         };

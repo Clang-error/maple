@@ -1,13 +1,13 @@
-//! The ambient background: a flowing colour field behind fullscreen, five colours folded into
+//! The ambient background: a flowing colour field behind Immersive, five colours folded into
 //! one another by slow waves in the `ui::Waves` shader, darkened so lyrics stay readable. `Root`
 //! owns the one entity, paints it under everything, title bar included, and paints no
 //! background of its own beneath it. The field stands in for the page and carries the window's
-//! own opacity, so a see-through window stays see-through in fullscreen.
+//! own opacity, so a see-through window stays see-through in Immersive.
 //!
-//! `ambient` decides whether it is painted at all, and with it whether the fullscreen controls
+//! `ambient` decides whether it is painted at all, and with it whether Immersive's controls
 //! frost what they float over. `ambient_motion` decides whether the field drifts.
 //!
-//! The colours are the theme's `tint` and `tint_secondary`, which fullscreen samples off the
+//! The colours are the theme's `tint` and `tint_secondary`, which Immersive samples off the
 //! cover whatever the adaptive theme setting says, resolved through `Theme::accent` rather than
 //! read off `Theme::selection`, which lags a track change by the length of the theme's own fade.
 //! Art with no colour leaves no tint and the stage stays neutral. `painted` eases the colours on
@@ -38,7 +38,7 @@ const FIELD_SHRINK: f32 = 4.;
 /// How many ticks of the shared 120 Hz clock pass between drift frames once the colours have
 /// settled, which makes 10 Hz. The brightest channel of the field moves about ten 8 bit steps a
 /// second, so a frame moves it by one step and the drift shows no stepping. Each drift frame
-/// redraws all of fullscreen, which is what an integrated GPU pays for.
+/// redraws all of Immersive, which is what an integrated GPU pays for.
 const DRIFT_TICKS: u32 = 12;
 /// How many ticks pass between frames while the colours still wash onto a new cover, which makes
 /// 30 Hz. The wash moves far faster than the drift and steps visibly at the drift's pace.
@@ -47,7 +47,7 @@ const WASH_TICKS: u32 = 4;
 /// counts as done.
 const SETTLED: f32 = 1. / 255.;
 
-/// The flowing colour field. One sits behind the whole window in fullscreen, and a preview can
+/// The flowing colour field. One sits behind the whole window in Immersive, and a preview can
 /// hold another of its own made with `Ambient::framed`.
 pub(crate) struct Ambient {
     started: Instant,
@@ -128,7 +128,7 @@ impl Ambient {
     }
 
     /// The theme this field is painted from: the app's own behind the window, and in a frame
-    /// the one fullscreen would wear for the sampled cover. A preview draws over it with the same.
+    /// the one Immersive would wear for the sampled cover. A preview draws over it with the same.
     pub(crate) fn theme(&self, cx: &App) -> Theme {
         match &self.framed {
             None => *cx.theme(),
@@ -169,7 +169,7 @@ impl Ambient {
     /// Eases the painted colours one frame toward `target` and returns them.
     /// The step is the real time since the last frame, so a gap long enough to
     /// mean the field was off screen lands on the target outright and entering
-    /// fullscreen never washes in from whatever played before. With motion off
+    /// Immersive never washes in from whatever played before. With motion off
     /// there are no frames to ease over, so the target is taken as it is.
     fn wash(&mut self, target: [Hsla; COLORS], animates: bool) -> [Hsla; COLORS] {
         let now = Instant::now();
@@ -255,7 +255,7 @@ impl Render for Ambient {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = self.theme(cx);
         // Without motion the field is a still gradient: no frame requests, so
-        // fullscreen stops redrawing once settled. Either the system preference
+        // Immersive stops redrawing once settled. Either the system preference
         // or the setting of its own is enough to stop it.
         let animates =
             ui::motion::animates(cx) && Maple::global(cx).settings.read(cx).ambient_motion();
@@ -317,7 +317,7 @@ impl Render for Ambient {
     }
 }
 
-/// Whether the ambient background is on. Fullscreen reads it for the frosted
+/// Whether the ambient background is on. Immersive reads it for the frosted
 /// glass on its controls as well, which only has the field to blur.
 pub(crate) fn shown(cx: &App) -> bool {
     Maple::global(cx).settings.read(cx).ambient()

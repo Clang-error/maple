@@ -194,7 +194,7 @@ pub enum SettingsPage {
     General,
     Appearance,
     PlayerBar,
-    NowPlaying,
+    Immersive,
     Lyrics,
     Playback,
     Sound,
@@ -214,7 +214,7 @@ impl SettingsPage {
         Self::General,
         Self::Appearance,
         Self::PlayerBar,
-        Self::NowPlaying,
+        Self::Immersive,
         Self::Lyrics,
         Self::Playback,
         Self::Sound,
@@ -234,7 +234,7 @@ impl SettingsPage {
             Self::General => "icons/settings.svg",
             Self::Appearance => "icons/palette.svg",
             Self::PlayerBar => "icons/rectangle-ellipsis.svg",
-            Self::NowPlaying => "icons/disc-3.svg",
+            Self::Immersive => "icons/disc-3.svg",
             Self::Lyrics | Self::LyricsSources => "icons/mic-vocal.svg",
             Self::Playback => "icons/play.svg",
             Self::Sound => "icons/volume-2.svg",
@@ -253,7 +253,7 @@ impl SettingsPage {
             Self::General => "general",
             Self::Appearance => "appearance",
             Self::PlayerBar => "player-bar",
-            Self::NowPlaying => "now-playing",
+            Self::Immersive => "immersive",
             Self::Lyrics => "lyrics",
             Self::Playback => "playback",
             Self::Sound => "sound",
@@ -274,7 +274,7 @@ impl SettingsPage {
             Self::General => "settings-page-general",
             Self::Appearance => "settings-page-appearance",
             Self::PlayerBar => "settings-page-player-bar",
-            Self::NowPlaying => "settings-page-now-playing",
+            Self::Immersive => "settings-page-immersive",
             Self::Lyrics => "settings-page-lyrics",
             Self::Playback => "settings-page-playback",
             Self::Sound => "settings-page-sound",
@@ -305,7 +305,7 @@ impl SettingsPage {
         match self {
             Self::Account | Self::General => SettingsTab::Account,
             Self::About => SettingsTab::About,
-            Self::Appearance | Self::PlayerBar | Self::NowPlaying => SettingsTab::Appearance,
+            Self::Appearance | Self::PlayerBar | Self::Immersive => SettingsTab::Appearance,
             Self::Lyrics | Self::LyricsSources => SettingsTab::Lyrics,
             Self::Playback | Self::Sound | Self::Storage => SettingsTab::Playback,
             Self::Discord | Self::Scrobbling | Self::Sessions => SettingsTab::Integrations,
@@ -390,7 +390,7 @@ impl SettingsTab {
             Self::Appearance => &[
                 SettingsPage::Appearance,
                 SettingsPage::PlayerBar,
-                SettingsPage::NowPlaying,
+                SettingsPage::Immersive,
             ],
             Self::Integrations => &[
                 SettingsPage::Discord,
@@ -427,7 +427,6 @@ pub enum Destination {
     Settings(SettingsPage),
     /// The equalizer's own settings page, opened from Sound.
     Equalizer,
-    Fullscreen,
 }
 
 impl From<&ui::Pin> for Destination {
@@ -479,15 +478,12 @@ impl Destination {
         }
     }
 
-    /// Whether this page shows provider data that Refresh can load again. Settings, search and
-    /// the fullscreen player have nothing to reload, so they get no refresh button.
+    /// Whether this page shows provider data that Refresh can load again. Settings and search
+    /// have nothing to reload, so they get no refresh button.
     pub fn refreshes(&self) -> bool {
         !matches!(
             self,
-            Destination::Search
-                | Destination::Settings(_)
-                | Destination::Equalizer
-                | Destination::Fullscreen
+            Destination::Search | Destination::Settings(_) | Destination::Equalizer
         )
     }
 }

@@ -33,10 +33,10 @@ mod discord;
 mod folder_wizard;
 mod general;
 mod header;
+mod immersive;
 mod keybinds;
 mod layout;
 mod lyrics;
-mod now_playing;
 mod playback;
 mod player_bar;
 mod preview;
@@ -84,14 +84,13 @@ enum Slot {
     Ambient,
     AmbientMotion,
     Visualizer,
-    VisualizerScreens,
     VisualizerAbsolute,
     PlayerStyle,
     PlayerBarLayout,
     PlayerBarTransparent,
     PlayerBarTimeLeft,
     SeekStyle,
-    FullscreenControlsAutohide,
+    ImmersiveControlsAutohide,
     OsFullscreen,
     Lyrics,
     Karaoke,
@@ -148,7 +147,7 @@ enum Slot {
     Language,
     Tray,
     TrayIcon,
-    NowPlayingOnFileOpen,
+    ExpandedOnFileOpen,
     TaskbarProgress,
     #[cfg(any(target_os = "linux", target_os = "freebsd"))]
     ServerSideDecorations,
@@ -591,7 +590,7 @@ impl SettingsView {
             SettingsPage::Account => self.accounts_groups(),
             SettingsPage::Appearance => self.appearance_groups(cx),
             SettingsPage::PlayerBar => self.player_bar_groups(),
-            SettingsPage::NowPlaying => self.now_playing_groups(cx),
+            SettingsPage::Immersive => self.immersive_groups(cx),
             SettingsPage::Lyrics => self.lyrics_groups(cx),
             SettingsPage::Playback => self.playback_groups(cx),
             SettingsPage::Sound => self.sound_groups(cx),
@@ -667,7 +666,7 @@ impl SettingsView {
     fn preview(&self, page: SettingsPage, cx: &mut Context<Self>) -> Option<AnyElement> {
         if !matches!(
             page,
-            SettingsPage::NowPlaying
+            SettingsPage::Immersive
                 | SettingsPage::PlayerBar
                 | SettingsPage::Lyrics
                 | SettingsPage::Sound
@@ -680,8 +679,8 @@ impl SettingsView {
             self.lazy((page.id(), 1_usize), cx, move |this, window, cx| {
                 let previews = &this.previews;
                 match page {
-                    SettingsPage::NowPlaying => {
-                        preview::now_playing::preview(&previews.now_playing, this, window, cx)
+                    SettingsPage::Immersive => {
+                        preview::immersive::preview(&previews.immersive, this, window, cx)
                     }
                     SettingsPage::PlayerBar => {
                         preview::player_bar::preview(&previews.player_bar, this, window, cx)
@@ -769,9 +768,9 @@ impl SettingsView {
                 t!("settings-close-to-tray-detail"),
             ),
             Slot::TrayIcon => (t!("settings-tray-icon"), t!("settings-tray-icon-detail")),
-            Slot::NowPlayingOnFileOpen => (
-                t!("settings-now-playing-on-file-open"),
-                t!("settings-now-playing-on-file-open-detail"),
+            Slot::ExpandedOnFileOpen => (
+                t!("settings-expanded-on-file-open"),
+                t!("settings-expanded-on-file-open-detail"),
             ),
             Slot::TaskbarProgress => (
                 t!("settings-taskbar-progress"),
@@ -806,10 +805,6 @@ impl SettingsView {
                 t!("settings-player-bar-time-left-detail"),
             ),
             Slot::SeekStyle => (t!("settings-seek-style"), t!("settings-seek-style-detail")),
-            Slot::VisualizerScreens => (
-                t!("settings-visualizer-screens"),
-                t!("settings-visualizer-screens-detail"),
-            ),
             Slot::VisualizerAbsolute => (
                 t!("settings-visualizer-absolute"),
                 t!("settings-visualizer-absolute-detail"),
@@ -826,9 +821,9 @@ impl SettingsView {
             Slot::Blur => (t!("settings-blur"), t!("settings-blur-detail")),
             Slot::Corners => (t!("settings-corners"), t!("settings-corners-detail")),
             Slot::PageWidth => (t!("settings-page-width"), t!("settings-page-width-detail")),
-            Slot::FullscreenControlsAutohide => (
-                t!("settings-fullscreen-controls-autohide"),
-                t!("settings-fullscreen-controls-autohide-detail"),
+            Slot::ImmersiveControlsAutohide => (
+                t!("settings-immersive-controls-autohide"),
+                t!("settings-immersive-controls-autohide-detail"),
             ),
             Slot::OsFullscreen => (
                 t!("settings-os-fullscreen"),
@@ -1049,7 +1044,7 @@ impl SettingsView {
             Slot::Language => self.language_row(cx),
             Slot::Tray => self.tray_row(cx),
             Slot::TrayIcon => self.tray_icon_row(cx),
-            Slot::NowPlayingOnFileOpen => self.now_playing_on_file_open_row(cx),
+            Slot::ExpandedOnFileOpen => self.expanded_on_file_open_row(cx),
             Slot::TaskbarProgress => self.taskbar_progress_row(cx),
             Slot::Folders => self.folders(cx),
             Slot::Theme | Slot::Icons | Slot::Corners | Slot::PageWidth => div().into_any_element(),
@@ -1063,12 +1058,11 @@ impl SettingsView {
             Slot::PlayerBarTransparent => self.player_bar_transparent_row(cx),
             Slot::PlayerBarTimeLeft => self.player_bar_time_left_row(cx),
             Slot::SeekStyle => self.seek_style_row(cx),
-            Slot::VisualizerScreens => self.visualizer_screens_row(cx),
             Slot::VisualizerAbsolute => self.visualizer_absolute_row(cx),
             Slot::Opacity => self.opacity_row(cx),
             Slot::WindowBlur => self.blur_window_row(cx),
             Slot::Blur => self.blur_row(cx),
-            Slot::FullscreenControlsAutohide => self.fullscreen_controls_autohide_row(cx),
+            Slot::ImmersiveControlsAutohide => self.immersive_controls_autohide_row(cx),
             Slot::OsFullscreen => self.os_fullscreen_row(cx),
             Slot::PanelLyricsSize => self.panel_lyrics_size_row(cx),
             Slot::FullscreenLyricsSize => self.fullscreen_lyrics_size_row(cx),

@@ -10,7 +10,7 @@ Cargo workspace, edition 2024, resolver 3.
 ```
 crates/
   maple/     binary: main, window, actions, asset registry, HTTP client shim, tray, dock
-  views/      screens, shells (Workspace, FullscreenView) and app chrome
+  views/      screens, the Workspace shell and app chrome (the expanded player and Immersive)
   state/      GPUI entities holding app state, and all async orchestration
   logic/      what the app decides about listening: play order, station rules, lyrics lookup (no GPUI)
   music/      provider traits and models in the root, one submodule per provider (no GPUI)

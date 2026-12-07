@@ -91,9 +91,9 @@ pub use session::{
     Failure, LocalFolder, ProviderInfo, Session, SessionEvent, SessionState, folder_tree,
 };
 pub use settings::{
-    AppSettings, DiscordName, FilterValue, FullscreenControlsAutohide, LYRICS_SOURCES, PageWidth,
+    AppSettings, DiscordName, FilterValue, ImmersiveControlsAutohide, LYRICS_SOURCES, PageWidth,
     PlayerBarLayout, PlayerStyle, Reloaded, RomanizationScripts, SYSTEM_FONT, SideTab, ThemeFamily,
-    ThemeOffer, ThemeVariant, VisualizerScreens, YouTubeBarLayout, equalizer_profile_label,
+    ThemeOffer, ThemeVariant, YouTubeBarLayout, equalizer_profile_label,
     remember_window, window_placement,
 };
 pub use signal::{Change, Equalizing, FLOAT_BITS, Following, Signal, SignalPath};

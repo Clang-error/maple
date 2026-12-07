@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use gpui::accesskit::Toggled;
 use gpui::prelude::*;
-use gpui::{App, Entity, Global, SharedString, div};
+use gpui::{App, Entity, SharedString, div};
 use i18n::t;
 use state::{Maple, Playback, Repeat};
 use ui::{ActiveTheme as _, Button, Side, clock};
@@ -10,34 +10,6 @@ use ui::{ActiveTheme as _, Button, Side, clock};
 use crate::shared::ambient;
 
 pub(crate) const NOTCH: f32 = state::VOLUME_STEP;
-/// The name the playing cover is seen under, so the fullscreen player's cover flies in from the
-/// player bar's.
-pub(crate) const COVER_FLIGHT: &str = "playing-cover";
-
-/// Whether the playing cover is in the air between the player bar and the fullscreen player,
-/// so the player bar leaves its own undrawn until the flight lands.
-pub(crate) struct CoverAway(pub(crate) bool);
-
-impl Global for CoverAway {}
-
-/// How much of the opening fullscreen player shows yet, from 0 to 1, which its cover fades in
-/// by while it flies above the fade the rest of the player is under.
-pub(crate) struct CoverFade(pub(crate) f32);
-
-impl Global for CoverFade {}
-
-/// Which way the fullscreen player is moving between the shells, if it is. The player bar's
-/// fullscreen button and the player's leave button share one spot, so while the player moves
-/// the button of the shell it moves to paints above the fade and the other paints nothing.
-#[derive(Clone, Copy, Default, PartialEq, Eq)]
-pub(crate) enum ShellSwap {
-    #[default]
-    Settled,
-    Opening,
-    Closing,
-}
-
-impl Global for ShellSwap {}
 const STEP: f32 = 0.004;
 /// The width of a seek bar clock in ems, for a track under and over an hour.
 const CLOCK_SHORT: f32 = 3.4;
@@ -66,7 +38,7 @@ pub(crate) fn clock_ems(total: Duration, time_left: bool) -> f32 {
     }
 }
 
-/// The clock on the right of a seek bar. The player bar and the fullscreen player both use it,
+/// The clock on the right of a seek bar. The player bar and Immersive both use it,
 /// so they count down the same way. With `time_left` it reads the time still to play with a
 /// minus sign, and `spoken` holds what a screen reader says for it. Otherwise it reads the
 /// track's length and has no spoken form.
@@ -149,7 +121,7 @@ pub(crate) fn toggle_like(playback: &Entity<Playback>, cx: &mut App) {
         .update(cx, |library, cx| library.toggle(track, cx));
 }
 
-/// `big` is only true in fullscreen, where these buttons float over the ambient
+/// `big` is only true in Immersive, where these buttons float over the ambient
 /// background and so blur their hover fills. Without that background, and on
 /// the flat player bar, the blur would show nothing.
 pub(crate) fn transport(playback: &Entity<Playback>, big: bool, cx: &App) -> impl IntoElement {

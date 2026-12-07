@@ -10,7 +10,7 @@ use ui::{FORM_CONTEXT, INPUT_CONTEXT, MENU_CONTEXT, TABLE_CONTEXT};
 use crate::{
     DecreaseFontSize, IncreaseFontSize, NavigateBack, NavigateForward, OpenFilter, OpenSearch,
     OpenSettings, POWERBAR_CONTEXT, Refresh, ResetFontSize, SEARCH_CONTEXT, SeekBack, SeekForward,
-    SongNext, SongPrevious, ToggleFullscreen, ToggleLyrics, TogglePlayback, TogglePowerbar,
+    SongNext, SongPrevious, ToggleImmersive, ToggleLyrics, TogglePlayback, TogglePowerbar,
     ToggleQueue, ToggleRepeat, ToggleShuffle, ToggleSidebar, ToggleVideoFullscreen,
     ToggleWindowFullscreen, VolumeDown, VolumeUp, WORKSPACE_CONTEXT,
 };
@@ -267,11 +267,11 @@ const SHORTCUTS: &[Shortcut] = &[
         mac: &[],
     },
     Shortcut {
-        id: "toggle-fullscreen",
-        key: "keybind-toggle-fullscreen",
+        id: "toggle-immersive",
+        key: "keybind-toggle-immersive",
         section: Section::View,
         scope: Scope::AwayFromText,
-        bind: bind::<ToggleFullscreen>,
+        bind: bind::<ToggleImmersive>,
         defaults: &["f"],
         mac: &[],
     },

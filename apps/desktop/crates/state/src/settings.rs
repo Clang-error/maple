@@ -105,14 +105,14 @@ impl DiscordName {
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
-pub enum FullscreenControlsAutohide {
+pub enum ImmersiveControlsAutohide {
     #[default]
     Automatic,
     AlwaysShown,
     AlwaysHidden,
 }
 
-impl FullscreenControlsAutohide {
+impl ImmersiveControlsAutohide {
     pub const ALL: [Self; 3] = [Self::Automatic, Self::AlwaysShown, Self::AlwaysHidden];
 
     pub fn id(self) -> &'static str {
@@ -134,9 +134,9 @@ impl FullscreenControlsAutohide {
 
     pub fn key(self) -> &'static str {
         match self {
-            Self::Automatic => "settings-fullscreen-controls-autohide-automatic",
-            Self::AlwaysHidden => "settings-fullscreen-controls-autohide-always-hidden",
-            Self::AlwaysShown => "settings-fullscreen-controls-autohide-always-shown",
+            Self::Automatic => "settings-immersive-controls-autohide-automatic",
+            Self::AlwaysHidden => "settings-immersive-controls-autohide-always-hidden",
+            Self::AlwaysShown => "settings-immersive-controls-autohide-always-shown",
         }
     }
 }
@@ -202,48 +202,6 @@ impl Default for RomanizationScripts {
             greek: false,
             arabic: false,
             other: false,
-        }
-    }
-}
-
-/// The views of the fullscreen player the visualizer is drawn in. Only the cover has it by
-/// default.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct VisualizerScreens {
-    cover: bool,
-    lyrics: bool,
-    queue: bool,
-}
-
-impl VisualizerScreens {
-    /// Whether the visualizer is drawn while the fullscreen player shows `panel`, which is the
-    /// cover alone when there is none. The members panel never shows there.
-    pub fn contains(self, panel: Option<SideTab>) -> bool {
-        match panel {
-            None => self.cover,
-            Some(SideTab::Lyrics) => self.lyrics,
-            Some(SideTab::Queue) => self.queue,
-            Some(SideTab::Members) => false,
-        }
-    }
-
-    fn set(&mut self, panel: Option<SideTab>, shown: bool) {
-        match panel {
-            None => self.cover = shown,
-            Some(SideTab::Lyrics) => self.lyrics = shown,
-            Some(SideTab::Queue) => self.queue = shown,
-            Some(SideTab::Members) => {}
-        }
-    }
-}
-
-impl Default for VisualizerScreens {
-    fn default() -> Self {
-        Self {
-            cover: true,
-            lyrics: false,
-            queue: false,
         }
     }
 }
@@ -453,8 +411,8 @@ struct Values {
     close_to_tray: bool,
     tray_icon: bool,
     stay_awake: bool,
-    /// Whether a file handed in by the OS goes straight to the now playing view.
-    now_playing_on_file_open: bool,
+    /// Whether a file handed in by the OS opens the expanded player.
+    expanded_on_file_open: bool,
     /// Whether the Windows taskbar button fills with the track's progress while it plays. Off
     /// clears the fill, so the button shows only its icon.
     taskbar_progress: bool,
@@ -663,7 +621,6 @@ struct Appearance {
     visualizer_style: String,
     /// Whether the visualizer draws the track at its own level rather than at the volume.
     visualizer_absolute: bool,
-    visualizer_screens: VisualizerScreens,
     player_style: String,
     player_bar_layout: String,
     youtube_bar_layout: String,
@@ -671,7 +628,7 @@ struct Appearance {
     /// Whether the player bar's right clock counts down what is left of the track instead of
     /// showing its length.
     player_bar_time_left: bool,
-    /// How the seek bars in the player bar and the expanded and fullscreen players look, by id.
+    /// How the seek bars in the player bar, the expanded player and Immersive look, by id.
     seek_style: String,
     icons: String,
     rounding: String,
@@ -705,7 +662,7 @@ struct Appearance {
     reduce_motion: String,
     motion_pace: String,
     battery_saver: String,
-    fullscreen_controls_autohide: String,
+    immersive_controls_autohide: String,
     os_fullscreen: bool,
 }
 
@@ -805,7 +762,7 @@ impl Default for Values {
             close_to_tray: true,
             tray_icon: true,
             stay_awake: true,
-            now_playing_on_file_open: true,
+            expanded_on_file_open: true,
             taskbar_progress: true,
             language: i18n::AUTO.to_owned(),
             font: system_font(),
@@ -851,7 +808,6 @@ struct StateValues {
     sidebar_right_width: f32,
     sidebar_right_open: bool,
     sidebar_right_tab: SideTab,
-    fullscreen_tab: Option<SideTab>,
     /// Whether the expanded player's tabs column is folded away, leaving the cover alone.
     expanded_folded: bool,
     /// Whether the left sidebar is hidden while the expanded player is open, rather than shown
@@ -891,7 +847,6 @@ impl Default for StateValues {
             sidebar_right_width: DEFAULT_SIDEBAR_RIGHT_WIDTH,
             sidebar_right_open: false,
             sidebar_right_tab: SideTab::Queue,
-            fullscreen_tab: Some(SideTab::Lyrics),
             expanded_folded: false,
             player_sidebar_hidden: false,
             shuffle: false,
@@ -989,7 +944,6 @@ impl Default for Appearance {
             visualizer: true,
             visualizer_style: ui::VisualizerStyle::default().id().to_owned(),
             visualizer_absolute: false,
-            visualizer_screens: VisualizerScreens::default(),
             player_style: PlayerStyle::default().id().to_owned(),
             player_bar_layout: PlayerBarLayout::default().id().to_owned(),
             youtube_bar_layout: YouTubeBarLayout::default().id().to_owned(),
@@ -1019,7 +973,7 @@ impl Default for Appearance {
             reduce_motion: Stillness::default().id().to_owned(),
             motion_pace: Pace::default().id().to_owned(),
             battery_saver: Saver::default().id().to_owned(),
-            fullscreen_controls_autohide: FullscreenControlsAutohide::Automatic.id().to_owned(),
+            immersive_controls_autohide: ImmersiveControlsAutohide::Automatic.id().to_owned(),
             os_fullscreen: false,
         }
     }
@@ -1362,14 +1316,14 @@ impl AppSettings {
         self.values.tray_icon
     }
 
-    /// Whether music keeps the system awake and, in fullscreen, the display.
+    /// Whether music keeps the system awake and, in Immersive, the display.
     pub fn stay_awake(&self) -> bool {
         self.values.stay_awake
     }
 
-    /// Whether a file opened from a file manager goes straight to the now playing view.
-    pub fn now_playing_on_file_open(&self) -> bool {
-        self.values.now_playing_on_file_open
+    /// Whether a file opened from a file manager opens the expanded player.
+    pub fn expanded_on_file_open(&self) -> bool {
+        self.values.expanded_on_file_open
     }
 
     /// Whether the Windows taskbar button fills with the track's progress while it plays.
@@ -1428,14 +1382,6 @@ impl AppSettings {
             SideTab::Lyrics if !self.lyrics_enabled() => SideTab::Queue,
             tab => tab,
         }
-    }
-
-    /// The panel the fullscreen view last showed beside the cover, or `None` when it showed the
-    /// artwork alone, or while lyrics are turned off.
-    pub fn fullscreen_tab(&self) -> Option<SideTab> {
-        self.state
-            .fullscreen_tab
-            .filter(|tab| *tab != SideTab::Lyrics || self.lyrics_enabled())
     }
 
     pub fn shuffle(&self) -> bool {
@@ -1560,7 +1506,7 @@ impl AppSettings {
         ui::SeekStyle::from_id(&self.values.appearance.seek_style)
     }
 
-    /// Whether fullscreen paints the ambient background sampled from the cover.
+    /// Whether Immersive paints the ambient background sampled from the cover.
     pub fn ambient(&self) -> bool {
         self.values.appearance.ambient
     }
@@ -1571,11 +1517,11 @@ impl AppSettings {
         self.values.appearance.ambient_motion
     }
 
-    /// Whether the playing cover should colour the theme, given whether fullscreen is up. The
-    /// ambient background is painted out of the tint, so fullscreen tints whatever the adaptive
+    /// Whether the playing cover should colour the theme, given whether Immersive is up. The
+    /// ambient background is painted out of the tint, so Immersive tints whatever the adaptive
     /// theme setting says.
-    pub fn cover_tint(&self, fullscreen: bool) -> bool {
-        self.adaptive_theme() || (fullscreen && self.ambient())
+    pub fn cover_tint(&self, immersive: bool) -> bool {
+        self.adaptive_theme() || (immersive && self.ambient())
     }
 
     /// The visualizer's style, `None` when it is off. The old `visualizer` switch is still the
@@ -1592,13 +1538,8 @@ impl AppSettings {
         self.values.appearance.visualizer_absolute
     }
 
-    /// The views of the fullscreen player the visualizer is drawn in.
-    pub fn visualizer_screens(&self) -> VisualizerScreens {
-        self.values.appearance.visualizer_screens
-    }
-
-    pub fn fullscreen_controls_autohide(&self) -> FullscreenControlsAutohide {
-        FullscreenControlsAutohide::from_id(&self.values.appearance.fullscreen_controls_autohide)
+    pub fn immersive_controls_autohide(&self) -> ImmersiveControlsAutohide {
+        ImmersiveControlsAutohide::from_id(&self.values.appearance.immersive_controls_autohide)
     }
 
     pub fn icons(&self) -> &str {
@@ -1623,7 +1564,7 @@ impl AppSettings {
         self.values.appearance.blur_window
     }
 
-    /// Whether opening the fullscreen view also puts the window into OS fullscreen.
+    /// Whether entering Immersive also puts the window into OS fullscreen.
     pub fn os_fullscreen(&self) -> bool {
         self.values.appearance.os_fullscreen
     }
@@ -1896,12 +1837,12 @@ impl AppSettings {
         self.schedule_save(cx);
     }
 
-    pub fn set_fullscreen_controls_autohide(
+    pub fn set_immersive_controls_autohide(
         &mut self,
-        fca: FullscreenControlsAutohide,
+        fca: ImmersiveControlsAutohide,
         cx: &mut Context<Self>,
     ) {
-        self.values.appearance.fullscreen_controls_autohide = fca.id().to_owned();
+        self.values.appearance.immersive_controls_autohide = fca.id().to_owned();
         self.schedule_save(cx);
     }
 
@@ -2079,8 +2020,8 @@ impl AppSettings {
         self.schedule_save(cx);
     }
 
-    pub fn set_now_playing_on_file_open(&mut self, open: bool, cx: &mut Context<Self>) {
-        self.values.now_playing_on_file_open = open;
+    pub fn set_expanded_on_file_open(&mut self, open: bool, cx: &mut Context<Self>) {
+        self.values.expanded_on_file_open = open;
         self.schedule_save(cx);
     }
 
@@ -2278,14 +2219,6 @@ impl AppSettings {
             return;
         }
         self.state.sidebar_right_tab = tab;
-        self.schedule_state_save(cx);
-    }
-
-    pub fn set_fullscreen_tab(&mut self, tab: Option<SideTab>, cx: &mut Context<Self>) {
-        if self.state.fullscreen_tab == tab {
-            return;
-        }
-        self.state.fullscreen_tab = tab;
         self.schedule_state_save(cx);
     }
 
@@ -2596,18 +2529,6 @@ impl AppSettings {
 
     pub fn set_visualizer_absolute(&mut self, absolute: bool, cx: &mut Context<Self>) {
         self.values.appearance.visualizer_absolute = absolute;
-        self.schedule_save(cx);
-    }
-
-    /// Draws the visualizer, or stops drawing it, while the fullscreen player shows `panel`,
-    /// which is the cover alone when there is none.
-    pub fn set_visualizer_screen(
-        &mut self,
-        panel: Option<SideTab>,
-        shown: bool,
-        cx: &mut Context<Self>,
-    ) {
-        self.values.appearance.visualizer_screens.set(panel, shown);
         self.schedule_save(cx);
     }
 

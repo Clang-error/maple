@@ -24,8 +24,6 @@ player-mute = Tắt tiếng
 player-unmute = Bật tiếng
 player-previous = Bài hát trước
 player-next = Bài hát tiếp theo
-player-fullscreen = Đang phát
-player-fullscreen-leave = Rời Đang phát
 player-time-left = -{ $time }
 player-time-left-spoken = Còn { $time }
 devices-jam-host = Chủ phòng
@@ -50,8 +48,6 @@ devices-session-reconnecting = Đang kết nối lại…
 devices-session-people = { $count ->
    *[other] { $count } người trong phiên nghe này
     }
-fullscreen-artwork = Ảnh bìa
-fullscreen-panels = Chế độ xem Đang phát
 
 # play button
 play-pause = Tạm dừng

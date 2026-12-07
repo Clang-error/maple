@@ -12,8 +12,8 @@ use ui::{
 };
 
 use crate::chrome::{
-    Chrome, Expanded, ExpandedPlayer, PlayerBar, SettingsForm, SettingsRail, SidebarLeft,
-    SidebarRight, SwipeCue, TitleBarOptions,
+    Chrome, Expanded, ExpandedPlayer, ImmersiveStage, PlayerBar, SettingsForm, SettingsRail,
+    SidebarLeft, SidebarRight, SwipeCue, TitleBarOptions,
 };
 use crate::shared::menus::CardMenu;
 use crate::shells::Shell;
@@ -37,6 +37,8 @@ pub(crate) struct Workspace {
     sidebar_right: Entity<SidebarRight>,
     /// The expanded player, drawn over the content area while it is open.
     expanded: Entity<ExpandedPlayer>,
+    /// Immersive, which draws the expanded player over the whole window in its place.
+    immersive: Entity<ImmersiveStage>,
     card_menu: Entity<CardMenu>,
     swipe_cue: Entity<SwipeCue>,
     content: AnyView,
@@ -65,6 +67,7 @@ impl Workspace {
         let sidebar = cx.new(SidebarLeft::new);
         let sidebar_right = cx.new(|cx| SidebarRight::new(queue.clone(), playback.clone(), cx));
         let expanded = cx.new(|cx| ExpandedPlayer::new(playback.clone(), queue.clone(), cx));
+        let immersive = cx.new(|cx| ImmersiveStage::new(playback.clone(), expanded.clone(), cx));
         cx.observe_global::<Expanded>(|_, cx| cx.notify()).detach();
         let player_bar = cx.new(|cx| PlayerBar::new(playback.clone(), queue, cx));
         let settings = Maple::global(cx).settings.clone();
@@ -79,6 +82,7 @@ impl Workspace {
             settings,
             sidebar_right,
             expanded,
+            immersive,
             card_menu: CardMenu::entity(cx),
             swipe_cue: cx.new(SwipeCue::new),
             content,
@@ -429,6 +433,14 @@ impl Workspace {
 
 impl Shell for Workspace {
     fn title_bar(&self, content: Option<AnyView>, cx: &App) -> TitleBarOptions {
+        // Immersive keeps only the window controls, over the moving background.
+        if crate::chrome::expanded_shown(cx) && Expanded::immersive(cx) {
+            return TitleBarOptions {
+                border: false,
+                transparent: crate::shared::ambient::shown(cx),
+                ..TitleBarOptions::default()
+            };
+        }
         // While the expanded player is open the right sidebar is not drawn, and the toggle folds
         // the player's tabs column instead.
         let sidebar_right = match Expanded::is_open(cx) {
@@ -466,16 +478,32 @@ impl Render for Workspace {
         };
         self.sidebar
             .update(cx, |sidebar, cx| sidebar.adapt(reserved, window, cx));
-        let left = self.sidebar.read(cx).occupied_width();
-        let overlay_width = self.sidebar.read(cx).overlay_width();
+        // Immersive fades the sidebar and the player bar away and gives the player their room.
+        let immersive = crate::chrome::expanded_shown(cx) && Expanded::immersive(cx);
+        let turning = Expanded::turning(cx);
+        if turning < 1. {
+            window.request_animation_frame();
+        }
+        // The chrome is drawn uncached while it fades, since a cached view replays the opacity
+        // it was first painted with.
+        let fading_in = (!immersive && turning < 1.).then_some(turning);
+        let fading_out = (immersive && turning < 1.).then_some(1. - turning);
+        let (left, overlay_width) = match immersive {
+            true => (Pixels::ZERO, Pixels::ZERO),
+            false => (
+                self.sidebar.read(cx).occupied_width(),
+                self.sidebar.read(cx).overlay_width(),
+            ),
+        };
         Chrome::publish(left, right, reserved, cx);
         let covered = !paused && self.sidebar_right.read(cx).covers_content(window);
         let overlay = self.sidebar.read(cx).overlays();
         let bar_height = PlayerBar::height(window, cx);
         let underlap = self.settings.read(cx).player_bar_translucent();
-        let bottom = match underlap {
-            true => bar_height,
-            false => Pixels::ZERO,
+        let bottom = match (immersive, underlap) {
+            (true, _) => ImmersiveStage::dock_height(cx),
+            (false, true) => bar_height,
+            (false, false) => Pixels::ZERO,
         };
         Chrome::set_bottom(bottom, cx);
         // A cached view is laid out from the style given here and its own root
@@ -483,7 +511,7 @@ impl Render for Workspace {
         // flow at a width this knows: an overlaid sidebar places itself, and a
         // closed one hides itself and takes no space at all.
         let sidebar_width = self.sidebar.read(cx).occupied_width();
-        let sidebar = match overlay || sidebar_width == gpui::Pixels::ZERO {
+        let sidebar = match overlay || sidebar_width == gpui::Pixels::ZERO || fading_in.is_some() {
             true => self.sidebar.clone().into_any_element(),
             false => self
                 .sidebar
@@ -575,7 +603,7 @@ impl Render for Workspace {
                 if crate::chrome::expanded_shown(cx)
                     && !router::trail(cx).read(cx).current().in_settings()
                 {
-                    Expanded::close(cx);
+                    Expanded::step_back(cx);
                     cx.stop_propagation();
                     return;
                 }
@@ -583,6 +611,11 @@ impl Render for Workspace {
                     table.deselect(cx);
                     cx.stop_propagation();
                 }
+            })
+            // Keys wake Immersive's controls wherever the focus is.
+            .when(immersive, |this| {
+                let stage = self.immersive.clone();
+                this.capture_key_down(move |_, _, cx| stage.update(cx, |stage, cx| stage.poke(cx)))
             })
             .on_action(|_: &Activate, _, cx| {
                 if let Some(table) = shown_listing(cx) {
@@ -604,8 +637,15 @@ impl Render for Workspace {
                     .min_h_0()
                     // Like the page, the sidebar runs up under a see-through title bar, so the bar
                     // is one frosted surface across the window.
-                    .when(!overlay, |this| {
-                        this.child(div().flex().flex_none().mt(-Chrome::top(cx)).child(sidebar))
+                    .when(!overlay && !immersive, |this| {
+                        this.child(
+                            div()
+                                .flex()
+                                .flex_none()
+                                .mt(-Chrome::top(cx))
+                                .when_some(fading_in, |this, shown| this.opacity(shown))
+                                .child(sidebar),
+                        )
                     })
                     .child(
                         div()
@@ -680,25 +720,60 @@ impl Render for Workspace {
                                                 .child(header),
                                         )
                                     })
-                                    .when(player || leaving, |this| {
-                                        this.child(self.expanded.clone())
+                                    .when(player || leaving, |this| match immersive {
+                                        true => this.child(self.immersive.clone()),
+                                        false => this.child(self.expanded.clone()),
                                     }),
                             )
                             .child(self.swipe_cue.clone()),
                     )
                     .when(!paused, |this| this.child(self.sidebar_right.clone()))
-                    .when(overlay, |this| this.child(self.sidebar.clone())),
+                    .when(overlay && !immersive, |this| {
+                        this.child(self.sidebar.clone())
+                    }),
             )
-            .child(
-                div()
-                    .relative()
-                    .when(underlap, |bar| bar.absolute().left_0().right_0().bottom_0())
-                    .child(
-                        self.player_bar
-                            .clone()
-                            .cached(StyleRefinement::default().w_full().h(bar_height)),
-                    ),
-            )
+            .when(!immersive, |this| {
+                this.child(
+                    div()
+                        .relative()
+                        .when(underlap, |bar| bar.absolute().left_0().right_0().bottom_0())
+                        .child(match fading_in {
+                            Some(shown) => div()
+                                .h(bar_height)
+                                .opacity(shown)
+                                .child(self.player_bar.clone())
+                                .into_any_element(),
+                            None => self
+                                .player_bar
+                                .clone()
+                                .cached(StyleRefinement::default().w_full().h(bar_height))
+                                .into_any_element(),
+                        }),
+                )
+            })
+            // Entering Immersive, the sidebar and the player bar fade out over the stage.
+            .when_some(fading_out, |this, shown| {
+                this.child(
+                    div()
+                        .absolute()
+                        .top_0()
+                        .left_0()
+                        .bottom_0()
+                        .w(sidebar_width)
+                        .opacity(shown)
+                        .child(self.sidebar.clone()),
+                )
+                .child(
+                    div()
+                        .absolute()
+                        .left_0()
+                        .right_0()
+                        .bottom_0()
+                        .h(bar_height)
+                        .opacity(shown)
+                        .child(self.player_bar.clone()),
+                )
+            })
             .children(dialog)
             .child(self.card_menu.clone())
     }

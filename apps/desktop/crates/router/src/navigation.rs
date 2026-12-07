@@ -50,15 +50,9 @@ impl Navigation {
             return;
         }
 
-        let replacing = self.current() == Destination::Fullscreen;
         self.trail.truncate(self.at + 1);
-        match replacing {
-            true => self.trail[self.at] = destination,
-            false => {
-                self.trail.push(destination);
-                self.at = self.trail.len() - 1;
-            }
-        }
+        self.trail.push(destination);
+        self.at = self.trail.len() - 1;
         self.arrive(cx);
     }
 
@@ -131,10 +125,9 @@ impl Navigation {
     fn arrive(&mut self, cx: &mut Context<Self>) {
         let current = self.current();
         self.plain_open = std::mem::take(&mut self.plain_next);
-        match (current.in_settings(), current == Destination::Fullscreen) {
-            (true, _) => self.last_settings = Some(current),
-            (false, false) => self.last_music = Some(current),
-            (false, true) => {}
+        match current.in_settings() {
+            true => self.last_settings = Some(current),
+            false => self.last_music = Some(current),
         }
         cx.emit(NavigationEvent::Moved(self.current()));
         cx.notify();

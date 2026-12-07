@@ -5,8 +5,8 @@ use gpui::{App, Font, FontFallbacks, SharedString, StyleRefinement, font, prelud
 use gpui::{Pixels, Window, deferred, div};
 use input::{
     CloseWindow, MinimizeWindow, NavigateBack, NavigateForward, OpenFilter, OpenSearch,
-    OpenSettings, Refresh, ShowMembers, ToggleFullscreen, ToggleLyrics, TogglePowerbar,
-    ToggleQueue, ToggleSidebar, ToggleVideoFullscreen, ToggleWindowFullscreen, ZoomWindow,
+    OpenSettings, Refresh, ShowMembers, ToggleImmersive, ToggleLyrics, TogglePowerbar, ToggleQueue,
+    ToggleSidebar, ToggleVideoFullscreen, ToggleWindowFullscreen, ZoomWindow,
 };
 use router::{Destination, NavigationEvent, back, forward, navigate};
 use state::{
@@ -17,13 +17,12 @@ use state::{
 #[cfg(any(target_os = "linux", target_os = "freebsd"))]
 use ui::WindowFrame;
 use ui::{
-    ActiveTheme as _, Dismiss, Entrance, INPUT_CONTEXT, Look, Springs, Sprung, Stillness, Theme,
-    ThemeKind, Themed, clear_listing,
+    ActiveTheme as _, Dismiss, INPUT_CONTEXT, Look, Stillness, Theme, ThemeKind, clear_listing,
 };
 
 use crate::chrome::{
-    Busy, Expanded, ExpandedTab, ExpandedWash, PlayerBar, SessionCode, SessionJoin, ThemeInvite,
-    TitleBar, TitleBarEvent, TitleBarOptions, ToastStack, Toolbar, Tooled,
+    Busy, Expanded, ExpandedTab, ExpandedWash, ImmersiveStage, PlayerBar, SessionCode, SessionJoin,
+    ThemeInvite, TitleBar, TitleBarEvent, TitleBarOptions, ToastStack, Toolbar, Tooled,
 };
 use crate::screens::explore::ExploreView;
 use crate::screens::search::SearchView;
@@ -35,19 +34,13 @@ use crate::shared::powerbar::{Powerbar, PowerbarEvent};
 use crate::shared::smart_playlist::SmartPlaylistEditor;
 use crate::shared::tag_editor::TagEditor;
 use crate::shared::tracks::{LIBRARY_COLUMNS, album_columns};
-use crate::shared::transport::{CoverAway, CoverFade, ShellSwap};
 use crate::shells::Shell;
 use crate::shells::workspace::Workspace;
 use crate::{
-    Adaptive, ArtistView, DetailView, EqualizerView, FullscreenView, GenreView, HistoryView,
-    HomeView, LibraryView, LoginView, SettingsView, SongView, UserView,
+    Adaptive, ArtistView, DetailView, EqualizerView, GenreView, HistoryView, HomeView, LibraryView,
+    LoginView, SettingsView, SongView, UserView,
 };
 
-/// How much smaller than its size the fullscreen player starts as it opens, zooming up to fill
-/// the window.
-const SHELL_ZOOM: f32 = 0.03;
-/// How close the opening zoom comes to its end before it counts as landed.
-const SHELL_ZOOM_REST: f32 = 1e-3;
 /// The paint layer toasts take. Dialogs paint at 0 and menus at 1, so a toast shows over an
 /// open dialog and a menu opened after it still shows over the toast.
 const TOAST_LAYER: usize = 1;
@@ -83,11 +76,10 @@ struct Screens {
 
 struct Shells {
     workspace: Entity<Workspace>,
-    fullscreen: Entity<FullscreenView>,
 }
 
-/// The dialogs a track, playback or account action raises. The root draws them over whichever
-/// shell is up, so one raised from the fullscreen player opens there.
+/// The dialogs a track, playback or account action raises. The root draws them over the
+/// workspace, Immersive included.
 struct Dialogs {
     playlist_editor: Entity<PlaylistEditor>,
     smart_playlist_editor: Entity<SmartPlaylistEditor>,
@@ -121,35 +113,9 @@ impl Dialogs {
     }
 }
 
-/// Which shell fills the window.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum RootView {
-    Workspace,
-    Fullscreen,
-}
-
-impl RootView {
-    /// The shell that draws `destination`.
-    fn of(destination: &Destination) -> Self {
-        match destination {
-            Destination::Fullscreen => Self::Fullscreen,
-            _ => Self::Workspace,
-        }
-    }
-}
-
 enum Focus {
     Search,
     Workspace,
-    Fullscreen,
-}
-
-/// What a shell on its way out stands on, since neither shell paints a background of its own.
-enum Ground {
-    /// The page colour of the theme it wore.
-    Page,
-    /// The ambient field fullscreen was drawn over.
-    Field(Entity<Ambient>),
 }
 
 pub struct Root {
@@ -165,36 +131,21 @@ pub struct Root {
     ambient: Entity<Ambient>,
     /// The question before a linked theme is installed, drawn over whichever shell is up.
     theme_invite: Entity<ThemeInvite>,
-    /// The quick search, drawn over whichever shell is up so it opens in fullscreen too.
     dialogs: Dialogs,
-    /// The toasts, hung above the player bar or the fullscreen dock, whichever shell is up.
+    /// The toasts, hung above the player bar or Immersive's dock.
     toasts: Entity<ToastStack>,
     shells: Shells,
-    view: RootView,
+    /// Whether Immersive was on at the last change of the expanded player.
+    immersive: bool,
     signing_in: bool,
     toolbar: Option<Entity<Toolbar>>,
     pending: Option<Focus>,
     navigation_transition: Option<Task<()>>,
-    /// The entrance the shell plays as the window moves from one shell to another.
-    shell_entrance: Option<Entrance>,
-    /// How much of the fullscreen player its opening still hides, springing from 1 as it opens
-    /// to 0, where it lets go. The player fades in as it zooms up from a little smaller.
-    shell_zoom: Option<Sprung>,
-    /// How much of the fullscreen player is still showing over the workspace it gave way to,
-    /// springing from 1 as it closes to 0.
-    shell_leave: Option<Sprung>,
-    /// Whether the closing player has faded out and draws one last frame, in which the player
-    /// bar takes its cover back under the one that just landed on it.
-    shell_left: bool,
-    /// The OS fullscreen move the next render owes the fullscreen view, true as it opens and
-    /// false as it closes.
+    /// The OS fullscreen move the next render owes Immersive, true as it comes and false as it
+    /// goes.
     os_follow: Option<bool>,
-    /// Whether the window is in OS fullscreen because opening the fullscreen view put it there.
+    /// Whether the window is in OS fullscreen because entering Immersive put it there.
     os_entered: bool,
-    /// The theme the shell wore when the window last moved off it. Fullscreen wears its own
-    /// over the ambient field, so the shell fading out keeps this one while the shell coming in
-    /// already wears the window's.
-    parted: Option<Theme>,
     screens: Screens,
     adaptive: Entity<Adaptive>,
     background: Option<gpui::WindowBackgroundAppearance>,
@@ -222,10 +173,6 @@ impl Root {
         cx.observe(&session, |this, session, cx| {
             if matches!(session.read(cx).state(), SessionState::SignedOut) {
                 this.navigation_transition = None;
-                this.shell_entrance = None;
-                this.shell_zoom = None;
-                this.shell_leave = None;
-                this.shell_left = false;
                 this.shells
                     .workspace
                     .update(cx, |workspace, cx| workspace.finish_transition(cx));
@@ -325,8 +272,17 @@ impl Root {
         workspace.update(cx, |workspace, cx| {
             workspace.set_settings_search(settings.read(cx).search(), cx)
         });
-        let fullscreen = cx.new(|cx| FullscreenView::new(playback.clone(), queue.clone(), cx));
         let ambient = cx.new(Ambient::new);
+        cx.observe_global::<Expanded>(|this, cx| {
+            let immersive = Expanded::is_open(cx) && Expanded::immersive(cx);
+            if immersive != this.immersive {
+                this.immersive = immersive;
+                this.os_follow = Some(immersive);
+                this.announce_immersive(immersive, cx);
+            }
+            cx.notify();
+        })
+        .detach();
 
         let title_bar = cx.new(TitleBar::new);
         let wash = cx.new(|cx| ExpandedWash::new(playback.clone(), cx));
@@ -406,22 +362,14 @@ impl Root {
             title_bar,
             wash,
             stage,
-            shells: Shells {
-                workspace,
-                fullscreen,
-            },
-            view: RootView::Workspace,
+            shells: Shells { workspace },
+            immersive: false,
             signing_in: false,
             toolbar: None,
             pending: None,
             navigation_transition: None,
-            shell_entrance: None,
-            shell_zoom: None,
-            shell_leave: None,
-            shell_left: false,
             os_follow: None,
             os_entered: false,
-            parted: None,
             screens: Screens {
                 home,
                 history,
@@ -622,19 +570,19 @@ impl Root {
             .update(cx, |workspace, cx| workspace.reveal_side(tab, cx));
     }
 
-    /// Tells the adaptive theme and the wake lock whether fullscreen is up. The ambient
-    /// background is painted out of the cover's hues, so fullscreen samples the cover even with
+    /// Tells the adaptive theme and the wake lock whether Immersive is up. The ambient
+    /// background is painted out of the cover's hues, so Immersive samples the cover even with
     /// the adaptive theme off, and leaving drops the tint again.
-    fn announce_fullscreen(&self, fullscreen: bool, cx: &mut Context<Self>) {
+    fn announce_immersive(&self, immersive: bool, cx: &mut Context<Self>) {
         self.adaptive
-            .update(cx, |adaptive, cx| adaptive.set_fullscreen(fullscreen, cx));
+            .update(cx, |adaptive, cx| adaptive.set_immersive(immersive, cx));
         let wake = Maple::global(cx).wake.clone();
-        wake.update(cx, |wake, cx| wake.set_fullscreen(fullscreen, cx));
+        wake.update(cx, |wake, cx| wake.set_immersive(immersive, cx));
     }
 
-    /// Carries the window into or out of OS fullscreen with the fullscreen view when the setting
-    /// asks for it. Closing the view leaves OS fullscreen only if opening it went there, so a
-    /// window put there with F11 stays.
+    /// Carries the window into or out of OS fullscreen with Immersive when the setting asks for
+    /// it. Leaving Immersive leaves OS fullscreen only if entering it went there, so a window put
+    /// there with F11 stays.
     fn follow_os_fullscreen(&mut self, window: &mut Window, cx: &App) {
         let Some(opening) = self.os_follow.take() else {
             return;
@@ -654,11 +602,16 @@ impl Root {
         }
     }
 
-    fn toggle_fullscreen(&mut self, cx: &mut Context<Self>) {
-        match self.view {
-            RootView::Workspace => navigate(Destination::Fullscreen, cx),
-            RootView::Fullscreen => back(cx),
+    /// Enters Immersive, opening the expanded player first, or leaves it. Settings close first,
+    /// since they would cover it.
+    fn toggle_immersive(&mut self, cx: &mut Context<Self>) {
+        if self.signing_in {
+            return;
         }
+        if router::trail(cx).read(cx).current().in_settings() {
+            router::leave_settings(cx);
+        }
+        Expanded::toggle_immersive(cx);
     }
 
     /// Escape that nothing on the page took. A focused text field lets go of the keyboard first,
@@ -669,18 +622,14 @@ impl Root {
         if ui::menu_open(cx) {
             return;
         }
-        // Only what shows counts: fullscreen hides the expanded player and settings, and the
-        // settings dialog hides a player opened under it.
-        let workspace = matches!(self.view, RootView::Workspace);
+        // Only what shows counts: the settings dialog hides a player opened under it.
         let current = router::trail(cx).read(cx).current();
-        let settings = workspace && current.in_settings();
+        let settings = current.in_settings();
+        let player = !settings && crate::chrome::expanded_shown(cx);
         let open = [
             (Layer::Settings, settings),
-            (
-                Layer::Expanded,
-                workspace && !settings && crate::chrome::expanded_shown(cx),
-            ),
-            (Layer::Fullscreen, !workspace),
+            (Layer::Expanded, player),
+            (Layer::Immersive, player && Expanded::immersive(cx)),
             (Layer::Video, VideoStage::on(cx)),
         ];
         let open = open
@@ -697,21 +646,14 @@ impl Root {
             .iter()
             .any(|context| context.contains(INPUT_CONTEXT));
         if typing {
-            match self.view {
-                RootView::Workspace => self
-                    .shells
-                    .workspace
-                    .update(cx, |workspace, cx| workspace.focus(window, cx)),
-                RootView::Fullscreen => self
-                    .shells
-                    .fullscreen
-                    .update(cx, |fullscreen, cx| fullscreen.focus(window, cx)),
-            }
+            self.shells
+                .workspace
+                .update(cx, |workspace, cx| workspace.focus(window, cx));
             return;
         }
         match top {
             Some(Layer::Video) => VideoStage::leave(cx),
-            Some(Layer::Fullscreen) => back(cx),
+            Some(Layer::Immersive) => Expanded::toggle_immersive(cx),
             Some(Layer::Expanded) => Expanded::close(cx),
             Some(Layer::Settings) => self.escape_settings(&current, cx),
             None => self.escape_page(&current, cx),
@@ -761,11 +703,7 @@ impl Root {
 
     fn options(&self, cx: &Context<Self>) -> TitleBarOptions {
         let content = self.toolbar.clone().map(Into::into);
-
-        match self.view {
-            RootView::Workspace => self.shells.workspace.read(cx).title_bar(content, cx),
-            RootView::Fullscreen => self.shells.fullscreen.read(cx).title_bar(content, cx),
-        }
+        self.shells.workspace.read(cx).title_bar(content, cx)
     }
 
     /// Opens settings on the page they last showed, inside the workspace.
@@ -842,10 +780,7 @@ impl Root {
                 let profile = self.screens.user_profile.clone();
                 Box::new(move |cx| profile.read(cx).is_loading())
             }
-            Destination::Search
-            | Destination::Settings(_)
-            | Destination::Equalizer
-            | Destination::Fullscreen => return None,
+            Destination::Search | Destination::Settings(_) | Destination::Equalizer => return None,
         })
     }
 
@@ -896,45 +831,19 @@ impl Root {
                 .screens
                 .user_profile
                 .update(cx, |profile, cx| profile.refresh(cx)),
-            Destination::Search
-            | Destination::Settings(_)
-            | Destination::Equalizer
-            | Destination::Fullscreen => {}
+            Destination::Search | Destination::Settings(_) | Destination::Equalizer => {}
         }
     }
 
-    /// Moves to `destination`. Opening the fullscreen player zooms it in, a move back to the
-    /// workspace plays the entrance over the whole window, a move within the workspace plays it
-    /// over the page, and reduced motion skips them all.
+    /// Moves to `destination`, playing the entrance over the page unless motion is reduced.
     fn transition_to(&mut self, destination: Destination, cx: &mut Context<Self>) {
         self.navigation_transition = None;
-        self.shell_entrance = None;
-        self.shell_zoom = None;
-        self.shell_leave = None;
-        self.shell_left = false;
 
-        let next = RootView::of(&destination);
-        let moving = next != self.view;
-        if moving || next == RootView::Fullscreen || cx.reduce_motion() {
+        if cx.reduce_motion() {
             self.shells
                 .workspace
                 .update(cx, |workspace, cx| workspace.finish_transition(cx));
             self.show(destination, cx);
-            if moving && !cx.reduce_motion() {
-                // Set here rather than in render, so the cached player bar hears of it before
-                // the first frame of the move draws.
-                cx.set_global(match next {
-                    RootView::Fullscreen => ShellSwap::Opening,
-                    RootView::Workspace => ShellSwap::Closing,
-                });
-                match next {
-                    RootView::Fullscreen => self.shell_zoom = Some(Sprung::at(1.)),
-                    RootView::Workspace => {
-                        self.shell_leave = Some(Sprung::at(1.));
-                        self.reveal_shell(cx);
-                    }
-                }
-            }
             return;
         }
 
@@ -960,21 +869,6 @@ impl Root {
         }));
     }
 
-    /// Plays the page entrance over the whole shell, for a move from one shell to another.
-    fn reveal_shell(&mut self, cx: &mut Context<Self>) {
-        let entrance = Entrance::start();
-        self.shell_entrance = Some(entrance);
-        self.navigation_transition = Some(cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(entrance.span()).await;
-            this.update(cx, |this, cx| {
-                this.navigation_transition = None;
-                this.shell_entrance = None;
-                cx.notify();
-            })
-            .ok();
-        }));
-    }
-
     /// The font the window is set in, built again only once a different font is chosen.
     fn font(&mut self, cx: &App) -> Font {
         let chosen = Maple::global(cx).settings.read(cx).font();
@@ -986,66 +880,6 @@ impl Root {
                 font
             }
         }
-    }
-
-    /// How much of the shell its entrance still hides, asking for the next frame while it runs.
-    /// A see-through window fades the shell itself, so every frame of that fade is a full
-    /// refresh, or the workspace's cached views would replay the opacity they were first
-    /// painted with.
-    fn shell_hidden(&mut self, window: &mut Window, cx: &Context<Self>) -> f32 {
-        let Some(entrance) = self.shell_entrance else {
-            return 0.;
-        };
-        if cx.reduce_motion() {
-            self.shell_entrance = None;
-            return 0.;
-        }
-        if entrance.running() {
-            match cx.theme().transparent {
-                true => window.on_next_frame(|window, _| window.refresh()),
-                false => window.request_animation_frame(),
-            }
-        }
-        entrance.hidden()
-    }
-
-    /// How much of the fullscreen player its opening zoom still hides, stepping the spring and
-    /// asking for the next frame while it runs. The player holds cached views, which replay the
-    /// opacity they were first painted with, so every frame of the fade repaints the window.
-    fn fullscreen_hidden(&mut self, window: &mut Window, cx: &Context<Self>) -> f32 {
-        let Some(zoom) = self.shell_zoom.as_mut() else {
-            return 0.;
-        };
-        let hidden = match self.view {
-            RootView::Fullscreen => zoom.follow(0., Springs::shell(), SHELL_ZOOM_REST, window, cx),
-            RootView::Workspace => 0.,
-        };
-        match hidden > 0. {
-            true => window.on_next_frame(|window, _| window.refresh()),
-            false => self.shell_zoom = None,
-        }
-        hidden
-    }
-
-    /// How much of the fullscreen player still shows over the workspace as it closes, stepping
-    /// the spring and repainting the window for every frame of the fade, as its opening does.
-    /// It runs at the pace the cover flies back to the player bar, and answers 0 for one frame
-    /// more once it is done, `None` when no player is closing.
-    fn fullscreen_left(&mut self, window: &mut Window, cx: &Context<Self>) -> Option<f32> {
-        let leave = self.shell_leave.as_mut()?;
-        let left = match self.view {
-            RootView::Workspace => {
-                leave.follow(0., Springs::ARTWORK_FLIGHT, SHELL_ZOOM_REST, window, cx)
-            }
-            RootView::Fullscreen => 0.,
-        };
-        if left <= 0. && std::mem::replace(&mut self.shell_left, true) {
-            self.shell_leave = None;
-            self.shell_left = false;
-            return None;
-        }
-        window.on_next_frame(|window, _| window.refresh());
-        Some(left)
     }
 
     /// Loads the screen on show again, which is what a page that gave up while the network was
@@ -1085,17 +919,6 @@ impl Root {
 
     fn show(&mut self, destination: Destination, cx: &mut Context<Self>) {
         clear_listing(cx);
-        let opening = matches!(destination, Destination::Fullscreen);
-        if opening != matches!(self.view, RootView::Fullscreen) {
-            if opening {
-                layers::raise(Layer::Fullscreen, cx);
-            }
-            self.os_follow = Some(opening);
-            self.parted = Some(*cx.theme());
-            self.shells
-                .fullscreen
-                .update(cx, |fullscreen, cx| fullscreen.set_shown(opening, cx));
-        }
         // Leaving settings is what clears the note about the last scan, so every move tells it.
         let settings = destination.in_settings();
         Scan::global(cx).update(cx, |scan, cx| scan.viewing_settings(settings, cx));
@@ -1104,15 +927,6 @@ impl Root {
             .home
             .update(cx, |view, cx| view.set_visible(home, cx));
         self.follow_settings(&destination, cx);
-        if let Destination::Fullscreen = destination {
-            self.view = RootView::Fullscreen;
-            self.announce_fullscreen(true, cx);
-            self.pending = Some(Focus::Fullscreen);
-            cx.notify();
-            return;
-        }
-        self.announce_fullscreen(false, cx);
-        self.view = RootView::Workspace;
         self.pending = Some(match destination {
             Destination::Search => Focus::Search,
             _ => Focus::Workspace,
@@ -1123,7 +937,6 @@ impl Root {
         let cached = destination != Destination::Equalizer;
 
         let content: AnyView = match destination {
-            Destination::Fullscreen => return,
             Destination::Home => self.screens.home.clone().into(),
             Destination::History => {
                 let history = self.screens.history.clone();
@@ -1288,39 +1101,6 @@ fn update_focus_for_wake(window: &Window, cx: &mut App) {
     wake.update(cx, |wake, cx| wake.set_focused(focused, cx));
 }
 
-/// The shell on its way out, in the `theme` it wore and on its `ground` when it had one, since
-/// neither shell paints a background of its own. It fills its box and keeps the top `bar` free
-/// for the title bar, so the caller places it to cover the bar's strip or to sit under it.
-fn parting(
-    theme: &Theme,
-    bar: Pixels,
-    radius: Option<Pixels>,
-    ground: Option<Ground>,
-    shell: impl IntoElement,
-) -> impl IntoElement {
-    let (page, field) = match ground {
-        Some(Ground::Page) => (true, None),
-        Some(Ground::Field(field)) => (false, Some(field)),
-        None => (false, None),
-    };
-    Themed::new(
-        *theme,
-        div()
-            .relative()
-            .size_full()
-            .flex()
-            .flex_col()
-            .pt(bar)
-            .when(page, |this| {
-                this.bg(theme.background)
-                    .when_some(radius, |this, radius| this.rounded(radius))
-            })
-            .text_color(theme.foreground)
-            .children(field)
-            .child(shell),
-    )
-}
-
 impl Render for Root {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         // An account that could not be reached is still an account, so nothing about a lost
@@ -1343,10 +1123,6 @@ impl Render for Root {
                 .shells
                 .workspace
                 .update(cx, |workspace, cx| workspace.focus(window, cx)),
-            Some(Focus::Fullscreen) => self
-                .shells
-                .fullscreen
-                .update(cx, |fullscreen, cx| fullscreen.focus(window, cx)),
             None => {}
         }
         self.follow_os_fullscreen(window, cx);
@@ -1442,59 +1218,23 @@ impl Render for Root {
 
         // The ambient field covers the window whole and carries the window's own opacity, so
         // the page colour under it would only stack a second alpha beneath that and leave a
-        // see-through fullscreen reading nearly solid.
-        let ambient = matches!(self.view, RootView::Fullscreen) && ambient::shown(cx);
-
-        // The shell enters the way a page enters the workspace. An opaque window fades it
-        // under a scrim of the page colour, which leaves the workspace's cached views alone,
-        // and a see-through one fades the shell itself. The scrim reaches the bottom corners
-        // of the window, so it rounds them. No shell takes the veil. The renderer drops a
-        // backdrop inside a filtered layer, so fullscreen's frosted controls would show flat
-        // until the veil lifted.
-        let hidden = self.shell_hidden(window, cx);
-        let dissolving = theme.transparent;
-        // Opening fullscreen fades the player in while it zooms up from a little smaller. The zoom is a paint filter, which drops the backdrop
-        // blurs inside it, so it lets go as soon as what is left of it is under half a pixel and
-        // the frosted controls get their blur back while the fade finishes.
-        let zooming = self.fullscreen_hidden(window, cx);
-        let left = self.fullscreen_left(window, cx);
-        let away = zooming > 0. || left.is_some_and(|left| left > 0.);
-        if cx.try_global::<CoverAway>().is_none_or(|was| was.0 != away) {
-            cx.set_global(CoverAway(away));
-        }
-        let fade = 1. - zooming;
-        if cx.try_global::<CoverFade>().is_none_or(|was| was.0 != fade) {
-            cx.set_global(CoverFade(fade));
-        }
-        // The fullscreen button swaps in place for the whole move, the workspace's entrance
-        // included, since that scrim would otherwise dim the player bar's button once it is back.
-        let swap = match self.view {
-            RootView::Fullscreen if zooming > 0. => ShellSwap::Opening,
-            RootView::Workspace if left.is_some() || hidden > 0. => ShellSwap::Closing,
-            _ => ShellSwap::Settled,
-        };
-        if cx.try_global::<ShellSwap>().is_none_or(|was| *was != swap) {
-            cx.set_global(swap);
-        }
-        let viewport = window.viewport_size();
-        let reach = f32::from(viewport.width.max(viewport.height));
-        let zoom = (zooming * SHELL_ZOOM * reach / 2. >= 0.5).then_some(1. - SHELL_ZOOM * zooming);
-        let shell = match self.view {
-            RootView::Workspace => self.shells.workspace.clone().into_any_element(),
-            RootView::Fullscreen => self.shells.fullscreen.clone().into_any_element(),
-        };
+        // see-through Immersive reading nearly solid. An opaque window keeps the page colour
+        // under the field while it fades in.
+        let immersive = self.immersive && !show_sign_in;
+        let ambient = immersive && ambient::shown(cx);
+        let turning = Expanded::turning(cx);
+        let page = !ambient || (turning < 1. && !theme.transparent);
+        let shell = self.shells.workspace.clone().into_any_element();
         // How far above the bottom of the window the toasts hang.
-        let floor = match self.view {
-            RootView::Workspace => PlayerBar::height(window, cx),
-            RootView::Fullscreen => FullscreenView::dock_height(cx),
+        let floor = match immersive {
+            true => ImmersiveStage::dock_height(cx),
+            false => PlayerBar::height(window, cx),
         };
-        // The shell on its way out keeps the theme it wore, so a light workspace stays light
-        // under the dark fullscreen coming in and the dark player stays dark over the workspace.
-        let parted = self.parted.unwrap_or(theme);
         let bar = ui::snapped(theme.metrics.title_bar, window);
         // With see-through chrome the workspace's page runs up under the title bar, which is then
-        // painted after the shell so the page passes under its blur.
-        let floating = matches!(self.view, RootView::Workspace)
+        // painted after the shell so the page passes under its blur. Immersive keeps the bar in
+        // its place over the moving background.
+        let floating = !immersive
             && !show_sign_in
             && Maple::global(cx).settings.read(cx).player_bar_translucent();
         crate::chrome::Chrome::set_top(
@@ -1504,85 +1244,13 @@ impl Render for Root {
             },
             cx,
         );
-        // While fullscreen opens, the workspace it leaves stays whole under the title bar and the
-        // player's ground fades in over it. gpui fades each primitive on its own rather than a
-        // subtree as one, so fading the workspace out instead would keep its stacked panels
-        // opaque while the page between them is already gone. A see-through window has nothing
-        // solid to cover, so there the workspace fades out as the ground comes in. Nothing in it
-        // answers the pointer, since the player above it occludes the window.
-        let opening = zooming > 0. && matches!(self.view, RootView::Fullscreen);
-        let leaving = opening.then(|| {
-            div()
-                .absolute()
-                .inset_0()
-                .when(dissolving, |this| this.opacity(zooming))
-                .child(parting(
-                    &parted,
-                    bar,
-                    radius,
-                    Some(Ground::Page),
-                    self.shells.workspace.clone(),
-                ))
-        });
-        let arriving = opening.then(|| {
-            div()
-                .absolute()
-                .inset_0()
-                .opacity(1. - zooming)
-                .map(|this| match ambient {
-                    true => this.child(self.ambient.clone()),
-                    false => this
-                        .bg(theme.background)
-                        .when_some(radius, |this, radius| this.rounded(radius)),
-                })
-        });
         let shell = div()
             .relative()
             .flex()
             .flex_col()
             .flex_1()
             .min_h_0()
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .flex_1()
-                    .min_h_0()
-                    .when(hidden > 0. && dissolving, |this| this.opacity(1. - hidden))
-                    .when(zooming > 0., |this| this.opacity(1. - zooming).occlude())
-                    .when_some(zoom, |this, zoom| this.layer_scale(zoom))
-                    .child(shell),
-            )
-            .when(hidden > 0. && !dissolving, |this| {
-                this.child(
-                    div()
-                        .absolute()
-                        .inset_0()
-                        .when_some(radius, |this, radius| this.rounded_b(radius))
-                        .bg(theme.background)
-                        .opacity(hidden),
-                )
-            })
-            // The fullscreen player fades out over the workspace it gives way to.
-            // Its cover draws above the fade and flies down onto the player bar's.
-            .when_some(left, |this, left| {
-                this.child(
-                    div()
-                        .absolute()
-                        .left_0()
-                        .right_0()
-                        .bottom_0()
-                        .top(-bar)
-                        .opacity(left * left)
-                        .child(parting(
-                            &parted,
-                            bar,
-                            radius,
-                            ambient::shown(cx).then(|| Ground::Field(self.ambient.clone())),
-                            self.shells.fullscreen.clone(),
-                        )),
-                )
-            })
+            .child(shell)
             // Deferred above the dialogs, which are deferred too, so a toast raised while one is
             // open shows over it and its backdrop.
             .child(
@@ -1606,7 +1274,7 @@ impl Render for Root {
             .when_some(radius, |this, radius| {
                 this.rounded(radius).overflow_hidden()
             })
-            .when(!ambient && !opening, |this| this.bg(theme.background))
+            .when(page, |this| this.bg(theme.background))
             .text_color(theme.foreground)
             .capture_any_mouse_down(|_, window, cx| {
                 if ui::cancel_middle_scroll(cx) {
@@ -1652,7 +1320,7 @@ impl Render for Root {
             .on_action(cx.listener(|this, _: &OpenSearch, _, cx| this.open_search(cx)))
             .on_action(cx.listener(|this, _: &OpenSettings, _, cx| this.open_settings(cx)))
             .on_action(cx.listener(|this, _: &Refresh, _, cx| this.refresh(cx)))
-            .on_action(cx.listener(|this, _: &ToggleFullscreen, _, cx| this.toggle_fullscreen(cx)))
+            .on_action(cx.listener(|this, _: &ToggleImmersive, _, cx| this.toggle_immersive(cx)))
             .on_action(|_: &ToggleVideoFullscreen, _, cx| VideoStage::toggle(cx))
             .on_action(|_: &CloseWindow, window, _| window.remove_window())
             .on_action(|_: &MinimizeWindow, window, _| window.minimize_window())
@@ -1684,14 +1352,20 @@ impl Render for Root {
                 }
             }))
             // The expanded player's tint reaches the title bar and the chrome too, which frost over it.
-            .when(
-                matches!(self.view, RootView::Workspace) && !show_sign_in,
-                |this| this.child(div().absolute().inset_0().child(self.wash.clone())),
-            )
-            // The ambient background sits behind everything, title bar included.
-            .when(ambient && !opening, |this| this.child(self.ambient.clone()))
-            .children(leaving)
-            .children(arriving)
+            .when(!ambient && !show_sign_in, |this| {
+                this.child(div().absolute().inset_0().child(self.wash.clone()))
+            })
+            // The ambient background sits behind everything, title bar included, and fades in
+            // as Immersive comes.
+            .when(ambient, |this| {
+                this.child(
+                    div()
+                        .absolute()
+                        .inset_0()
+                        .when(turning < 1., |this| this.opacity(turning))
+                        .child(self.ambient.clone()),
+                )
+            })
             // The sign-in screen fills the whole window, under the bar.
             .when(show_sign_in, |this| {
                 this.child(div().absolute().inset_0().child(self.login.clone()))

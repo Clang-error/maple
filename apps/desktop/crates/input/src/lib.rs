@@ -36,7 +36,7 @@ actions!(
         OpenFilter,
         OpenSearch,
         OpenSettings,
-        ToggleFullscreen,
+        ToggleImmersive,
         ToggleVideoFullscreen,
         ToggleQueue,
         ToggleLyrics,

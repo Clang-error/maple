@@ -1,4 +1,4 @@
-//! A miniature of the Now playing view: the ambient field, the visualizer, artwork, title and
+//! A miniature of Immersive: the ambient field and the visualizer behind the artwork, title and
 //! artist. The visualizer draws random levels rather than the spectrum, so it moves whether or
 //! not anything plays.
 
@@ -36,8 +36,8 @@ const SWELL: f32 = 0.8;
 /// How much of its randomness a band shares between the two channels.
 const SHARED: f32 = 0.75;
 
-/// What the Now playing page's preview keeps between frames.
-pub(in crate::screens::settings) struct NowPlayingPreview {
+/// What the Immersive page's preview keeps between frames.
+pub(in crate::screens::settings) struct ImmersivePreview {
     levels: RefCell<Wander>,
     /// Whether a redraw for the next frame is already on its way.
     armed: Cell<bool>,
@@ -56,7 +56,7 @@ struct Wander {
     beat: Option<Instant>,
 }
 
-impl NowPlayingPreview {
+impl ImmersivePreview {
     pub(in crate::screens::settings) fn new(_cx: &mut Context<SettingsView>) -> Self {
         Self {
             levels: RefCell::new(Wander::new(super::random())),
@@ -133,10 +133,10 @@ impl Wander {
     }
 }
 
-/// The Now playing page's preview, a miniature of the Now playing view for the track playing,
+/// The Immersive page's preview, a miniature of Immersive for the track playing,
 /// or for one from history while nothing is loaded.
 pub(in crate::screens::settings) fn preview(
-    state: &NowPlayingPreview,
+    state: &ImmersivePreview,
     view: &SettingsView,
     window: &mut Window,
     cx: &mut Context<SettingsView>,
@@ -150,7 +150,7 @@ pub(in crate::screens::settings) fn preview(
     let style = settings.visualizer_style();
 
     let field = ambient.then(|| view.previews.ambient(cover.clone(), cx));
-    // over the field the miniature wears what fullscreen would, not the theme around it
+    // over the field the miniature wears what Immersive would, not the theme around it
     let theme = match &field {
         Some(field) => field.read(cx).theme(cx),
         None => *cx.theme(),
@@ -163,11 +163,11 @@ pub(in crate::screens::settings) fn preview(
         .then(|| state.levels.borrow_mut().step(Instant::now(), still));
     if levels.is_some() && !still && !state.armed.replace(true) {
         cx.on_next_frame(window, |this, _, cx| {
-            this.previews.now_playing.armed.set(false);
+            this.previews.immersive.armed.set(false);
             cx.notify();
         });
     }
-    // the peaks stop short of the artist line as in fullscreen, by a pad to suit the miniature
+    // the peaks stop short of the artist line, by a pad to suit the miniature
     let bottom = |bounds: Bounds<Pixels>| bounds.origin.y + bounds.size.height;
     let reach = (bottom(state.frame.get()) - bottom(state.meta.get()) - theme.metrics.pad)
         .max(Pixels::ZERO);

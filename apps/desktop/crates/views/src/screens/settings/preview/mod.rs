@@ -17,8 +17,8 @@ use super::SettingsView;
 use crate::shared::ambient::Ambient;
 
 pub(super) mod discord;
+pub(super) mod immersive;
 pub(super) mod lyrics;
-pub(super) mod now_playing;
 pub(super) mod player_bar;
 pub(super) mod sound;
 
@@ -33,12 +33,12 @@ const DIMMED: f32 = 0.4;
 /// The state every preview keeps between frames, one field per preview, each owned by its file,
 /// and what they share.
 pub(super) struct Previews {
-    pub(super) now_playing: now_playing::NowPlayingPreview,
+    pub(super) immersive: immersive::ImmersivePreview,
     pub(super) lyrics: lyrics::LyricsPreview,
     pub(super) sound: sound::SoundPreview,
     pub(super) player_bar: player_bar::PlayerBarPreview,
     pub(super) discord: discord::DiscordPreview,
-    /// The ambient field the Now playing and Lyrics previews paint behind themselves, following
+    /// The ambient field the Immersive and Lyrics previews paint behind themselves, following
     /// the cover of the track they show.
     ambient: Entity<Ambient>,
     /// A random number drawn each time settings open, which picks the track from history.
@@ -86,7 +86,7 @@ impl Previews {
         cx.observe(&ambient, |_, _, cx| cx.notify()).detach();
 
         Self {
-            now_playing: now_playing::NowPlayingPreview::new(cx),
+            immersive: immersive::ImmersivePreview::new(cx),
             lyrics: lyrics::LyricsPreview::new(cx),
             sound: sound::SoundPreview::new(cx),
             player_bar: player_bar::PlayerBarPreview::default(),

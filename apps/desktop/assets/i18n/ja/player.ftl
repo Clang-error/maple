@@ -24,12 +24,9 @@ player-mute = ミュート
 player-unmute = ミュート解除
 player-previous = 前の曲
 player-next = 次の曲
-player-fullscreen = フルスクリーン
-player-fullscreen-leave = フルスクリーンを終了
 devices-jam-host = ホスト
 devices-jam-you = あなた
 devices-jam-remove = 削除
-fullscreen-artwork = アートワーク
 
 # play button
 play-pause = 一時停止

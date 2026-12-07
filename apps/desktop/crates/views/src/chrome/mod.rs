@@ -2,6 +2,7 @@ mod account_menu;
 mod aside;
 mod downloads;
 mod expanded;
+mod immersive;
 mod jam;
 mod members;
 mod notice;
@@ -25,6 +26,7 @@ pub(crate) use aside::{Aside, VerseLook, verse, verse_gap, verse_sizes};
 pub(crate) use expanded::{
     Expanded, ExpandedPlayer, ExpandedTab, ExpandedWash, shown as expanded_shown,
 };
+pub(crate) use immersive::ImmersiveStage;
 pub(crate) use members::Members;
 pub(crate) use output_picker::OutputPicker;
 pub(crate) use player_bar::PlayerBar;

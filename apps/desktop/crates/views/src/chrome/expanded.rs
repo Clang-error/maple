@@ -5,7 +5,7 @@ use gpui::{
     StyleRefinement, Window, div, linear_color_stop, linear_gradient, px, svg,
 };
 use i18n::t;
-use input::ToggleFullscreen;
+use input::ToggleImmersive;
 use router::{Destination, navigate};
 use state::{Maple, Playback, Queue, SideTab};
 use ui::{
@@ -15,7 +15,7 @@ use ui::{
 
 use crate::chrome::related::RelatedPane;
 use crate::chrome::video::{self, VideoPicture};
-use crate::chrome::{Aside, Chrome, PlayerBar};
+use crate::chrome::{Aside, Chrome, ImmersiveStage, PlayerBar};
 
 /// How much of the cover's colour the player's background takes at its brightest corner.
 const TINT: f32 = 0.34;
@@ -28,9 +28,9 @@ const PAIR_GAP: f32 = 56.;
 const STACKED_SHARE: f32 = 0.4;
 /// How far below its place the player starts, as a share of its height, when it slides up.
 const RISE: f32 = 0.12;
-/// How far the fullscreen button sits in from the cover's bottom right corner.
+/// How far the Immersive button sits in from the cover's bottom right corner.
 const BUTTON_INSET: f32 = 8.;
-/// How long the fullscreen button takes to fade in and out as the pointer meets the cover.
+/// How long the Immersive button takes to fade in and out as the pointer meets the cover.
 const BUTTON_FADE: std::time::Duration = std::time::Duration::from_millis(140);
 /// How long the play or pause badge a click on the cover shows takes to grow and fade away.
 const CUE_SPAN: std::time::Duration = std::time::Duration::from_millis(600);
@@ -51,14 +51,20 @@ pub(crate) enum ExpandedTab {
     Related,
 }
 
-/// Whether the expanded player is open and on which tab. The player bar's chevron and body, the
-/// queue and lyrics shortcuts and Escape change it, and the workspace draws the player from it.
+/// Whether the expanded player is open, on which tab, and whether it is Immersive. The player
+/// bar's chevron and body, the queue and lyrics shortcuts and Escape change it, and the
+/// workspace draws the player from it.
 #[derive(Clone, Copy, Default)]
 pub(crate) struct Expanded {
     open: bool,
     tab: ExpandedTab,
     /// When the player last closed, so it can sink away over the page for one motion span.
     closed: Option<std::time::Instant>,
+    /// Whether the player fills the window over the moving background, with the sidebar, title
+    /// bar and player bar faded away and the transport in a dock that hides itself.
+    immersive: bool,
+    /// When Immersive last came or went, which the chrome fades in and out by.
+    turned: Option<std::time::Instant>,
 }
 
 impl Global for Expanded {}
@@ -77,6 +83,46 @@ impl Expanded {
             && Self::get(cx)
                 .closed
                 .is_some_and(|closed| closed.elapsed() < Motion::Base.span())
+    }
+
+    /// Whether the open player is Immersive.
+    pub(crate) fn immersive(cx: &App) -> bool {
+        Self::get(cx).immersive
+    }
+
+    /// How far the chrome has faded since Immersive last came or went, from 0 as it turned to 1
+    /// once it is done. Reduced motion lands at once.
+    pub(crate) fn turning(cx: &App) -> f32 {
+        match (cx.reduce_motion(), Self::get(cx).turned) {
+            (false, Some(turned)) => {
+                (turned.elapsed().as_secs_f32() / Motion::Base.span().as_secs_f32()).min(1.)
+            }
+            _ => 1.,
+        }
+    }
+
+    /// Enters Immersive, opening the player first when it is closed, or steps back to the
+    /// plain player when it is already Immersive. For the Immersive button and its shortcut.
+    pub(crate) fn toggle_immersive(cx: &mut App) {
+        let now = Self::get(cx);
+        let immersive = !now.immersive;
+        if immersive {
+            Self::set(true, now.tab, cx);
+            crate::layers::raise(crate::layers::Layer::Immersive, cx);
+        }
+        cx.set_global(Self {
+            immersive,
+            turned: Some(std::time::Instant::now()),
+            ..Self::get(cx)
+        });
+    }
+
+    /// Escape on the player: it leaves Immersive first and closes the player after.
+    pub(crate) fn step_back(cx: &mut App) {
+        match Self::immersive(cx) {
+            true => Self::toggle_immersive(cx),
+            false => Self::close(cx),
+        }
     }
 
     pub(crate) fn tab(cx: &App) -> ExpandedTab {
@@ -99,6 +145,12 @@ impl Expanded {
         Self::set(!(now.open && now.tab == tab), tab, cx);
     }
 
+    /// Opens the player on the tab it last showed, for a file opened from a file manager.
+    pub(crate) fn open(cx: &mut App) {
+        let now = Self::get(cx);
+        Self::set(true, now.tab, cx);
+    }
+
     pub(crate) fn close(cx: &mut App) {
         let now = Self::get(cx);
         if now.open {
@@ -112,7 +164,8 @@ impl Expanded {
         Self::set(true, tab, cx);
     }
 
-    /// Sets the player open or closed on `tab`, noting when an open one closes.
+    /// Sets the player open or closed on `tab`, noting when an open one closes. Closing leaves
+    /// Immersive too.
     fn set(open: bool, tab: ExpandedTab, cx: &mut App) {
         let now = Self::get(cx);
         let closed = match (now.open, open) {
@@ -122,7 +175,18 @@ impl Expanded {
         if open && !now.open {
             crate::layers::raise(crate::layers::Layer::Expanded, cx);
         }
-        cx.set_global(Self { open, tab, closed });
+        let immersive = open && now.immersive;
+        let turned = match immersive == now.immersive {
+            true => now.turned,
+            false => Some(std::time::Instant::now()),
+        };
+        cx.set_global(Self {
+            open,
+            tab,
+            closed,
+            immersive,
+            turned,
+        });
     }
 
     /// Whether the tabs column is folded away, leaving the cover alone. It is remembered across
@@ -312,8 +376,8 @@ impl ExpandedPlayer {
                                 .role(Role::Button)
                                 .aria_label(t!("video-play-pause"))
                                 .cursor_pointer()
-                                // A double click toggles twice before it opens fullscreen, so
-                                // the play state comes out as it was.
+                                // A double click toggles twice before it toggles Immersive,
+                                // so the play state comes out as it was.
                                 .on_click(cx.listener(|this, event: &ClickEvent, window, cx| {
                                     let playing = this.playback.update(cx, |playback, cx| {
                                         playback.toggle_play(cx);
@@ -322,7 +386,7 @@ impl ExpandedPlayer {
                                     this.cue = Some((std::time::Instant::now(), playing));
                                     cx.notify();
                                     if event.click_count() == 2 {
-                                        window.dispatch_action(Box::new(ToggleFullscreen), cx);
+                                        window.dispatch_action(Box::new(ToggleImmersive), cx);
                                     }
                                 }))
                                 .child(Artwork::new(cover).size(side).corner_radius(theme.radius)),
@@ -342,15 +406,21 @@ impl ExpandedPlayer {
                                     .bg(theme.overlay)
                                     .text_color(theme.overlay_foreground)
                                     .child(
-                                        Button::new("expanded-fullscreen")
+                                        Button::new("expanded-immersive")
                                             .ghost()
                                             .small()
-                                            .icon("icons/maximize.svg")
-                                            .tooltip_above("player-open-fullscreen")
+                                            .icon(match Expanded::immersive(cx) {
+                                                true => "icons/minimize.svg",
+                                                false => "icons/maximize.svg",
+                                            })
+                                            .tooltip_above(match Expanded::immersive(cx) {
+                                                true => "player-immersive-leave",
+                                                false => "player-immersive",
+                                            })
                                             .on_click(|_, window, cx| {
                                                 cx.stop_propagation();
                                                 window
-                                                    .dispatch_action(Box::new(ToggleFullscreen), cx)
+                                                    .dispatch_action(Box::new(ToggleImmersive), cx)
                                             }),
                                     ),
                             )
@@ -420,11 +490,14 @@ impl Render for ExpandedPlayer {
         let content = Chrome::content(window, cx);
         let side_by_side = Chrome::room(window, cx).fits(Room::Roomy);
         let pad = theme.metrics.inset;
-        // What is left of the window under the title bar and above the bar.
-        let height = window.viewport_size().height
-            - theme.metrics.title_bar
-            - PlayerBar::height(window, cx)
-            - pad * 2.;
+        let immersive = Expanded::immersive(cx);
+        // What is left of the window under the title bar and above the bar, or the dock in
+        // Immersive.
+        let floor = match immersive {
+            true => ImmersiveStage::dock_height(cx),
+            false => PlayerBar::height(window, cx),
+        };
+        let height = window.viewport_size().height - theme.metrics.title_bar - floor - pad * 2.;
         let folded = Expanded::folded(cx);
         // leave room under the cover for the title and artists
         let fits = height - theme.metrics.list_row * 2.;
@@ -453,8 +526,9 @@ impl Render for ExpandedPlayer {
             .role(Role::Group)
             .aria_label(t!("player-expanded"))
             .absolute()
-            // a player sinking away lets the page under it take the pointer at once
-            .when(!leaving, |this| this.occlude())
+            // A player sinking away lets the page under it take the pointer at once. Immersive
+            // has no page under it, and the pointer has to reach the stage to wake its dock.
+            .when(!leaving && !immersive, |this| this.occlude())
             .top(top)
             .left_0()
             .right_0()
@@ -504,9 +578,13 @@ impl Render for ExpandedPlayer {
                     },
                 )
                 .into_any_element(),
+            // Entering or leaving Immersive rises the player again over the chrome fading.
             (false, false) => player
                 .with_animation(
-                    "expanded-rise",
+                    match immersive {
+                        true => "expanded-rise-immersive",
+                        false => "expanded-rise",
+                    },
                     Animation::new(Motion::Base.span()).with_easing(ease_out_cubic),
                     move |this, progress| {
                         let off = rise * (1. - progress);

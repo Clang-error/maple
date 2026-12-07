@@ -261,14 +261,8 @@ fn follow(items: &[String], tail: bool, cx: &mut App) {
             false => paths.push(cli::item::local_path(item)),
         }
     }
-    if !tail
-        && !paths.is_empty()
-        && Maple::global(cx)
-            .settings
-            .read(cx)
-            .now_playing_on_file_open()
-    {
-        router::navigate(Destination::Fullscreen, cx);
+    if !tail && !paths.is_empty() && Maple::global(cx).settings.read(cx).expanded_on_file_open() {
+        views::open_player(cx);
     }
     if !paths.is_empty() {
         let playback = Maple::global(cx).playback.clone();

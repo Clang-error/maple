@@ -24,12 +24,9 @@ player-mute = Sesi kapat
 player-unmute = Sesi aç
 player-previous = Önceki parça
 player-next = Sonraki parça
-player-fullscreen = Tam ekran
-player-fullscreen-leave = Tam ekrandan çık
 devices-jam-host = Ev sahibi
 devices-jam-you = Sen
 devices-jam-remove = Çıkar
-fullscreen-artwork = Kapak
 
 # play button
 play-pause = Duraklat
@@ -71,5 +68,4 @@ devices-session-people = { $count ->
     [one] Bu oturumda { $count } kişi var
    *[other] Bu oturumda { $count } kişi var
     }
-fullscreen-panels = Şimdi çalıyor görünümleri
 lyrics-instrumental-break = Enstrümantal ara

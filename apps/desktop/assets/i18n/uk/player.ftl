@@ -24,12 +24,9 @@ player-mute = Вимкнути звук
 player-unmute = Увімкнути звук
 player-previous = Попередній трек
 player-next = Наступний трек
-player-fullscreen = Повноекранний режим
-player-fullscreen-leave = Вийти з повноекранного режиму
 devices-jam-host = Організатор
 devices-jam-you = Ви
 devices-jam-remove = Вилучити
-fullscreen-artwork = Обкладинка
 
 # play button
 play-pause = Пауза

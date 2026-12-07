@@ -437,7 +437,7 @@ impl Button {
     }
 
     /// Blurs whatever the hover and press fills float over. Only for buttons
-    /// that sit on real content, like the fullscreen transport over the ambient
+    /// that sit on real content, like Immersive's transport over the ambient
     /// background. Anywhere else the backdrop is flat paint and the blur buys
     /// nothing.
     pub fn frosted(mut self) -> Self {

@@ -25,12 +25,12 @@ enum NotHeld {
     Failed,
 }
 
-/// Keeps the system awake while music plays, and the display on while it plays in the focused
-/// fullscreen view. Linux asks the desktop portal from tokio, so the lock lands a moment later.
+/// Keeps the system awake while music plays, and the display on while it plays in Immersive in
+/// the focused window. Linux asks the desktop portal from tokio, so the lock lands a moment later.
 pub struct Wake {
     settings: Entity<AppSettings>,
     playback: Entity<Playback>,
-    fullscreen: bool,
+    immersive: bool,
     focused: bool,
     applied: Want,
     #[cfg(target_os = "macos")]
@@ -55,7 +55,7 @@ impl Wake {
                 return;
             }
             this.update(cx, |this, cx| {
-                this.fullscreen = false;
+                this.immersive = false;
                 this.focused = false;
                 this.apply(cx);
             })
@@ -75,7 +75,7 @@ impl Wake {
         Self {
             settings,
             playback,
-            fullscreen: false,
+            immersive: false,
             focused: false,
             applied: Want::default(),
             #[cfg(target_os = "macos")]
@@ -85,9 +85,9 @@ impl Wake {
         }
     }
 
-    /// Records whether the window shows the fullscreen view, which the display lock needs.
-    pub fn set_fullscreen(&mut self, on: bool, cx: &mut Context<Self>) {
-        self.fullscreen = on;
+    /// Records whether the window shows Immersive, which the display lock needs.
+    pub fn set_immersive(&mut self, on: bool, cx: &mut Context<Self>) {
+        self.immersive = on;
         self.apply(cx);
     }
 
@@ -110,7 +110,7 @@ impl Wake {
             };
         let want = Want {
             system: playing,
-            display: playing && self.fullscreen && self.focused,
+            display: playing && self.immersive && self.focused,
         };
         if want == self.applied {
             return;

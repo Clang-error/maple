@@ -10,7 +10,7 @@ use gpui::{App, Global};
 pub(crate) enum Layer {
     Settings,
     Expanded,
-    Fullscreen,
+    Immersive,
     Video,
 }
 
@@ -52,10 +52,10 @@ mod tests {
 
     #[test]
     fn the_layer_opened_last_closes_first() {
-        let opened = [Layer::Expanded, Layer::Fullscreen];
-        let open = [Layer::Expanded, Layer::Fullscreen];
-        assert_eq!(rank(open, &opened), Some(Layer::Fullscreen));
-        let opened = [Layer::Fullscreen, Layer::Expanded];
+        let opened = [Layer::Expanded, Layer::Immersive];
+        let open = [Layer::Expanded, Layer::Immersive];
+        assert_eq!(rank(open, &opened), Some(Layer::Immersive));
+        let opened = [Layer::Immersive, Layer::Expanded];
         assert_eq!(rank(open, &opened), Some(Layer::Expanded));
     }
 
@@ -68,8 +68,8 @@ mod tests {
 
     #[test]
     fn unraised_layers_follow_the_given_order_below_raised_ones() {
-        let open = [Layer::Settings, Layer::Expanded, Layer::Fullscreen];
-        assert_eq!(rank(open, &[]), Some(Layer::Fullscreen));
+        let open = [Layer::Settings, Layer::Expanded, Layer::Immersive];
+        assert_eq!(rank(open, &[]), Some(Layer::Immersive));
         assert_eq!(rank(open, &[Layer::Settings]), Some(Layer::Settings));
     }
 }

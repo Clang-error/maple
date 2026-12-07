@@ -24,12 +24,9 @@ player-mute = Ztlumit
 player-unmute = Zapnout zvuk
 player-previous = Předchozí skladba
 player-next = Další skladba
-player-fullscreen = Celá obrazovka
-player-fullscreen-leave = Ukončit celou obrazovku
 devices-jam-host = Hostitel
 devices-jam-you = Ty
 devices-jam-remove = Odebrat
-fullscreen-artwork = Obálka
 
 # play button
 play-pause = Pozastavit

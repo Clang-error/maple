@@ -24,12 +24,9 @@ player-mute = Silenciar
 player-unmute = Activar el sonido
 player-previous = Pista anterior
 player-next = Pista siguiente
-player-fullscreen = Pantalla completa
-player-fullscreen-leave = Salir de pantalla completa
 devices-jam-host = Anfitrión
 devices-jam-you = Tú
 devices-jam-remove = Quitar
-fullscreen-artwork = Portada
 
 # play button
 play-pause = Pausar

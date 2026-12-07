@@ -21,4 +21,8 @@ pub use screens::settings::SettingsView;
 use screens::song::SongView;
 use screens::user::UserView;
 use shared::adaptive::Adaptive;
-use shells::fullscreen::FullscreenView;
+
+/// Opens the expanded player on the tab it last showed, for a file opened from a file manager.
+pub fn open_player(cx: &mut gpui::App) {
+    chrome::Expanded::open(cx);
+}

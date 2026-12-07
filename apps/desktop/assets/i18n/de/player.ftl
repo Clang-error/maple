@@ -24,12 +24,9 @@ player-mute = Stummschalten
 player-unmute = Ton einschalten
 player-previous = Vorheriger Titel
 player-next = Nächster Titel
-player-fullscreen = Vollbild
-player-fullscreen-leave = Vollbild verlassen
 devices-jam-host = Host
 devices-jam-you = Du
 devices-jam-remove = Entfernen
-fullscreen-artwork = Cover
 
 # play button
 play-pause = Pause

@@ -1,6 +1,6 @@
 //! Elements that travel: one that layout moves or resizes slides and scales from where it last
 //! drew to its new place, and one that appears can start where another was last seen, the way
-//! the playing cover flies from the player bar into the fullscreen player.
+//! a cover flies from a page into the cover viewer.
 
 use std::cell::Cell;
 use std::collections::HashMap;

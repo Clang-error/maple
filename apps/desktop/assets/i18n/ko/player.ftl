@@ -24,8 +24,6 @@ player-mute = 음소거
 player-unmute = 음소거 해제
 player-previous = 이전 트랙
 player-next = 다음 트랙
-player-fullscreen = 지금 재생 중
-player-fullscreen-leave = 지금 재생 중 화면 나가기
 player-time-left = -{ $time }
 player-time-left-spoken = { $time } 남음
 devices-jam-host = 호스트
@@ -51,8 +49,6 @@ devices-session-people = { $count ->
     [one] 이 세션에 { $count }명 참여 중
    *[other] 이 세션에 { $count }명 참여 중
     }
-fullscreen-artwork = 아트워크
-fullscreen-panels = 지금 재생 중 보기
 
 # play button
 play-pause = 일시정지

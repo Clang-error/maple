@@ -65,10 +65,10 @@ const VERSE_PADDING: f32 = 0.15;
 const VERSE_SIDE_PADDING: f32 = 0.45;
 /// How much larger than the lane text unsynced lyrics are set, while staying below a synced verse.
 const PLAIN_LYRICS_GROWTH: f32 = 1.15;
-// The largest window fullscreen lyrics keep their own size in. A larger one grows them by its
+// The largest window the expanded player's lyrics keep their own size in. A larger one grows them by its
 // share of this one, so a verse keeps its size relative to the window.
 const LYRICS_FRAME: Size<Pixels> = size(px(1152.), px(648.));
-// the most a large window grows fullscreen lyrics by
+// the most a large window grows the expanded player's lyrics by
 const LYRICS_FRAME_MOST: f32 = 2.;
 const PINNED_SHARE: f32 = 0.25;
 const PIN: f32 = 0.3;
@@ -404,17 +404,6 @@ impl Aside {
 
     pub(crate) fn strip(&mut self) {
         self.titled = false;
-    }
-
-    /// Whether the pointer is parked on the panel's scrollbar. Fullscreen
-    /// reads this to keep its chrome awake while the reader holds it.
-    pub(crate) fn scrollbar_active(&self, cx: &App) -> bool {
-        match self.tab {
-            SideTab::Lyrics => self.verse_bar.read(cx).hovered(),
-            // the members are never drawn here, but by `Members`
-            SideTab::Members => false,
-            SideTab::Queue => self.scrollbar.read(cx).hovered(),
-        }
     }
 
     pub(crate) fn show(&mut self, tab: SideTab, cx: &mut Context<Self>) {
@@ -1145,30 +1134,16 @@ impl Aside {
         Some(self.raised(perch, cx))
     }
 
-    /// The floating follow and return buttons of a fullscreen aside, which leaves them out of
-    /// its own render. The fullscreen player draws them over the panel itself, so they stay
-    /// above the visualizer it lays over the panel's text.
-    pub(crate) fn perches(&self, window: &Window, cx: &mut Context<Self>) -> Vec<Div> {
-        let sections = self.playback.read(cx).shown_queue(cx).sections;
-        self.follow(cx)
-            .into_iter()
-            .chain(self.recall(&sections, window, cx))
-            .collect()
-    }
-
-    /// Keeps floating controls above the workspace player bar and the strip over it, or above
-    /// the fullscreen transport.
+    /// Keeps floating controls above the workspace player bar and the strip over it. Only the
+    /// titled side panel draws them.
     fn raised(&self, perch: Div, cx: &App) -> Div {
-        match self.titled {
-            true => match self.bottom(cx) > Pixels::ZERO {
-                true => perch.bottom(self.bottom(cx) + cx.theme().metrics.pad * 1.5),
-                false => perch,
-            },
-            false => perch.bottom_16(),
+        match self.bottom(cx) > Pixels::ZERO {
+            true => perch.bottom(self.bottom(cx) + cx.theme().metrics.pad * 1.5),
+            false => perch,
         }
     }
 
-    /// Only workspace asides sit behind the player bar; fullscreen keeps its own clearance.
+    /// Only workspace asides sit behind the player bar; the expanded player keeps its own clearance.
     fn bottom(&self, cx: &App) -> Pixels {
         match self.titled {
             true => Chrome::bottom(cx),
@@ -1968,7 +1943,7 @@ impl Aside {
         let scroll = self.verse_bar.read(cx).scroll().clone();
         let resting = scroll.offset().y;
         let nudges = self.verse_bar.read(cx).nudges();
-        // A sheet that was off screen while the song went on, behind the fullscreen player or
+        // A sheet that was off screen while the song went on, behind the expanded player or
         // a closed sidebar, comes back to a verse far from the one it left. It is put there
         // rather than scrolled across everything in between.
         let away = self.drawn.elapsed() >= AWAY;
@@ -2503,8 +2478,8 @@ pub(crate) fn verse(
         })
 }
 
-/// The verse and lane sizes the sheet sets at `scale`, in the side panel or in Now playing,
-/// leaving out how much a large window grows Now playing's.
+/// The verse and lane sizes the sheet sets at `scale`, in the side panel or in the expanded
+/// player, leaving out how much a large window grows the expanded player's.
 pub(crate) fn verse_sizes(panel: bool, scale: f32, theme: &ui::Theme) -> (Pixels, Pixels) {
     let verse = match panel {
         true => theme.text(Text::Large),
@@ -2957,7 +2932,7 @@ fn lifted(row: Div, sung: &Sung) -> Div {
     }
 }
 
-/// How much a window grows fullscreen lyrics past `LYRICS_FRAME`. The tighter of its width and
+/// How much a window grows the expanded player's lyrics past `LYRICS_FRAME`. The tighter of its width and
 /// height decides, and a window no larger than the frame, stacked layouts included, keeps 1.
 fn lyrics_frame_scale(viewport: Size<Pixels>) -> f32 {
     (viewport.width / LYRICS_FRAME.width)

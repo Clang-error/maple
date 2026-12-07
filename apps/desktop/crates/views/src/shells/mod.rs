@@ -1,4 +1,3 @@
-pub(crate) mod fullscreen;
 pub(crate) mod workspace;
 
 use gpui::{AnyView, App, KeyContext};

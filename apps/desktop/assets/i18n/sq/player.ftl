@@ -24,12 +24,9 @@ player-mute = Hesht
 player-unmute = Hiq heshtjen
 player-previous = Kënga e mëparshme
 player-next = Kënga e radhës
-player-fullscreen = Ekran i plotë
-player-fullscreen-leave = Dil nga ekrani i plotë
 devices-jam-host = Organizatori
 devices-jam-you = Ti
 devices-jam-remove = Hiq
-fullscreen-artwork = Kopertina
 
 # play button
 play-pause = Pauzë

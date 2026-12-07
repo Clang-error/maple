@@ -41,7 +41,7 @@ impl SettingsView {
         )
     }
 
-    /// The look of the seek bars in the player bar and the expanded and fullscreen players.
+    /// The look of the seek bars in the player bar and the expanded player and Immersive.
     pub(super) fn seek_style_row(&self, cx: &mut Context<Self>) -> AnyElement {
         let current = self.settings.read(cx).seek_style();
         let choices = segmented(

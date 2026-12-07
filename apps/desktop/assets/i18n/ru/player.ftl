@@ -24,8 +24,6 @@ player-mute = Выключить звук
 player-unmute = Включить звук
 player-previous = Предыдущий трек
 player-next = Следующий трек
-player-fullscreen = Полноэкранный режим
-player-fullscreen-leave = Выйти из полноэкранного режима
 devices-jam-host = Организатор
 devices-jam-you = Вы
 devices-jam-remove = Убрать
@@ -49,7 +47,6 @@ devices-session-people = { $count ->
     [few] { $count } человека в этой сессии
    *[many] { $count } человек в этой сессии
     }
-fullscreen-artwork = Обложка
 
 # play button
 play-pause = Пауза

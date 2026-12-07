@@ -261,7 +261,7 @@ impl Scrollbar {
         self.nudges
     }
 
-    /// Whether the pointer is parked on the bar. Fullscreen reads this to keep
+    /// Whether the pointer is parked on the bar. A view can read this to keep
     /// its chrome awake while the reader holds the scrollbar.
     pub fn hovered(&self) -> bool {
         self.hovered

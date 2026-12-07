@@ -33,7 +33,7 @@ const ARC_STEPS: usize = 12;
 /// How many straight edges stand in for each span of the wave when it is flattened for cutting.
 const WAVE_STEPS: usize = 8;
 
-/// How the spectrum is drawn behind the fullscreen artwork.
+/// How the spectrum is drawn behind the player in Immersive.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum VisualizerStyle {
     None,
